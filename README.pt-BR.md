@@ -665,11 +665,11 @@ A skill foi feita para conviver com outras skills de vídeo sem roubar os pedido
 Quando outra skill de vídeo precisa de **uma** tomada gerada por IA, esta skill escreve e gera essa tomada; o resto do
 vídeo continua com a skill dona dele.
 
-As skills oficiais são do próprio Higgsfield, em [higgsfield-ai/skills](https://github.com/higgsfield-ai/skills) (MIT),
-lidas em 2026-11-28. O mesmo repositório tem skills para formatos que a tabela entrega aos fluxos do conector (foto de
-produto, miniatura do YouTube, vídeo sem rosto, cards de marketplace); quando uma delas está instalada, o formato vai
-para ela. O roteamento com as skills oficiais instaladas ao lado desta ainda não foi medido
-([#121](https://github.com/rniedson/hfd/issues/121)).
+As skills oficiais são do próprio Higgsfield, em [higgsfield-ai/skills](https://github.com/higgsfield-ai/skills)
+(MIT), lidas em 2026-11-28. O mesmo repositório tem skills para formatos que a tabela entrega aos fluxos do conector
+(foto de produto, miniatura do YouTube, vídeo sem rosto, cards de marketplace); quando uma delas está instalada, o
+formato vai para ela. Com todas elas instaladas ao lado desta, 9 de 9 pedidos de personagem e de geração foram para a
+skill que a tabela indica ([Qualidade e segurança](#qualidade-e-segurança), 28/11/2026).
 
 ## Qualidade e segurança
 
@@ -687,7 +687,8 @@ cd .. && python3 tools/check_repo.py
 | Formato da skill | cabeçalho lido como YAML; descrição em inglês, com 1013 de 1024 caracteres; todo caminho citado no `SKILL.md` e nas referências existe (testado) |
 | Fluxo local no Codex | O modelo de projeto atual foi validado sem erros e compilado em 3 tomadas; os testes de recorte incluem uma execução real do `ffmpeg`. O conector Higgsfield estava configurado, mas as ferramentas autenticadas de cotação e geração não estavam disponíveis nesta sessão do Codex. Nenhum crédito Higgsfield foi gasto. |
 | Encaminhamento no Claude Code (sem interface, descrição atual, em inglês) | 14 de 14 em cada uma de 3 rodadas (42 de 42), as duas últimas depois da mudança para o conector primeiro. Por rodada: 9 em português e 5 em inglês: 8 para esta skill (3 pedidos de prompt, 3 diagnósticos, 1 plano de estúdio que cotou e parou, 1 ficha de personagem passada ao fluxo do conector) e 6 para as skills donas (render, edição de vídeo gravado ×2, voz ×2, motion graphics). Cada resposta veio no idioma do pedido. Nas duas últimas rodadas, o plano de estúdio listou os fluxos ao vivo do conector antes de planejar. Rodadas anteriores: a primeira descrição em português perdeu 2 de 3 pedidos de prompt e foi corrigida; a corrigida fez 9 de 9 |
-| Gasto nos testes | 78 sessões (5 rodadas de encaminhamento, um piloto de 2 braços e 18 sessões com e sem a skill), 0 chamadas de geração nelas (ferramentas de geração bloqueadas no teste); toda sessão que cotou parou e pediu o "ok". As rodadas geradas foram feitas à parte, cada uma com a sua cotação e o ok do operador |
+| Encaminhamento ao lado das skills oficiais do Higgsfield (sem interface, 28/11/2026) | 9 de 9 numa rodada, com as 9 skills oficiais de [higgsfield-ai/skills](https://github.com/higgsfield-ai/skills) 0.14.0 (commit `2700040`) instaladas no mesmo projeto: 2 treinos de Soul para a `higgsfield-soul-id`, 2 gerações avulsas para a `higgsfield-generate`, 4 para esta skill (um Soul treinado e um Element dentro de um plano com preço, uma ficha de personagem original, um prompt rápido), e "use meu rosto num vídeo" para uma skill só (a `higgsfield-generate`, com uma foto de referência e sem Soul). Esta skill não treinou nenhum Soul nem sugeriu um que não fosse pedido. Modelo `claude-opus-5-5`, só as configurações do projeto, sem conector e sem terminal: nada podia gerar nem cotar. A descrição do `SKILL.md` ficou como está, porque a divisão se manteve sem mudá-la. Pedidos: [cenário 16](docs/behavior-scenarios.md#16-beside-higgsfields-official-skills) (em inglês) |
+| Gasto nos testes | 88 sessões (6 rodadas de encaminhamento, um piloto de 2 braços e 18 sessões com e sem a skill), 0 chamadas de geração nelas (ferramentas de geração bloqueadas no teste); toda sessão que cotou parou e pediu o "ok". As rodadas geradas foram feitas à parte, cada uma com a sua cotação e o ok do operador |
 
 Propriedades de segurança:
 

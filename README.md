@@ -658,8 +658,8 @@ video stays with its owner.
 The official skills are Higgsfield's own, in [higgsfield-ai/skills](https://github.com/higgsfield-ai/skills) (MIT), read
 on 2026-11-28. The same repository has skills for formats the table gives to the connector's workflows (product
 photoshoot, YouTube thumbnail, faceless video, marketplace cards); when one of them is installed, that format goes to
-it. The routing with the official skills installed beside this one has not been measured yet
-([#121](https://github.com/rniedson/hfd/issues/121)).
+it. With all of them installed beside this one, 9 of 9 character and generation requests went to the skill this table
+names ([Quality and security](#quality-and-security), 28/11/2026).
 
 ## Quality and security
 
@@ -677,7 +677,8 @@ cd .. && python3 tools/check_repo.py
 | Skill format | frontmatter parsed as YAML; English description, 1013/1024 characters; every path cited in `SKILL.md` and references exists (tested) |
 | Codex local workflow | The current project template validated with zero errors and compiled into 3 shots; the crop suite includes a real `ffmpeg` crop. The Higgsfield connector was configured, but its authenticated quote and generation tools were not available in this Codex session. No Higgsfield credits were spent. |
 | Routing in Claude Code (headless, current English description) | 14/14 in each of 3 rounds (42/42), the last two after the connector-first change. Per round: 9 in Portuguese and 5 in English: 8 to this skill (3 quick prompts, 3 diagnostics, 1 studio plan that priced and stopped, 1 character sheet handed to the connector's workflow) and 6 to the skills that own them (render, recorded-footage editing ×2, voice ×2, motion graphics). Each answer came in the language of the request. In the last two rounds the studio plan listed the connector's live workflows before planning. Earlier rounds: the first Portuguese description missed 2 of 3 prompt requests and was fixed; the fixed one scored 9/9 |
-| Spending in tests | 78 sessions (5 routing rounds, a 2-arm pilot and 18 sessions with and without the skill), 0 generation calls in them (generation tools blocked in the test); every session that priced a job stopped and asked for "ok". The generated rounds were run separately, each with its quote and the operator's ok |
+| Routing beside Higgsfield's official skills (headless, 28/11/2026) | 9/9 in one round, with the 9 official skills of [higgsfield-ai/skills](https://github.com/higgsfield-ai/skills) 0.14.0 (commit `2700040`) installed in the same project: 2 Soul trainings to `higgsfield-soul-id`, 2 one-off generations to `higgsfield-generate`, 4 to this skill (a trained Soul and an Element inside a priced plan, an original character sheet, a quick prompt), and "use my face in a video" to one skill only (`higgsfield-generate`, with a photo as reference and no Soul). This skill trained no Soul and proposed none it was not asked for. Model `claude-opus-5-5`, project settings only, no connector and no shell: nothing could generate or quote. The description in `SKILL.md` was left as it is, since the split held without changing it. Requests: [scenario 16](docs/behavior-scenarios.md#16-beside-higgsfields-official-skills) |
+| Spending in tests | 88 sessions (6 routing rounds, a 2-arm pilot and 18 sessions with and without the skill), 0 generation calls in them (generation tools blocked in the test); every session that priced a job stopped and asked for "ok". The generated rounds were run separately, each with its quote and the operator's ok |
 
 Security properties:
 
