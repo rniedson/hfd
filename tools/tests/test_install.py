@@ -23,11 +23,22 @@ class Install(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp)
 
-    def agents(self, *names):
+    def agents(self, *names, fail=False):
+        """Stand-ins that write each call (folder and arguments) to calls.log; with fail, they say why and fail."""
         for name in names:
             stub = self.bin / name
-            stub.write_text("#!/bin/sh\nexit 0\n")
+            end = 'echo "no network here" >&2; exit 1' if fail else "exit 0"
+            stub.write_text(f'#!/bin/sh\necho "$(pwd -P)|{name} $*" >> "{self.tmp}/calls.log"\n{end}\n')
             stub.chmod(0o755)
+
+    def calls(self):
+        log = self.tmp / "calls.log"
+        return log.read_text().splitlines() if log.exists() else []
+
+    def installed(self, path, text):
+        f = self.home / path
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text)
 
     def run_install(self, *args):
         env = {"HOME": str(self.home), "PATH": f"{self.bin}:/usr/bin:/bin"}
@@ -118,6 +129,102 @@ class Install(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("would link", r.stdout)
         self.assertFalse((self.home / ".claude").exists())
+
+    def test_link_mentions_the_plugin(self):
+        self.agents("claude")
+        r = self.run_install()
+        self.assertIn("install.sh --plugin", r.stdout)
+
+    def test_plugin_claude_user(self):
+        self.agents("claude")
+        r = self.run_install("--plugin")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        root = str(SKILL.parent)
+        self.assertEqual([c.split("|", 1)[1] for c in self.calls()],
+                         [f"claude plugin marketplace add {root} --scope user",
+                          "claude plugin install higgsfield-director@hfd --scope user"])
+        self.assertFalse((self.home / ".claude/skills").exists())
+        self.assertIn("claude plugin uninstall higgsfield-director@hfd", r.stdout)
+
+    def test_plugin_claude_project_goes_in_local_settings(self):
+        self.agents("claude"); (self.project / ".claude").mkdir()
+        r = self.run_install("--plugin")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        calls = self.calls()
+        self.assertTrue(all(c.startswith(f"{self.project.resolve()}|") for c in calls), calls)
+        self.assertTrue(all(c.endswith("--scope local") for c in calls), calls)
+        self.assertFalse((self.project / ".claude/skills").exists())
+
+    def test_plugin_codex(self):
+        self.agents("codex")
+        r = self.run_install("--plugin")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual([c.split("|", 1)[1] for c in self.calls()],
+                         [f"codex plugin marketplace add {SKILL.parent}", "codex plugin add higgsfield-director@hfd"])
+        self.assertFalse((self.home / ".agents").exists())
+
+    def test_plugin_not_beside_a_link(self):
+        self.agents("claude")
+        self.assertEqual(self.run_install().returncode, 0)
+        r = self.run_install("--plugin")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("load it twice", r.stderr)
+        self.assertEqual(self.calls(), [])
+
+    def test_link_not_beside_the_plugin(self):
+        self.agents("codex")
+        self.installed(".codex/config.toml", '[plugins."higgsfield-director@hfd"]\nenabled = true\n')
+        r = self.run_install()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("load the skill twice", r.stderr)
+        self.assertFalse((self.home / ".agents").exists())
+
+    def test_plugin_already_installed(self):
+        self.agents("claude")
+        self.installed(".claude/plugins/installed_plugins.json", '{"plugins": {"higgsfield-director@hfd": []}}')
+        r = self.run_install("--plugin")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("already installed", r.stdout)
+        self.assertEqual(self.calls(), [])
+
+    def test_plugin_not_over_another_marketplace_named_hfd(self):
+        self.agents("claude")
+        self.installed(".claude/plugins/known_marketplaces.json",
+                       '{"hfd": {"source": {"source": "directory", "path": "/elsewhere/hfd"}}}')
+        r = self.run_install("--plugin")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("already added from /elsewhere/hfd", r.stderr)
+        self.assertEqual(self.calls(), [])
+
+    def test_plugin_codex_not_over_another_marketplace_named_hfd(self):
+        self.agents("codex")
+        self.installed(".codex/config.toml", '[marketplaces.hfd]\nsource_type = "git"\nsource = "rniedson/hfd"\n')
+        r = self.run_install("--plugin")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("already added from rniedson/hfd", r.stderr)
+        self.assertEqual(self.calls(), [])
+
+    def test_plugin_same_marketplace_again(self):
+        self.agents("claude")
+        self.installed(".claude/plugins/known_marketplaces.json",
+                       f'{{"hfd": {{"source": {{"source": "directory", "path": "{SKILL.parent}"}}}}}}')
+        r = self.run_install("--plugin")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(len(self.calls()), 2)
+
+    def test_plugin_dry_run_calls_nothing(self):
+        self.agents("claude")
+        r = self.run_install("--plugin", "--dry-run")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("would install", r.stdout)
+        self.assertEqual(self.calls(), [])
+
+    def test_plugin_command_failure_is_shown(self):
+        self.agents("claude", fail=True)
+        r = self.run_install("--plugin")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("this command failed: claude plugin marketplace add", r.stderr)
+        self.assertIn("no network here", r.stderr)
 
     def test_unknown_option(self):
         r = self.run_install("--force")

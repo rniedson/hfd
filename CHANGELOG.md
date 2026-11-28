@@ -7,13 +7,13 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
-- The site (#72), https://rniedson.github.io/hfd/: `tools/build_site.py` builds it from the repository's own
-  Markdown, so nothing on it is written twice: the install guide and the examples are the README's Quick start and
-  Examples, the illustrated manual is `docs/manual/README.md` cut into one page per part (its image tables become
-  grids that fit a phone), and the showcases and the demo are their own files. The landing page (`website/index.html`)
-  takes the version from `CHANGELOG.md` and its commands from the Quick start. The Pages workflow builds the site
-  before it deploys, on any change to those sources. Standard library only; tested in
-  `tools/tests/test_build_site.py`, which also checks that every link and image of the built site resolves.
+- Plugin manifests (#71): `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` (marketplace `hfd`) for
+  Claude Code, and `.codex-plugin/plugin.json` for Codex, which reads the same marketplace. They point at
+  `higgsfield-director/` without moving it; checked with `claude plugin validate` and a test install of each agent in
+  a throwaway home. `install.sh --plugin` installs through the agent's own command, from the clone, and refuses a
+  plugin beside a link (or a link beside the plugin), and an `hfd` marketplace added from somewhere else.
+  `tools/check_repo.py` checks that both manifests carry the latest version in this file (tested in
+  `tools/tests/test_plugin_manifests.py`).
 - Showcases (#70): a "Showcases" section in both READMEs, after "Why use it", and `docs/showcases/` with two cases
   told from their records (the request, the steps and credits, what was learned, what changed in the skill): the kung
   fu demo of 2026-11-26 and the price check measured in tokens on 2026-11-27.

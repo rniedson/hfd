@@ -241,6 +241,50 @@ def check_install(problems):
         problems.append("install.sh: not executable (chmod +x install.sh, and commit the mode)")
 
 
+# The plugin manifests (#71). The agents keep a copy of an installed plugin per version, so a release that leaves the
+# manifests' version behind never reaches the people who installed it as a plugin.
+MANIFESTS = (".claude-plugin/plugin.json", ".codex-plugin/plugin.json")
+MARKETPLACE = ".claude-plugin/marketplace.json"
+
+
+def latest_version(root):
+    """The newest released version in CHANGELOG.md (the first "## [X.Y.Z]" heading; Unreleased does not count)."""
+    m = re.search(r"^## \[(\d+\.\d+\.\d+)\]", (root / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)
+    return m.group(1) if m else None
+
+
+def manifest_problems(root):
+    problems, version = [], latest_version(root)
+    if version is None:
+        return ["CHANGELOG.md: no released version (a \"## [X.Y.Z]\" heading) for the plugin manifests"]
+    for rel in MANIFESTS:
+        f = root / rel
+        if not f.is_file():
+            problems.append(f"{rel}: missing")
+            continue
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+        except ValueError as e:
+            problems.append(f"{rel}: not JSON ({e})")
+            continue
+        if data.get("name") != "higgsfield-director":
+            problems.append(f"{rel}: name is {data.get('name')!r}, not 'higgsfield-director'")
+        if data.get("version") != version:
+            problems.append(f"{rel}: version {data.get('version')} is not {version}, the latest in CHANGELOG.md")
+        skills = data.get("skills")
+        for path in skills if isinstance(skills, list) else [skills]:
+            if not isinstance(path, str) or not (root / path / "SKILL.md").is_file():
+                problems.append(f"{rel}: skills path {path!r} has no SKILL.md")
+    f = root / MARKETPLACE
+    try:
+        plugins = json.loads(f.read_text(encoding="utf-8")).get("plugins", [])
+    except (OSError, ValueError) as e:
+        return problems + [f"{MARKETPLACE}: unreadable ({e})"]
+    if not any(p.get("name") == "higgsfield-director" and p.get("source") == "./" for p in plugins):
+        problems.append(f"{MARKETPLACE}: does not list higgsfield-director with source \"./\"")
+    return problems
+
+
 def main():
     require_yaml = "--require-yaml" in sys.argv[1:]
     problems = []
@@ -250,6 +294,7 @@ def main():
     check_language(problems)
     problems.extend(readme_language_problems(ROOT))
     check_install(problems)
+    problems.extend(manifest_problems(ROOT))
     problems.extend(check_public_boundary(ROOT))
     sys.path.insert(0, str(ROOT / "tools"))
     import aggregate_calibration
@@ -258,7 +303,7 @@ def main():
     aggregate_prices.check(problems)
     for p in problems:
         print(p)
-    print(f"{len(problems)} problem(s)" if problems else "ok: skill, JSON, links, anchors, calibration, prices, language, README language links, install.sh and public/private boundary")
+    print(f"{len(problems)} problem(s)" if problems else "ok: skill, JSON, links, anchors, calibration, prices, language, README language links, install.sh, plugin manifests and public/private boundary")
     return 1 if problems else 0
 
 
