@@ -7,6 +7,12 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Characters (#115, on the decision of #114: an Element by default): a bible can carry `element_id` (an Element's
+  UUID), `soul_id` and `sheet` (the approved character sheet's job). `validate` checks their form and says they are
+  not verified offline; `compile` opens a shot with `<<<element_id>>>` and the fixed attributes on a model whose
+  snapshot entry has the `elements` capability, and puts a `soul_id` in the parameters on one with `soul`; any other
+  model keeps the description word for word. `templates/character.json` is the example. The capabilities themselves
+  come with #116.
 - Coexistence with Higgsfield's official skills ([higgsfield-ai/skills](https://github.com/higgsfield-ai/skills), read
   on 2026-11-28), #121: three rows in "Scope and coexistence" of both READMEs (a Soul or Element inside a planned
   sequence stays here; a Soul trained on its own goes to `higgsfield-soul-id`; one generation with no plan, prompt work

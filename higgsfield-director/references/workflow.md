@@ -48,6 +48,14 @@ Each character, product, place or brand that repeats gets a bible in `bibles`:
   many. Each member seen in a close or medium shot is described on their own, in the shot's action or in a bible of
   their own. One line for the whole group made three boys with one face in a blind round (`references/prompt.md` §1).
 - `fixed` are invariants; `validate` flags a state that contradicts the bible.
+- A bible can also hold the identity the connector keeps as an image: `element_id` (an Element's UUID), `soul_id` (a
+  trained Soul character) and `sheet` (the image job of the approved character sheet). On a model that takes Elements
+  (the snapshot's `elements` capability), `compile` opens the shot with `<<<element_id>>>` and the `fixed` attributes
+  instead of the description, and adds nothing to the medias (the connector injects the image); on any other model
+  the description stays, word for word. `soul_id` goes to the parameters, never to the prompt, and only on a model
+  with the `soul` capability. `validate` checks their form only: before generating, check them live
+  (`elements_search`: only `status: completed` is usable; `show_characters` for a Soul). Example:
+  `templates/character.json`.
 - Each shot can record `start` and `end` per entity; `validate` compares the end of one with the start of the next.
   A deliberate change goes in `approved_changes: ["P01.position"]`.
 - To chain shots, generate shot N, extract the last frame (or any good frame, cutting the clip there) and use it as

@@ -207,6 +207,71 @@ class Continuity(unittest.TestCase):
         self.assertFalse(any("180" in w for w in hfd.validate(p, CATALOG)["warnings"]))
 
 
+class Characters(unittest.TestCase):
+    """The identity a bible can hold besides its text (#115): an Element, a Soul character, the approved sheet."""
+    UUID = "3f2b7c1e-8d4a-4f6b-9c2e-1a5d7e9f0b3c"
+
+    def base(self, **bible):
+        b = {"type": "character", "description": "A woman with short grey hair and a green raincoat",
+             "fixed": {"hair": "short grey", "coat": "green raincoat"}}
+        b.update(bible)
+        p = project(bibles={"C01": b})
+        p["shots"][0]["entities"] = ["C01"]
+        del p["shots"][0]["subject"]
+        return p
+
+    def catalog(self, **capabilities):
+        c = copy.deepcopy(CATALOG)
+        c["models"]["cs4"].update(capabilities)
+        return c
+
+    def test_the_three_fields_are_accepted(self):
+        r = hfd.validate(self.base(element_id=self.UUID, soul_id="soul_123", sheet="job-42"), CATALOG)
+        self.assertEqual(r["errors"], [])
+        self.assertTrue(any("not verified offline" in w and self.UUID in w for w in r["warnings"]), r)
+
+    def test_a_malformed_id_is_an_error_never_a_traceback(self):
+        for field, value in (("element_id", "not-a-uuid"), ("element_id", 42), ("soul_id", "has space"),
+                             ("sheet", ""), ("soul_id", "x" * 200)):
+            r = hfd.validate(self.base(**{field: value}), CATALOG)
+            self.assertTrue(any(f"'{field}' must be" in e for e in r["errors"]), (field, value, r))
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "p.json"
+            f.write_text(json.dumps(self.base(element_id="not-a-uuid")), encoding="utf-8")
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = hfd.main(["validate", str(f)])
+            self.assertEqual(code, 1, err.getvalue())   # a content error, as every other malformed field of a project
+            self.assertNotIn("Traceback", err.getvalue() + out.getvalue())
+            self.assertIn("'element_id' must be", out.getvalue())
+
+    def test_an_element_opens_the_prompt_on_a_model_that_takes_elements(self):
+        r = hfd.compile_project(self.base(element_id=self.UUID), self.catalog(elements=True))
+        prompt = r["shots"][0]["prompt"]
+        self.assertTrue(prompt.startswith(f"<<<{self.UUID}>>> (hair: short grey; coat: green raincoat)."), prompt)
+        self.assertNotIn("A woman with short grey hair", prompt)
+        self.assertNotIn("medias", r["shots"][0]["parameters"])
+
+    def test_the_description_stays_on_a_model_that_does_not(self):
+        for catalog in (CATALOG, self.catalog(elements=False)):
+            prompt = hfd.compile_project(self.base(element_id=self.UUID), catalog)["shots"][0]["prompt"]
+            self.assertTrue(prompt.startswith("A woman with short grey hair and a green raincoat."), prompt)
+            self.assertNotIn("<<<", prompt)
+
+    def test_a_soul_goes_to_the_parameters_never_to_the_prompt(self):
+        r = hfd.compile_project(self.base(soul_id="soul_123"), self.catalog(soul=True))
+        self.assertEqual(r["shots"][0]["parameters"].get("soul_id"), "soul_123")
+        self.assertNotIn("soul_123", r["shots"][0]["prompt"])
+        r = hfd.compile_project(self.base(soul_id="soul_123"), CATALOG)
+        self.assertNotIn("soul_id", r["shots"][0]["parameters"])
+
+    def test_the_template_with_an_element_validates_and_says_it_is_unverified(self):
+        p = json.loads((ROOT / "templates" / "character.json").read_text(encoding="utf-8"))
+        r = hfd.validate(p)
+        self.assertEqual(r["errors"], [])
+        self.assertTrue(any("element_id" in w and "not verified offline" in w for w in r["warnings"]), r)
+
+
 class Rules(unittest.TestCase):
     def test_dialogue_too_long(self):
         p = shot(project(), dialogue=[{"speaker": "A", "text": " ".join(["word"] * 20)}])

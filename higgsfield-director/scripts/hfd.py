@@ -614,6 +614,17 @@ def _point(v):
     return isinstance(v, list) and len(v) == 2 and all(is_number(x) for x in v)
 
 
+# The identity a bible can hold besides its text (issue #115): an Element of the Higgsfield connector (its id is a UUID),
+# a trained Soul character, and the image job of the approved character sheet. Offline these are checked for their
+# form only; whether the connector has them, completed, is checked live (elements_search, show_characters).
+_UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+_REF_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+IDENTITY_FIELDS = {"element_id": (_UUID, "the Element's id, a UUID like 3f2b7c1e-8d4a-4f6b-9c2e-1a5d7e9f0b3c"),
+                   "soul_id": (_REF_ID, "the Soul character's id: letters, digits, '.', '_', ':' or '-', at most 128"),
+                   "sheet": (_REF_ID, "the image job id of the approved character sheet: letters, digits, '.', '_', "
+                                      "':' or '-', at most 128")}
+
+
 def shape(p):
     """Type errors. The rest of the validation assumes these formats; if any fails, it stops here."""
     errors = []
@@ -625,8 +636,13 @@ def shape(p):
             for k, b in bibles.items():
                 if not isinstance(b, dict):
                     errors.append(f"bible entry '{k}' must be an object")
-                elif b.get("fixed") is not None and not isinstance(b["fixed"], dict):
-                    errors.append(f"bible entry '{k}': 'fixed' must be an object {{attribute: value}}")
+                else:
+                    if b.get("fixed") is not None and not isinstance(b["fixed"], dict):
+                        errors.append(f"bible entry '{k}': 'fixed' must be an object {{attribute: value}}")
+                    for field, (pattern, what) in IDENTITY_FIELDS.items():
+                        v = b.get(field)
+                        if v is not None and not (isinstance(v, str) and pattern.match(v)):
+                            errors.append(f"bible entry '{k}': '{field}' must be {what} (got {v!r})")
     for field in ("constraints", "preserve"):
         if p.get(field) is not None and not _list_of(p[field], str):
             errors.append(f"'{field}' must be a list of strings")
@@ -788,19 +804,39 @@ def validate(p, catalog=None):
     e, w, _ = check_model(p, catalog)
     errors += e
     warnings += w
+    # the connector's identities are checked for their form here, never for being there: say so once a bible
+    for k, b in (p.get("bibles") or {}).items():
+        held = [f"{f} {b[f]}" for f in IDENTITY_FIELDS if is_text(b.get(f))]
+        if held:
+            warnings.append(f"bible '{k}': {', '.join(held)} not verified offline; check live before generating "
+                            "(elements_search: only an Element with status 'completed' can be used; show_characters "
+                            "for a Soul)")
     return {"errors": errors, "warnings": warnings}
 
 
 # --------------------------------------------------------------------------- compilation
 
-def _entity_descriptions(p, t):
+def _entity_descriptions(p, t, model=None):
+    """What opens the prompt for each entity of the shot: its bible's description, word for word. When the model takes
+    Elements (the snapshot's `elements` capability) and the bible has an `element_id`, the Element instead, as
+    <<<element_id>>>, followed by the bible's fixed attributes, which the Element's image may not show."""
     bibles = p.get("bibles") or {}
     out = []
     for ent in _entities(t):
         b = bibles.get(ent) or {}
-        if is_text(b.get("description")):
+        if model and model.get("elements") is True and is_text(b.get("element_id")):
+            fixed = b.get("fixed") or {}
+            details = "; ".join(f"{k}: {v}" for k, v in fixed.items() if is_text(str(v)))
+            out.append(f"<<<{b['element_id']}>>>" + (f" ({details})" if details else ""))
+        elif is_text(b.get("description")):
             out.append(b["description"])
     return out
+
+
+def _soul_ids(p, t):
+    """The Soul characters of the shot's entities, in their order."""
+    bibles = p.get("bibles") or {}
+    return [b["soul_id"] for b in ((bibles.get(e) or {}) for e in _entities(t)) if is_text(b.get("soul_id"))]
 
 
 MODE_NAMES = {"i2v": ("omni_reference", "image-to-video", "i2v"), "edit": ("video_edit", "video-edit", "edit"),
@@ -834,7 +870,7 @@ def compile_shot(p, t, model=None):
         # in image to video the image already brings subject and scene: the text focuses on motion and camera
         scene_fields = []
     else:
-        described = _entity_descriptions(p, t)
+        described = _entity_descriptions(p, t, model)
         scene_fields = described + [t.get("subject") or ("" if described else p.get("subject", "")),
                                     t.get("setting") or p.get("setting", "")]
     temporal = ["action", "micro_action"] if mode != "image" else []
@@ -874,6 +910,9 @@ def compile_shot(p, t, model=None):
                                       else wants_audio)
         if mode in ("i2v", "edit", "extend") and _mode_name(mode, model):
             params["mode"] = _mode_name(mode, model)
+        souls = _soul_ids(p, t)
+        if model.get("soul") is True and len(souls) == 1:   # one Soul a generation: two are an error of validate
+            params["soul_id"] = souls[0]
     elif p.get("model"):
         params = {"model": p["model"], "aspect_ratio": p.get("aspect_ratio")}
         if mode != "image":

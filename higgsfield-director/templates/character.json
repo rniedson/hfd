@@ -1,0 +1,39 @@
+{
+  "title": "The courier — a recurring character in two shots",
+  "model": "seedance_2_0",
+  "mode": "t2v",
+  "aspect_ratio": "16:9",
+  "bibles": {
+    "C01": {
+      "type": "character",
+      "description": "A woman in her thirties with short grey hair and a green raincoat",
+      "fixed": {"hair": "short grey", "coat": "green raincoat"},
+      "element_id": "00000000-0000-4000-8000-000000000000",
+      "sheet": "replace-with-the-approved-sheet-job-id"
+    }
+  },
+  "shots": [
+    {
+      "id": "T01",
+      "duration": 5,
+      "entities": ["C01"],
+      "setting": "A narrow street at dusk, wet cobblestones",
+      "action": "She walks toward the camera with a parcel under her arm",
+      "framing": "Medium shot, eye level",
+      "camera": "Slow dolly back at walking pace",
+      "start": {"C01": {"parcel": "under her arm"}},
+      "end": {"C01": {"parcel": "under her arm"}}
+    },
+    {
+      "id": "T02",
+      "duration": 5,
+      "entities": ["C01"],
+      "setting": "A doorway on the same street",
+      "action": "She knocks twice and hands the parcel over",
+      "framing": "Close-up on her hands and the parcel",
+      "camera": "Static camera, locked off",
+      "start": {"C01": {"parcel": "under her arm"}},
+      "end": {"C01": {"parcel": "handed over"}}
+    }
+  ]
+}
