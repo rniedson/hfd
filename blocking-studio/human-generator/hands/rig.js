@@ -939,17 +939,26 @@ function solvePose(ctx, pose, A, grip, diag, corr, fit = null) {
         lcorr.push({ rule: 'hand-grip', path: 'object', asked: g.object, used: 'default place', detail: 'the authored middle finger never touches the object' });
       }
       obj = placeObject(ctx, g, G.R, t, A);
-      const cs = [], k = 1 + 2 * GRIP_OBJECTS.strengthSpan * (G.strength - 0.5);
+      // the strength scales each finger's contact curl (a look, not a force). Above 0.5 a finger presses into the
+      // object and never past its own palm stop at this round's margin: one that the palm stopped stays where it is,
+      // one that stopped on the object close to the palm goes only as far as the palm lets (issue #87)
+      const cs = [], k = 1 + 2 * GRIP_OBJECTS.strengthSpan * (G.strength - 0.5), pressed = [], held = [];
       for (const fn of g.fingers) {
         const r = curlToContact(ctx, B, fn, obj, g.joints, margin);
         const before = B[fn];
-        B[fn] = curl(before, r.c * k, g.joints);
+        let c = r.c * k;
+        if (k > 1) {
+          const palm = r.by === 'palm' ? r : curlToContact(ctx, B, fn, null, g.joints, margin);
+          if (palm.by === 'palm' && c > palm.c) c = Math.max(r.c, palm.c);
+          (c > r.c + 1e-9 ? pressed : held).push(fn);
+        }
+        B[fn] = curl(before, c, g.joints);
         cs.push(`${fn} x${r.c.toFixed(2)}${r.by !== 'object' ? ` (stopped by ${r.by}${r.start ? ' at the start' : ''})` : ''}`);
         if (r.by !== 'object') lcorr.push({ rule: 'hand-grip', path: `fingers.${fn}`, asked: 'contact', used: r.by, detail: `the finger stopped on the ${r.by} before touching the object` });
       }
       const size = obj.type === 'box' ? `${mm(2 * obj.h[0])} x ${mm(2 * obj.h[1])} x ${mm(2 * obj.h[2])} mm box` : `${obj.type} of radius ${mm(G.R)} mm`;
-      local.push(`grip solved on a ${size}${G.R !== G.own ? ` (the pose's own ${G.own === null ? 'none' : mm(G.own) + ' mm'})` : ''}, axis tilt ${f1(g.tilt)} deg: curl ${cs.join(', ')}${k !== 1 ? `; grip strength ${G.strength}: curl x${k.toFixed(3)} (a look, not a force${k > 1 ? ': the fingers press into the object' : ': the fingers stand off the object'})` : ''}`);
-      if (k !== 1) lcorr.push({ rule: 'hand-grip', path: 'grip_strength', asked: G.strength, used: G.strength, detail: `contact curl x${k.toFixed(3)}` });
+      local.push(`grip solved on a ${size}${G.R !== G.own ? ` (the pose's own ${G.own === null ? 'none' : mm(G.own) + ' mm'})` : ''}, axis tilt ${f1(g.tilt)} deg: curl ${cs.join(', ')}${k !== 1 ? `; grip strength ${G.strength}: curl x${k.toFixed(3)} (a look, not a force${k > 1 ? `: ${pressed.length ? `${pressed.join(', ')} pressed into the object` : 'no finger pressed into the object'}${held.length ? `; ${held.join(', ')} held where the palm stops ${held.length > 1 ? 'them' : 'it'}` : ''}` : ': the fingers stand off the object'})` : ''}`);
+      if (k !== 1) lcorr.push({ rule: 'hand-grip', path: 'grip_strength', asked: G.strength, used: G.strength, detail: `contact curl x${k.toFixed(3)}${held.length ? `, not past the palm: ${held.join(', ')} held where the palm stops ${held.length > 1 ? 'them' : 'it'}` : ''}` });
       contact = { type, shape: g.object === 'hookbar' ? 'cylinder' : g.object, object: obj, radius: obj.type === 'box' ? obj.h[2] : G.R, tilt_deg: g.tilt };
     }
     const gripped = new Set(g && g.object !== 'plane' ? g.fingers : []);

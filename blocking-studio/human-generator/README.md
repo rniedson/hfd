@@ -362,7 +362,8 @@ level 2); `handVariant` at a level other than 1, or a variant that does not exis
   `hand-control` correction, which says "at the joint limit" at the end of the range.
 - `grip_radius_m`: `null` is the pose's own object, scaled with the hand; a number is an absolute radius (the same 20
   mm on a child and on an adult). `object` changes the shape (cylinder, sphere, box, plane) and the tilt of the
-  object's axis; `grip_strength` closes or opens the contact curl by up to 12% (a look, not a force). The fingers
+  object's axis; `grip_strength` closes or opens the contact curl by up to 12% (a look, not a force): a stronger grip
+  presses the fingers into the object, never past the palm, where a finger the palm stopped stays. The fingers
   curl to the object and stop on it, a larger object curls them less, and what a pose cannot use (a radius on a pose
   that holds nothing) is a `hand-grip-ignored` correction.
 
