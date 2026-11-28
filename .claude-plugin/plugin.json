@@ -1,0 +1,14 @@
+{
+  "name": "higgsfield-director",
+  "version": "6.0.0",
+  "description": "Plan, preview and price AI-generated video on Higgsfield, one step at a time, with every credit in view and generation only after your ok. Unofficial: not affiliated with Higgsfield.",
+  "author": {
+    "name": "rniedson",
+    "url": "https://github.com/rniedson"
+  },
+  "homepage": "https://rniedson.github.io/hfd/",
+  "repository": "https://github.com/rniedson/hfd",
+  "license": "MIT",
+  "keywords": ["higgsfield", "ai-video", "video-generation", "prompting", "storyboard", "credits"],
+  "skills": ["./higgsfield-director"]
+}

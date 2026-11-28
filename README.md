@@ -461,6 +461,21 @@ open may need a restart to see the change.
 | Every Claude Code session | `ln -s "$R" ~/.claude/skills/higgsfield-director` | available in all projects at once |
 | Codex | `ln -s "$R" ~/.agents/skills/higgsfield-director` | available in Codex sessions |
 
+**Or as a plugin.** The repository is also a plugin for both agents: [`.claude-plugin/`](.claude-plugin/plugin.json)
+(the plugin and its marketplace, `hfd`) for Claude Code, and [`.codex-plugin/`](.codex-plugin/plugin.json) for Codex,
+which reads the same marketplace. Both point at `higgsfield-director/` where it is. The plugin is the whole
+repository (about 20 MB, with the blocking studio and the manual), and its skill is called
+`higgsfield-director:higgsfield-director`. Use the plugin or the link, not both: the skill would load twice, and
+`install.sh` refuses the second.
+
+```bash
+claude plugin marketplace add rniedson/hfd && claude plugin install higgsfield-director@hfd
+codex plugin marketplace add rniedson/hfd && codex plugin add higgsfield-director@hfd
+```
+
+From a clone, `install.sh --plugin` does the same with the clone as the marketplace, and prints how to update and
+remove it. The manifests carry the version of the latest release, which `tools/check_repo.py` checks.
+
 **2. Connect Higgsfield** (optional; without it the skill plans only). The connector is Higgsfield's own; this
 unofficial repository does not ship it, change it or speak for it:
 

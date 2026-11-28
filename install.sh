@@ -10,6 +10,7 @@
 #   --scope project|user   Claude Code only: this project's .claude/skills/, or ~/.claude/skills/ for every session
 #   --project DIR          the project for --scope project (default: the current folder)
 #   --dir DIR              where to clone when the script does not run from a clone (default: $HFD_HOME or ~/hfd)
+#   --plugin               install it as a plugin instead, with the agent's own command and the clone's manifests
 #   --yes                  ask nothing: take the defaults, and stop where a choice is needed
 #   --dry-run              say what would be done, change nothing
 #   -h, --help             this text
@@ -17,10 +18,12 @@ set -euo pipefail
 
 REPO_URL="https://github.com/rniedson/hfd.git"
 NAME="higgsfield-director"
-AGENT="" SCOPE="" PROJECT="$PWD" CLONE_DIR="${HFD_HOME:-$HOME/hfd}" YES=0 DRY=0
+MARKET="hfd"
+PLUGIN_ID="$NAME@$MARKET"
+AGENT="" SCOPE="" PROJECT="$PWD" CLONE_DIR="${HFD_HOME:-$HOME/hfd}" PLUGIN=0 YES=0 DRY=0
 
 die() { echo "install.sh: $*" >&2; exit 1; }
-usage() { sed -n '2,15p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,16p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -28,6 +31,7 @@ while [ $# -gt 0 ]; do
     --scope) SCOPE="${2:-}"; shift 2 ;;
     --project) PROJECT="${2:-}"; shift 2 ;;
     --dir) CLONE_DIR="${2:-}"; shift 2 ;;
+    --plugin) PLUGIN=1; shift ;;
     --yes) YES=1; shift ;;
     --dry-run) DRY=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -69,6 +73,7 @@ if [ -z "$SRC" ]; then
   fi
   SRC="$(cd "$(dirname "$CLONE_DIR")" 2>/dev/null && pwd -P)/$(basename "$CLONE_DIR")/$NAME"
 fi
+ROOT="$(dirname "$SRC")"
 
 # 2. The agent.
 if [ -z "$AGENT" ]; then
@@ -87,13 +92,17 @@ if [ -z "$AGENT" ]; then
   fi
 fi
 
-# 3. The scope and the link's place.
+# 3. The scope, the link's place, and the agent's plugin manifest in the clone.
 if [ "$AGENT" = codex ]; then
   [ -z "$SCOPE" ] || [ "$SCOPE" = user ] || die "Codex reads skills from ~/.agents/skills/ only: --scope user"
   SCOPE=user
   DEST="$HOME/.agents/skills/$NAME"
   LABEL="Codex"
   CONNECT="codex mcp add higgsfield --url https://mcp.higgsfield.ai/mcp, then codex mcp login higgsfield"
+  MANIFEST="$ROOT/.codex-plugin/plugin.json"
+  INSTALLED="${CODEX_HOME:-$HOME/.codex}/config.toml"
+  REMOVE_PLUGIN="codex plugin remove $PLUGIN_ID, then codex plugin marketplace remove $MARKET"
+  UPDATE_PLUGIN="git -C \"$ROOT\" pull, then codex plugin add $PLUGIN_ID again (Codex keeps a copy)"
 else
   PROJECT="$(cd "$PROJECT" 2>/dev/null && pwd -P)" || die "no such project folder"
   if [ -z "$SCOPE" ]; then
@@ -107,20 +116,81 @@ else
   if [ "$SCOPE" = project ]; then DEST="$PROJECT/.claude/skills/$NAME"; else DEST="$HOME/.claude/skills/$NAME"; fi
   LABEL="Claude Code"
   CONNECT="enable the Higgsfield connector on claude.ai, then open a new session"
+  MANIFEST="$ROOT/.claude-plugin/plugin.json"
+  INSTALLED="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/installed_plugins.json"
+  REMOVE_PLUGIN="claude plugin uninstall $PLUGIN_ID, then claude plugin marketplace remove $MARKET"
+  UPDATE_PLUGIN="git -C \"$ROOT\" pull, then claude plugin update $PLUGIN_ID"
 fi
+# The plugin and the link are two ways to the same skill: both at once load it twice.
+plugin_installed() { [ -f "$INSTALLED" ] && grep -q "$PLUGIN_ID" "$INSTALLED"; }
+# A clone made before the manifests has none; a dry run without the clone cannot tell.
+has_manifest() { [ -f "$MANIFEST" ] || { [ "$DRY" = 1 ] && [ ! -d "$ROOT" ]; }; }
 
-# 4. The link: never over something that is already there.
-STATE="linked"
-if [ -L "$DEST" ]; then
-  [ "$(readlink "$DEST")" = "$SRC" ] || die "$DEST already exists and points to $(readlink "$DEST"); not overwritten (remove it first: rm \"$DEST\")"
-  STATE="already linked"
-elif [ -e "$DEST" ]; then
-  die "$DEST already exists and is not a link; not overwritten"
-elif [ "$DRY" = 1 ]; then
-  STATE="would link"
+# The source of a marketplace named hfd that is already added, if there is one.
+known_market() {
+  if [ "$AGENT" = codex ]; then
+    [ -f "$INSTALLED" ] || return 0
+    awk -v want="[marketplaces.$MARKET]" '$0 == want {on = 1; next} /^\[/ {on = 0}
+      on && $1 == "source" {sub(/^[^=]*= *"/, ""); sub(/"$/, ""); print; exit}' "$INSTALLED"
+  else
+    local f="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/known_marketplaces.json"
+    [ -f "$f" ] && command -v python3 >/dev/null 2>&1 || return 0
+    python3 -c 'import json, sys
+s = json.load(open(sys.argv[1])).get(sys.argv[2], {}).get("source", {})
+print(s.get("path") or s.get("repo") or s.get("url") or "")' "$f" "$MARKET" 2>/dev/null || true
+  fi
+}
+
+run() {
+  local out
+  out="$("$@" 2>&1)" || die "this command failed: $* (in $PWD)
+$out"
+}
+
+if [ "$PLUGIN" = 1 ]; then
+  # 4. The plugin, through the agent's own command: never over a link that is already there.
+  has_manifest || die "$MANIFEST is missing: this clone predates the plugin manifests (git -C \"$ROOT\" pull), or install without --plugin"
+  if [ -L "$DEST" ] || [ -e "$DEST" ]; then
+    die "the skill is already linked at $DEST; a plugin too would load it twice (remove the link first: rm \"$DEST\")"
+  fi
+  # A marketplace named hfd from somewhere else (another clone, or GitHub): Claude Code would point it here without a
+  # word, and Codex would keep the old one and still exit 0. Stop and say which.
+  known="$(known_market || true)"
+  if plugin_installed; then
+    STATE="already installed"
+  elif [ -n "$known" ] && [ "$known" != "$ROOT" ]; then
+    die "a marketplace named $MARKET is already added from $known; install from there, or remove it first ($AGENT plugin marketplace remove $MARKET)"
+  elif [ "$DRY" = 1 ]; then
+    STATE="would install"
+  elif [ "$AGENT" = codex ]; then
+    run codex plugin marketplace add "$ROOT"
+    run codex plugin add "$PLUGIN_ID"
+    STATE="installed"
+  else
+    # This project's plugin goes in its local settings (.claude/settings.local.json): the path is this machine's.
+    if [ "$SCOPE" = project ]; then cscope=local; else cscope=user; fi
+    cd "$PROJECT"
+    run claude plugin marketplace add "$ROOT" --scope "$cscope"
+    run claude plugin install "$PLUGIN_ID" --scope "$cscope"
+    STATE="installed"
+  fi
 else
-  mkdir -p "$(dirname "$DEST")"
-  ln -s "$SRC" "$DEST"
+  # 4. The link: never over something that is already there, nor beside the plugin.
+  if plugin_installed; then
+    die "$PLUGIN_ID is already installed as a plugin ($INSTALLED); a link too would load the skill twice (keep the plugin, or remove it first: $REMOVE_PLUGIN)"
+  fi
+  STATE="linked"
+  if [ -L "$DEST" ]; then
+    [ "$(readlink "$DEST")" = "$SRC" ] || die "$DEST already exists and points to $(readlink "$DEST"); not overwritten (remove it first: rm \"$DEST\")"
+    STATE="already linked"
+  elif [ -e "$DEST" ]; then
+    die "$DEST already exists and is not a link; not overwritten"
+  elif [ "$DRY" = 1 ]; then
+    STATE="would link"
+  else
+    mkdir -p "$(dirname "$DEST")"
+    ln -s "$SRC" "$DEST"
+  fi
 fi
 
 # 5. What was done, and how to undo it.
@@ -130,8 +200,18 @@ echo
 [ -z "$CLONED" ] || echo "  Source:   $CLONED"
 echo "  Agent:    $LABEL"
 echo "  Scope:    $where"
-echo "  Link:     $DEST -> $SRC ($STATE)"
-echo
-echo "  To remove:            rm \"$DEST\"   (no trailing slash: it deletes only the link)"
+if [ "$PLUGIN" = 1 ]; then
+  echo "  Plugin:   $PLUGIN_ID, from the marketplace in $ROOT ($STATE)"
+  echo
+  echo "  To remove:            $REMOVE_PLUGIN"
+  echo "  To update:            $UPDATE_PLUGIN"
+else
+  echo "  Link:     $DEST -> $SRC ($STATE)"
+  echo
+  echo "  To remove:            rm \"$DEST\"   (no trailing slash: it deletes only the link)"
+  if has_manifest; then
+    echo "  As a plugin instead:  remove the link, then $ROOT/install.sh --plugin"
+  fi
+fi
 echo "  To connect Higgsfield: $CONNECT"
 echo "  Sessions already open may need a restart to see the skill."

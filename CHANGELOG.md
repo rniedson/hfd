@@ -7,6 +7,13 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Plugin manifests (#71): `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` (marketplace `hfd`) for
+  Claude Code, and `.codex-plugin/plugin.json` for Codex, which reads the same marketplace. They point at
+  `higgsfield-director/` without moving it; checked with `claude plugin validate` and a test install of each agent in
+  a throwaway home. `install.sh --plugin` installs through the agent's own command, from the clone, and refuses a
+  plugin beside a link (or a link beside the plugin), and an `hfd` marketplace added from somewhere else.
+  `tools/check_repo.py` checks that both manifests carry the latest version in this file (tested in
+  `tools/tests/test_plugin_manifests.py`).
 - Showcases (#70): a "Showcases" section in both READMEs, after "Why use it", and `docs/showcases/` with two cases
   told from their records (the request, the steps and credits, what was learned, what changed in the skill): the kung
   fu demo of 2026-11-26 and the price check measured in tokens on 2026-11-27.

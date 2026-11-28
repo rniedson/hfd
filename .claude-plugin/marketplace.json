@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "hfd",
+  "description": "Higgsfield Director PRO: plan, preview and price AI-generated video on Higgsfield. Unofficial: not affiliated with Higgsfield.",
+  "owner": {
+    "name": "rniedson",
+    "url": "https://github.com/rniedson"
+  },
+  "plugins": [
+    {
+      "name": "higgsfield-director",
+      "description": "Plan, preview and price AI-generated video on Higgsfield, one step at a time, with every credit in view and generation only after your ok. Unofficial: not affiliated with Higgsfield.",
+      "source": "./",
+      "category": "productivity"
+    }
+  ]
+}
