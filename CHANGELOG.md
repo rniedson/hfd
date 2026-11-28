@@ -7,6 +7,12 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Coexistence with Higgsfield's official skills ([higgsfield-ai/skills](https://github.com/higgsfield-ai/skills), read
+  on 2026-11-28), part of #121: three rows in "Scope and coexistence" of both READMEs (a Soul or Element inside a
+  planned sequence stays here; a Soul trained on its own goes to `higgsfield-soul-id`; one generation with no plan,
+  prompt work or quote goes to `higgsfield-generate`) and the same split in the table "Where this skill ends" of
+  `SKILL.md`. The description in `SKILL.md` is unchanged (1,013 of 1,024 characters, and its routing was measured as
+  it is); changing it waits for the routing run with the official skills installed.
 - Plugin manifests (#71): `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` (marketplace `hfd`) for
   Claude Code, and `.codex-plugin/plugin.json` for Codex, which reads the same marketplace. They point at
   `higgsfield-director/` without moving it; checked with `claude plugin validate` and a test install of each agent in

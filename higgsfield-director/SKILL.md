@@ -29,7 +29,9 @@ separate personal skill.
 | The request is… | Who handles it |
 |---|---|
 | AI-generated prompt, shot or sequence; choosing a model; generation cost; diagnosing a generated result; a generative change to the operator's own footage on a model with a video-edit mode | **this skill** |
-| UGC, character sheet, product photo, thumbnail, static ad, micro-drama, faceless narrated video, dubbing | the Higgsfield connector's own workflow (`references/connector.md`); from here only the cost and "ok" rule applies |
+| training a Soul on its own, outside a video plan | Higgsfield's official `higgsfield-soul-id` skill if installed, or the connector's training form; train one here only when the operator asks |
+| one generation right now, with no plan, prompt work, model choice or quote asked for | Higgsfield's official `higgsfield-generate` skill if installed; otherwise this skill, with its quote and "ok" |
+| UGC, character sheet, product photo, thumbnail, static ad, micro-drama, faceless narrated video, dubbing | the official Higgsfield skill for that format if installed, else the connector's own workflow (`references/connector.md`); from here only the cost and "ok" rule applies |
 | 3D-rendered or code-made video (Blender, character animation, motion graphics) and its render | that project's skill or tool; an animated 3D storyboard made before spending credits belongs to the repository's `blocking-studio/` (outside this skill folder), and its frames can come back here as camera or position references |
 | editing recorded video (cuts, subtitles, color, music) | a video skill or editor, or the connector's `video-montage` workflow |
 | video built from HTML pages or slides (presentation, proposal) | that format's skill or tool |

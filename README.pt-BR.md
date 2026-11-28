@@ -653,6 +653,9 @@ A skill foi feita para conviver com outras skills de vídeo sem roubar os pedido
 | O pedido é… | Quem cuida |
 |---|---|
 | prompt, tomada ou sequência **gerada por IA**; escolha de modelo; custo de geração; diagnóstico de resultado gerado | **esta skill** |
+| um Soul ou Element **dentro** de uma sequência planejada (elenco, imagens, tomadas, orçamento) | **esta skill**: usa o Soul ou o Element que já existe e mantém a regra de custo e "ok"; só treina um Soul quando o operador pede |
+| treinar um Soul (um modelo do rosto de uma pessoa) sozinho, fora de um plano de vídeo | a skill oficial [`higgsfield-soul-id`](https://github.com/higgsfield-ai/skills), se estiver instalada, ou o formulário de treino do conector (`soul_train_wizard`) |
+| uma geração agora, sem pedir plano, trabalho no prompt, escolha de modelo nem cotação | a skill oficial `higgsfield-generate`, se estiver instalada; sem ela, esta skill, com a cotação e o "ok" |
 | UGC, ficha de personagem, foto de produto, miniatura, anúncio estático, microdrama, vídeo sem rosto, dublagem | o fluxo próprio do conector Higgsfield; esta skill só acrescenta a regra de custo e "ok" |
 | storyboard 3D animado (bonecos cinza, câmera, tempo) para planejar o vídeo antes de gastar créditos | o [`blocking-studio/`](blocking-studio/README.md), neste repositório; os quadros dele voltam para esta skill como referência de câmera ou posição |
 | editar vídeo gravado (cortes, legendas, cor, trilha) | uma skill de edição de vídeo ou o fluxo `video-montage` do conector |
@@ -661,6 +664,12 @@ A skill foi feita para conviver com outras skills de vídeo sem roubar os pedido
 
 Quando outra skill de vídeo precisa de **uma** tomada gerada por IA, esta skill escreve e gera essa tomada; o resto do
 vídeo continua com a skill dona dele.
+
+As skills oficiais são do próprio Higgsfield, em [higgsfield-ai/skills](https://github.com/higgsfield-ai/skills) (MIT),
+lidas em 2026-11-28. O mesmo repositório tem skills para formatos que a tabela entrega aos fluxos do conector (foto de
+produto, miniatura do YouTube, vídeo sem rosto, cards de marketplace); quando uma delas está instalada, o formato vai
+para ela. O roteamento com as skills oficiais instaladas ao lado desta ainda não foi medido
+([#121](https://github.com/rniedson/hfd/issues/121)).
 
 ## Qualidade e segurança
 
