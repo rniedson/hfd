@@ -1,125 +1,38 @@
 <!DOCTYPE html>
+<!-- The landing page. tools/build_site.py fills the marks in double braces from the repository: the version from CHANGELOG.md,
+     the commands from the README's Quick start, the demo video and the emblem. -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Higgsfield Director PRO</title>
-  <meta name="description" content="Direct AI-generated video one step at a time: plan, preview and price every shot before spending a credit. Agent skill for Claude Code.">
-  <style>
-    :root {
-      --bg: #0a0a0f;
-      --surface: #13131a;
-      --border: #1e1e2a;
-      --text: #e4e4eb;
-      --muted: #8888a0;
-      --accent: #c9a84c;
-      --accent-dim: #c9a84c33;
-    }
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.6;
-    }
-    .container { max-width: 800px; margin: 0 auto; padding: 0 24px; }
-    header { padding: 80px 0 48px; text-align: center; }
-    header .badge {
-      display: inline-block;
-      padding: 4px 12px;
-      border: 1px solid var(--accent-dim);
-      border-radius: 20px;
-      color: var(--accent);
-      font-size: 13px;
-      margin-bottom: 24px;
-    }
-    h1 { font-size: 40px; font-weight: 700; letter-spacing: -0.5px; margin-bottom: 16px; }
-    header p { font-size: 18px; color: var(--muted); max-width: 560px; margin: 0 auto 32px; }
-    .cta {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 12px 24px;
-      background: var(--accent);
-      color: var(--bg);
-      text-decoration: none;
-      border-radius: 8px;
-      font-weight: 600;
-      font-size: 15px;
-      transition: opacity 0.2s;
-      margin: 4px;
-    }
-    .cta:hover { opacity: 0.85; }
-    .cta-secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
-    .cta-secondary:hover { border-color: var(--muted); }
-    section { padding: 48px 0; border-top: 1px solid var(--border); }
-    section h2 { font-size: 24px; font-weight: 600; margin-bottom: 24px; }
-    .steps { display: grid; gap: 16px; }
-    .step {
-      display: grid;
-      grid-template-columns: 40px 1fr;
-      gap: 16px;
-      padding: 20px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-    }
-    .step-num {
-      width: 32px; height: 32px;
-      display: flex; align-items: center; justify-content: center;
-      border-radius: 50%;
-      background: var(--accent-dim);
-      color: var(--accent);
-      font-weight: 700; font-size: 14px;
-    }
-    .step h3 { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
-    .step p { font-size: 14px; color: var(--muted); }
-    .features { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    @media (max-width: 600px) { .features { grid-template-columns: 1fr; } }
-    .feature { padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
-    .feature h3 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
-    .feature p { font-size: 13px; color: var(--muted); }
-    .install-box {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 20px;
-      margin-top: 16px;
-      overflow-x: auto;
-    }
-    .install-box code {
-      display: block;
-      font-family: 'SF Mono', 'Fira Code', monospace;
-      font-size: 13px;
-      color: var(--accent);
-      white-space: pre;
-      line-height: 1.8;
-    }
-    .install-box .comment { color: var(--muted); }
-    .links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
-    .links a {
-      padding: 8px 16px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      color: var(--text);
-      text-decoration: none;
-      font-size: 14px;
-      transition: border-color 0.2s;
-    }
-    .links a:hover { border-color: var(--accent); }
-    footer { padding: 48px 0; border-top: 1px solid var(--border); text-align: center; color: var(--muted); font-size: 13px; }
-  </style>
+  <meta name="description" content="Direct AI-generated video one step at a time: plan, preview and price every shot before spending a credit. Agent skill for Claude Code and Codex.">
+  <link rel="stylesheet" href="assets/site.css">
 </head>
-<body>
+<body id="top">
+  <header class="site"><div class="bar">
+    <a class="brand" href="./">Higgsfield Director PRO</a>
+    <nav><a href="install/">Install</a><a href="manual/">Manual</a><a href="examples/">Examples</a><a href="showcases/">Showcases</a><a href="demo/">Demo</a><a href="https://github.com/rniedson/hfd">GitHub</a></nav>
+  </div></header>
+
   <div class="container">
-    <header>
-      <span class="badge">v6.0.0 &middot; unofficial &middot; not affiliated with Higgsfield</span>
+    <div class="hero">
+      <img class="emblem" src="{{EMBLEM}}" alt="Higgsfield Director PRO emblem">
+      <span class="badge">v{{VERSION}} &middot; unofficial &middot; not affiliated with Higgsfield</span>
       <h1>Higgsfield Director PRO</h1>
       <p>Direct AI-generated video one step at a time: plan, preview and price every shot before spending a credit.</p>
-      <a href="https://github.com/rniedson/hfd" class="cta">View on GitHub</a>
-      <a href="https://github.com/rniedson/hfd/tree/main/docs/manual" class="cta cta-secondary">Illustrated manual</a>
-    </header>
+      <a href="install/" class="cta">Install</a>
+      <a href="manual/" class="cta cta-secondary">Illustrated manual</a>
+      <a href="https://github.com/rniedson/hfd" class="cta cta-secondary">GitHub</a>
+    </div>
+
+    <section>
+      <h2>The demo</h2>
+      {{DEMO}}
+      <p class="note">A 10 s shot at 1080p with sound, made one step at a time: four stills to choose the look
+        (0.48 credits), the whole shot as a draft (30), then the final from the approved draft (160), as quoted on
+        2026-11-26. <a href="demo/">How it was made</a> &middot; <a href="showcases/kung-fu-clone/">What was learned</a></p>
+    </section>
 
     <section>
       <h2>How it works</h2>
@@ -187,32 +100,28 @@
 
     <section>
       <h2>Quick start</h2>
-      <p style="color: var(--muted); margin-bottom: 16px;">Requires Claude Code and/or Codex, Python 3.9+. For generation, a Higgsfield account.</p>
-      <div class="install-box">
-        <code><span class="comment"># Clone and link the skill to your project</span>
-git clone https://github.com/rniedson/hfd.git
-R="$PWD/hfd/higgsfield-director"
-cd /path/to/your/project
-mkdir -p .claude/skills &amp;&amp; ln -s "$R" .claude/skills/higgsfield-director</code>
-      </div>
+      <p class="note" style="margin: 0 0 14px;">Requires Claude Code and/or Codex and Python 3.9+. For generation, a Higgsfield account.</p>
+      <div class="install-box"><code>{{QUICKSTART}}</code></div>
+      <p class="note"><a href="install/">The install guide</a>: the scopes, Codex, and connecting Higgsfield.</p>
     </section>
 
     <section>
       <h2>Documentation</h2>
       <div class="links">
+        <a href="manual/">Illustrated manual</a>
+        <a href="examples/">Examples</a>
+        <a href="showcases/">Showcases</a>
         <a href="https://github.com/rniedson/hfd/blob/main/higgsfield-director/SKILL.md">Skill entry point</a>
-        <a href="https://github.com/rniedson/hfd/tree/main/docs/manual">Illustrated manual</a>
-        <a href="https://github.com/rniedson/hfd/tree/main/examples">Examples</a>
         <a href="https://github.com/rniedson/hfd/tree/main/lessons-learned">Lessons learned</a>
         <a href="https://github.com/rniedson/hfd/blob/main/CHANGELOG.md">Changelog</a>
         <a href="https://github.com/rniedson/hfd/blob/main/CONTRIBUTING.md">Contributing</a>
       </div>
     </section>
-
-    <footer>
-      <p>Higgsfield Director PRO &middot; MIT License &middot; &copy; 2026 Robson Niedson</p>
-      <p style="margin-top: 8px;">Unofficial, independent project &middot; not affiliated with or endorsed by Higgsfield</p>
-    </footer>
   </div>
+
+  <footer class="site">
+    <p>Higgsfield Director PRO v{{VERSION}} &middot; MIT License &middot; &copy; 2026 Robson Niedson</p>
+    <p>Unofficial, independent project &middot; not affiliated with or endorsed by Higgsfield</p>
+  </footer>
 </body>
 </html>

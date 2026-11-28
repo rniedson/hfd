@@ -1,12 +1,20 @@
-# Deploys the static site in website/ to GitHub Pages.
-name: Deploy static content to Pages
+# Builds the site with tools/build_site.py and deploys it to GitHub Pages (#72). The pages come from the repository's
+# own Markdown (the README's Quick start and Examples, docs/manual, docs/showcases, docs/demo) and from website/, so a
+# change to any of them redeploys the site.
+name: Deploy the site to Pages
 
 on:
-  # Pushes to the default branch that change the site or this workflow
   push:
     branches: ["main"]
     paths:
       - "website/**"
+      - "docs/manual/**"
+      - "docs/showcases/**"
+      - "docs/demo/**"
+      - "docs/assets/**"
+      - "README.md"
+      - "CHANGELOG.md"
+      - "tools/build_site.py"
       - ".github/workflows/static.yml"
 
   # Allows you to run this workflow manually from the Actions tab
@@ -33,13 +41,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Build the site (standard library only)
+        run: python tools/build_site.py --out _site
       - name: Setup Pages
         uses: actions/configure-pages@v6
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          # Upload only the website folder
-          path: "./website"
+          path: "./_site"
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5

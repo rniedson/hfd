@@ -1,0 +1,128 @@
+/* Higgsfield Director PRO: the site's one stylesheet (landing page and the pages tools/build_site.py writes). */
+:root {
+  --bg: #0a0a0f;
+  --surface: #13131a;
+  --surface-2: #181822;
+  --border: #23232f;
+  --text: #e4e4eb;
+  --muted: #9a9ab0;
+  --accent: #c9a84c;
+  --accent-dim: #c9a84c33;
+  --link: #e0c574;
+  --code: #e9d79d;
+  --mono: ui-monospace, 'SF Mono', 'Fira Code', Menlo, monospace;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+}
+a { color: var(--link); }
+img, video { max-width: 100%; height: auto; }
+code { font-family: var(--mono); font-size: 0.9em; color: var(--code); overflow-wrap: anywhere; }
+
+/* The bar on every page */
+header.site { position: sticky; top: 0; z-index: 10; background: #0a0a0fe6; backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border); }
+header.site .bar { max-width: 1040px; margin: 0 auto; padding: 10px 16px; display: flex; flex-wrap: wrap;
+  align-items: center; gap: 4px 16px; }
+header.site .brand { color: var(--text); font-weight: 700; text-decoration: none; margin-right: auto; }
+header.site nav { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 14px; }
+header.site nav a { color: var(--muted); text-decoration: none; }
+header.site nav a:hover { color: var(--accent); }
+
+footer.site { max-width: 1040px; margin: 0 auto; padding: 40px 16px; border-top: 1px solid var(--border);
+  color: var(--muted); font-size: 13px; text-align: center; }
+footer.site p + p { margin-top: 6px; }
+
+/* Pages built from Markdown */
+main.doc { max-width: 1040px; margin: 0 auto; padding: 32px 16px 48px; }
+main.doc [id] { scroll-margin-top: 72px; }
+main.doc > * + * { margin-top: 16px; }
+main.doc h1 { font-size: 32px; line-height: 1.25; letter-spacing: -0.3px; }
+main.doc h2 { font-size: 22px; margin-top: 40px; padding-top: 8px; border-top: 1px solid var(--border); }
+main.doc h3 { font-size: 17px; margin-top: 28px; }
+main.doc h4 { font-size: 15px; margin-top: 20px; }
+main.doc p, main.doc li { max-width: 78ch; }
+main.doc .lead { color: var(--muted); }
+main.doc ul, main.doc ol { padding-left: 22px; }
+main.doc li + li { margin-top: 6px; }
+main.doc blockquote { border-left: 3px solid var(--accent); background: var(--surface); padding: 12px 16px;
+  border-radius: 0 8px 8px 0; color: var(--muted); }
+main.doc blockquote > * + * { margin-top: 8px; }
+main.doc pre { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px;
+  overflow-x: auto; font-size: 13px; line-height: 1.6; }
+main.doc pre code { overflow-wrap: normal; white-space: pre; }
+main.doc pre.mermaid { font-family: var(--mono); color: var(--muted); text-align: center; }
+main.doc hr { border: 0; border-top: 1px solid var(--border); }
+main.doc .table { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+main.doc table { border-collapse: collapse; width: 100%; font-size: 14px; }
+main.doc th, main.doc td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: left;
+  vertical-align: top; }
+main.doc th { background: var(--surface-2); font-weight: 600; }
+main.doc tr:last-child td { border-bottom: 0; }
+main.doc .center { text-align: center; }
+main.doc .right { text-align: right; }
+main.doc p[align], main.doc div[align] { text-align: center; }
+
+/* Image tables of the manual become a grid that fits a phone */
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.gallery .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+  text-align: center; font-size: 13px; line-height: 1.4; }
+.gallery .tile img { display: block; width: 100%; border-radius: 4px; margin-bottom: 6px; background: #fff1; }
+.gallery .tile sub { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; vertical-align: baseline; }
+.gallery .tile code { font-size: 11px; }
+
+.pager { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin-top: 40px;
+  padding-top: 16px; border-top: 1px solid var(--border); font-size: 14px; }
+.pager a { text-decoration: none; }
+
+video.demo { display: block; width: 100%; border-radius: 10px; border: 1px solid var(--border); background: #000; }
+
+/* The landing page */
+.container { max-width: 800px; margin: 0 auto; padding: 0 16px; }
+.hero { padding: 64px 0 40px; text-align: center; }
+.hero .emblem { width: 220px; max-width: 70%; margin: 0 auto 24px; display: block; }
+.badge { display: inline-block; padding: 4px 12px; border: 1px solid var(--accent-dim); border-radius: 20px;
+  color: var(--accent); font-size: 13px; margin-bottom: 20px; }
+.hero h1 { font-size: 40px; line-height: 1.2; font-weight: 700; letter-spacing: -0.5px; margin-bottom: 16px; }
+.hero p { font-size: 18px; color: var(--muted); max-width: 560px; margin: 0 auto 28px; }
+.cta { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; background: var(--accent);
+  color: var(--bg); text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 15px; margin: 4px;
+  transition: opacity 0.2s; }
+.cta:hover { opacity: 0.85; }
+.cta-secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
+.cta-secondary:hover { border-color: var(--muted); opacity: 1; }
+.container section { padding: 44px 0; border-top: 1px solid var(--border); }
+.container section h2 { font-size: 24px; font-weight: 600; margin-bottom: 20px; }
+.container section .note { color: var(--muted); font-size: 14px; margin-top: 12px; }
+.steps { display: grid; gap: 14px; }
+.step { display: grid; grid-template-columns: 40px 1fr; gap: 14px; padding: 18px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 10px; }
+.step-num { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--accent-dim); color: var(--accent); font-weight: 700; font-size: 14px; }
+.step h3 { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+.step p { font-size: 14px; color: var(--muted); }
+.features { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.feature { padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.feature h3 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+.feature p { font-size: 13px; color: var(--muted); }
+.install-box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px;
+  overflow-x: auto; }
+.install-box code { display: block; font-size: 13px; white-space: pre; line-height: 1.8; overflow-wrap: normal; }
+.links { display: flex; flex-wrap: wrap; gap: 10px; }
+.links a { padding: 8px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text); text-decoration: none; font-size: 14px; transition: border-color 0.2s; }
+.links a:hover { border-color: var(--accent); }
+
+@media (max-width: 600px) {
+  .features { grid-template-columns: 1fr; }
+  .hero { padding-top: 40px; }
+  .hero h1 { font-size: 30px; }
+  .hero p { font-size: 16px; }
+  main.doc h1 { font-size: 26px; }
+  .gallery { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+}
