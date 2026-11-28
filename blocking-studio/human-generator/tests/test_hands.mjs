@@ -654,6 +654,37 @@ test('the finger controls move their finger only: curl, spread and twist on the 
   t.diagnostic(rows.join('; '));
 });
 
+// The pass that parts neighbouring fingers (hands/rig.js limitFingers) takes the three pairs again until none moves,
+// and says each pair once, from the spreads before and after (issue #88). A finger pushed from both sides (the index
+// and the ring turned toward the middle) is cleared: the hand comes back with no overlap, and given back as the pose it
+// comes back the same. On the fist, the index and the middle spread to the limits that would part them change no
+// angle: no opening is said, and that the pair still overlaps is.
+test('neighbouring fingers parted: every pair taken again until none moves, each said once with the angles it returns', (t) => {
+  const spreads = (h) => rig.FINGERS.map((f) => h.angles.fingers[f].spread_deg);
+  const said = (h) => h.corrections.filter((k) => k.rule === 'hand-finger-spread');
+  const checkSaid = (h, what) => {
+    for (const k of said(h)) {
+      const [a, b] = k.path.split('.')[1].split('+'), m = k.detail.match(/\(([a-z]+) (-?[\d.]+)->(-?[\d.]+), ([a-z]+) (-?[\d.]+)->(-?[\d.]+)\)/);
+      assert.ok(m && m[1] === a && m[4] === b, `${what}: ${k.detail}`);
+      const r1 = (x) => Math.round(x * 10) / 10, sa = h.angles.fingers[a].spread_deg, sb = h.angles.fingers[b].spread_deg;
+      assert.equal(Number(m[3]), r1(sa), `${what}: the detail gives ${a} ${m[3]}, the hand has ${sa}`);
+      assert.equal(Number(m[6]), r1(sb), `${what}: the detail gives ${b} ${m[6]}, the hand has ${sb}`);
+      assert.ok(Math.abs(k.used - ((sb - Number(m[5])) - (sa - Number(m[2])))) < 0.051, `${what}: used ${k.used} is not how far the pair opened`);
+      assert.ok(k.used > 0, `${what}: ${k.path} said to open by ${k.used}`);
+    }
+  };
+  const squeezed = build({ pose: 'HP01', body: REF_HAND, level: 0, mode: 'articulated', controls: { fingers: { index: { spread: 1 }, ring: { spread: -1 } } } });
+  assert.deepEqual(squeezed.corrections.filter((k) => k.rule === 'hand-collision'), [], 'HP01, index spread 1 and ring spread -1: an overlap left');
+  checkSaid(squeezed, 'HP01, index spread 1 and ring spread -1');
+  const again = build({ pose: { id: 'again', fingers: squeezed.angles.fingers, thumb: squeezed.angles.thumb }, body: REF_HAND, level: 0, mode: 'articulated' });
+  assert.deepEqual(spreads(again), spreads(squeezed), 'the solved hand given back as the pose moves its fingers again');
+  assert.deepEqual(said(again), [], 'the solved hand given back as the pose is parted again');
+  const fist = build({ pose: 'HP04', body: REF_HAND, level: 0, mode: 'articulated', controls: { fingers: { index: { spread: -1 }, middle: { spread: 1 } } } });
+  assert.ok(!said(fist).some((k) => k.path === 'fingers.index+middle'), `HP04 at the spread limits: an opening is said where no angle changed: ${JSON.stringify(said(fist))}`);
+  assert.ok(fist.diagnostics.some((x) => x.startsWith('index and middle still pass through each other')), 'HP04 at the spread limits: the overlap left is not said');
+  t.diagnostic(`HP01 squeezed: spreads ${spreads(squeezed).join(' / ')}; ${said(squeezed).map((k) => k.detail).join('; ')}`);
+});
+
 test('grip strength: 0 stands the fingers off the object, 1 presses them in, the pose\'s own curl between; each end said', (t) => {
   const curl = (h) => rig.FINGERS.reduce((s, f) => s + h.angles.fingers[f].mcp_flex_deg + h.angles.fingers[f].pip_flex_deg + h.angles.fingers[f].dip_flex_deg, 0);
   const rows = [];
