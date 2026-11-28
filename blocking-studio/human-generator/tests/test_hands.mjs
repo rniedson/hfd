@@ -667,6 +667,27 @@ test('grip strength: 0 stands the fingers off the object, 1 presses them in, the
   t.diagnostic(rows.join('; '));
 });
 
+// A tilted cylinder or handle (issue #86): the thumb's target is over the point of the axis nearest the thumb's side
+// (hands/rig.js objectSpec), so at every tilt it stays within the hand, where the axis's crossing of that plane ran off
+// to 7e14 m at 90 degrees. On the reference hand the tilts that missed their contact by 3.9 to 30.8 mm meet it, and 90
+// and -90 (one cylinder, its axis reversed) give one thumb.
+test('a tilted cylinder or handle keeps the thumb\'s target within the hand at every tilt, and the thumb meets it', (t) => {
+  const on = (pose, deg) => build({ pose, level: 4, grip: { ...G0, object: { shape: null, orientation_deg: deg } } });
+  const target = (h) => Number((h.diagnostics.find((x) => x.startsWith('thumb solved')) ?? '').match(/([\d.e+]+) mm from the front target/)?.[1]) * MM;
+  let far = 0, at = '';
+  for (const pose of ['HP06', 'HP08', 'HP09']) for (let deg = -90; deg <= 90; deg += 15) {
+    const h = on(pose, deg), d = target(h);
+    assert.ok(Number.isFinite(d) && d < h.dims.length, `${pose} at ${deg} deg: the thumb's target ${(d / MM).toFixed(1)} mm away, the hand is ${(h.dims.length / MM).toFixed(1)} mm`);
+    if (d > far) { far = d; at = `${pose} at ${deg} deg`; }
+  }
+  for (const [pose, degs] of [['HP06', [-90, -75, 75, 89, 90]], ['HP08', [-90, 90]]]) for (const deg of degs) {
+    const missed = on(pose, deg).corrections.filter((k) => k.rule === 'hand-contact-missed');
+    assert.deepEqual(missed, [], `${pose} at ${deg} deg: the contact is missed`);
+  }
+  for (const pose of ['HP06', 'HP08']) assert.deepEqual(on(pose, 90).angles.thumb, on(pose, -90).angles.thumb, `${pose}: 90 and -90 give two thumbs`);
+  t.diagnostic(`the thumb's target farthest from the thumb's pad: ${(far / MM).toFixed(1)} mm (${at}), every 15 degrees from -90 to 90 on HP06, HP08 and HP09`);
+});
+
 test('a plane under every pose: each builds, finite and clear, and a grip strength on a plane is said to be ignored', () => {
   const kept = [], plane = { ...G0, object: { shape: 'plane', orientation_deg: null } };
   const on = (pose, grip) => build({ pose, body: REF_HAND, level: 0, mode: 'preset', grip });
