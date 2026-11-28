@@ -767,7 +767,10 @@ function objectSpec(ctx, obj) {
     const c = add(obj.c, scl(obj.e[0], clamp(along, -obj.h[0], obj.h[0])));
     target = surfaceToward({ ...obj, c }, obj.plate ? T.plate : T.bar);
   } else {
-    const along = (d.fingers.index.x + 0.6 * d.spacing - obj.p[0]) / obj.a[0];
+    // the point of the axis nearest the plane x = index.x + 0.6 spacing on the thumb's side (issue #86): it stays
+    // within the hand at every tilt, where the axis's crossing of that plane runs off to infinity as the axis turns
+    // toward the fingers or the wrist, and +90 and -90 (one cylinder, the axis reversed) give the same point
+    const along = (d.fingers.index.x + 0.6 * d.spacing - obj.p[0]) * obj.a[0];
     const c = add(obj.p, scl(obj.a, along)), front = nrm(sub(T.cylinder, scl(obj.a, dot(T.cylinder, obj.a))));
     target = add(c, scl(front, obj.R));
   }

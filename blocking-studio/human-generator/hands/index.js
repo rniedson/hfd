@@ -335,6 +335,8 @@ function solvedRig(d) {
 const mirrorQ = rig.quat.mirrorX;
 const sideSuffix = (side) => (side === 'left' ? '_L' : '_R');
 const mirrorContact = (c) => (c ? { ...c, object: rig.mirrorObject(c.object) } : c);
+// a deep copy of plain data (objects and arrays): what buildHand hands out of a kept solve is the caller's own
+const ownCopy = (v) => (v === null || typeof v !== 'object' ? v : Array.isArray(v) ? v.map(ownCopy) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, ownCopy(x)])));
 
 // The drawn shells of levels 1 and 2 against each other (shells.js), canonical right hand, kept with the solve they
 // were built from (the same solve, level and variant draw the same shells). Pairs the solver lets touch (the thumb and
@@ -388,8 +390,29 @@ function checkBody(body, out) {
 
 // A pose object (not an id), checked as rig.readPose reads it and as the solver's cache serializes it: what cannot be
 // built (a missing finger, an angle that is not finite, a negative radius, an unknown contact) is INVALID_POSE.
-function checkPoseObject(pose, out) {
+// A pose object read once (issue #90): a frozen copy of its own, enumerable, string-keyed data properties, at every
+// depth. An inherited property (a toJSON or an accessor on the prototype) does not count; a getter, a function value,
+// a cycle or a nesting deeper than POSE_DEPTH is refused. From then on only the copy is checked, hashed, keyed for the
+// solve cache, solved and drawn, so what was checked is what is built, and nothing the caller does to its object later
+// reaches the library.
+const POSE_DEPTH = 6;
+function readPoseOnce(v, path, depth = 0) {
+  if (v === null || typeof v !== 'object') {
+    if (typeof v === 'function') throw new Error(`${path} is a function: a pose object holds data only`);
+    return v;
+  }
+  if (depth >= POSE_DEPTH) throw new Error(`${path} is nested deeper than a pose object is`);
+  const copy = Array.isArray(v) ? [] : {};
+  for (const k of Object.keys(v)) {
+    const d = Object.getOwnPropertyDescriptor(v, k);
+    if (!hasOwn(d, 'value')) throw new Error(`${path}.${k} is a getter or setter: only data properties are read`);
+    copy[k] = readPoseOnce(d.value, `${path}.${k}`, depth + 1);
+  }
+  return Object.freeze(copy);
+}
+function checkPoseObject(given, out) {
   try {
+    const pose = readPoseOnce(given, 'pose');
     if (!isObj(pose) || !isObj(pose.fingers) || !isObj(pose.thumb)) { out.push(err('TYPE', 'pose', 'must be a pose id or a pose object { fingers: { index, middle, ring, pinky }, thumb, contact }')); return null; }
     const contact = pose.contact;
     if (contact !== undefined && contact !== null) {
@@ -404,7 +427,7 @@ function checkPoseObject(pose, out) {
 }
 
 // Build one hand.
-//   pose      a pose id ('HP01'..'HP24') or a pose object of poses.js
+//   pose      a pose id ('HP01'..'HP24') or a pose object of poses.js (read once: its own data, see readPoseOnce)
 //   side      'right' (canonical) or 'left' (mirrored)
 //   mode      'articulated' | 'preset' | 'simplified' | null;  level 0..4 | null (see resolveModeLevel)
 //   body      { length, ring: { w, f, b }, months, fem, fat } (the reference adult when left out; length and the ring's
@@ -416,7 +439,8 @@ function checkPoseObject(pose, out) {
 // The argument object, its controls, grip and body are read once (as validateHands reads a block), and a key that is
 // not one of these is refused (UNKNOWN_KEY), as is a malformed pose object (INVALID_POSE).
 // Returns { ok: true, side, pose, mode, level, positions, index, boneIndex, bones, pieces, angles, contact, wrist,
-// diagnostics, corrections, triangles, vertices } or { ok: false, errors }.
+// diagnostics, corrections, triangles, vertices } or { ok: false, errors }. Everything returned is the caller's own: an
+// edit of it, the contact and the corrections included, changes nothing that a later build returns.
 export function buildHand(args = {}) {
   const read = [], errors = [], a = snapshot(args, BUILD_NEST, '', read);
   if (!isObj(a)) return { ok: false, errors: merge(read, [err('TYPE', '', `buildHand takes an object { ${BUILD_KEYS.join(', ')} } (got ${show(a)})`)]) };
@@ -462,14 +486,15 @@ export function buildHand(args = {}) {
   const L = side === 'left', sfx = sideSuffix(side);
   const angles = rig.anglesOut(solved.angles);
   const diagnostics = [...d.notes, ...solved.diagnostics];
-  const contact = L ? mirrorContact(solved.contact) : solved.contact;
+  // the solve is kept (rig.js, THE HAND CACHES): its contact and corrections are copied, so that a caller who edits
+  // what it was given changes nothing that a later build of the same solve returns (issue #91)
+  const contact = ownCopy(L ? mirrorContact(solved.contact) : solved.contact);
   const wrist = { ring: wristRing(d.ring, side), pivot: [0, 0, 0], axes: { x: [L ? -1 : 1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] } };
-  const base = { ok: true, side, pose: poseObj.id, mode: ml.mode, level: ml.level, angles, contact, wrist, diagnostics, corrections: solved.corrections,
+  const base = { ok: true, side, pose: poseObj.id, mode: ml.mode, level: ml.level, angles, contact, wrist, diagnostics, corrections: ownCopy(solved.corrections),
     dims: { length: d.L, palm_width: d.W, ring: { ...d.ring }, key: d.key } };
 
   if (ml.level === 4) return { ...base, positions: [], index: [], boneIndex: [], bones: [], pieces: [], triangles: 0, vertices: 0 };
 
-  base.corrections = solved.corrections;   // the solve's (cached, read-only): copied before anything is added
   let positions, index, boneIndex, bones, pieces;
   if (ml.level === 0) {
     const m = bindMesh0(d), bind = rig.skeleton(d);
@@ -494,7 +519,6 @@ export function buildHand(args = {}) {
     if (r.diagnostics?.length) diagnostics.push(...r.diagnostics);
     // what is drawn: the lower level's shells against each other (shells.js), per body and pose
     const hits = drawnOverlaps(solved, ml.level, r.variant ?? null, d, positions, index, pieces);
-    if (hits.length) base.corrections = [...base.corrections];
     for (const h of hits) {
       const detail = `level ${ml.level}${r.variant ? ` '${r.variant}'` : ''}: the drawn ${h.a.replace(/^L\d_/, '').toLowerCase()} goes ${(h.depth * 1000).toFixed(2)} mm into the ${h.b.replace(/^L\d_/, '').toLowerCase()} (allowed ${(h.allowed * 1000).toFixed(2)} mm; level 0's pieces are what the solver clears)`;
       diagnostics.push(detail);

@@ -151,6 +151,47 @@ test('buildHand returns INVALID_POSE for a malformed pose object instead of thro
   assert.deepEqual(own.positions, accepted(H.buildHand({ pose: 'HP04', level: 3 }), 'HP04').positions);
 });
 
+// A pose object is read once into a copy of its own data (hands/index.js readPoseOnce, issue #90): what is checked is
+// what is keyed in the solve cache and solved. (a) An inherited toJSON that answers HP01's fingers over the object's
+// own (HP04's, the fist) is built from its own fingers, and the id 'HP01' builds after it what it builds on a clean
+// cache. (b) A class that shows its data through getters on its prototype has no own data: refused. (c) An own getter
+// is refused, never called, and nothing throws.
+test('a pose object is read once, from its own data: it cannot take the place of a library pose in the solve cache', () => {
+  const lib = Object.fromEntries(H.HAND_POSE_LIBRARY.poses.map((p) => [p.id, p]));
+  const mcp = (h) => h.angles.fingers.index.mcp_flex_deg, same = (x, y, what) => { assert.deepEqual(x.positions, y.positions, what); assert.deepEqual(x.angles, y.angles, what); };
+  H.clearHandCaches();
+  const clean = H.buildHand({ pose: 'HP01', level: 3 }), own = H.buildHand({ pose: { ...lib.HP01, fingers: { ...lib.HP04.fingers } }, level: 3 });
+  assert.ok(clean.ok && own.ok);
+  H.clearHandCaches();
+  const made = { ...lib.HP01, fingers: Object.assign(Object.create({ toJSON: () => lib.HP01.fingers }), lib.HP04.fingers) };   // (a)
+  assert.equal(JSON.stringify(made), JSON.stringify(lib.HP01), 'the object of (a) has the JSON of HP01');
+  const first = H.buildHand({ pose: made, level: 3 }), after = H.buildHand({ pose: 'HP01', level: 3 });
+  assert.ok(first.ok, JSON.stringify(first.errors));
+  same(first, own, '(a) is built from its own fingers, as a plain copy of them is');
+  same(after, clean, "the id 'HP01' after (a) builds what it builds on a clean cache");
+  assert.notEqual(mcp(first), mcp(after), "(a) and 'HP01' are not the same hand");
+  const late = H.buildHand({ pose: made, level: 3 });
+  same(late, own, "(a) after 'HP01' is still built from its own fingers");
+  class Pose { #d; constructor(d) { this.#d = d; } get fingers() { return this.#d.fingers; } get thumb() { return this.#d.thumb; } get contact() { return this.#d.contact; } }   // (b)
+  for (const id of ['HP02', 'HP04']) {
+    let r; assert.doesNotThrow(() => { r = H.buildHand({ pose: new Pose(lib[id]), level: 4 }); }, `(b) ${id}`);
+    assert.equal(r.ok, false, `(b) a pose whose data is on its prototype (${id}) is built`);
+    assert.equal(r.errors[0].path, 'pose');
+  }
+  let reads = 0;   // (c)
+  const getter = { ...lib.HP01, id: 'mine', get fingers() { reads++; return lib.HP01.fingers; } };
+  let r; assert.doesNotThrow(() => { r = H.buildHand({ pose: getter, level: 4 }); }, '(c)');
+  assert.equal(r.ok, false, '(c) a pose object with a getter is built');
+  assert.deepEqual([r.errors[0].code, r.errors[0].path], ['INVALID_POSE', 'pose']);
+  assert.match(r.errors[0].message, /getter/);
+  assert.equal(reads, 0, '(c) the getter was called');
+  same(H.buildHand({ pose: 'HP01', level: 3 }), clean, "the id 'HP01' at the end builds what it builds on a clean cache");
+  // a caller that changes its pose object after the build changes nothing the library kept
+  const mine = { ...lib.HP01, id: 'mine2', fingers: JSON.parse(JSON.stringify(lib.HP01.fingers)) }, before = H.buildHand({ pose: mine, level: 3 });
+  mine.fingers.index.mcp_flex_deg = 80;
+  same(H.buildHand({ pose: { ...lib.HP01, id: 'mine2', fingers: JSON.parse(JSON.stringify(lib.HP01.fingers)) }, level: 3 }), before, 'an edit of the pose object after the build reached the cache');
+});
+
 test('blendHands refuses two hands built on different bodies (BLEND_INCOMPATIBLE body)', () => {
   const small = { length: 0.15, ring: { w: 0.017, f: 0.024, b: 0.024 } };
   const a = accepted(H.buildHand({ pose: 'HP01', level: 1 }), 'reference body'), b = accepted(H.buildHand({ pose: 'HP06', level: 1, body: small }), 'small body');
