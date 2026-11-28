@@ -283,8 +283,9 @@ test('the wrist: level 0\'s connector closes the joint at flexion -70..+70 and d
   t.diagnostic('level 0: no point of the forearm\'s end ring outside the hand at any flexion and deviation of the range (5 degree steps), 4 bodies, 3 poses, both sides');
 });
 
-// the bounds on level 1's wrist gap, in hand lengths (measured for issue #54 on these bodies, 2026-11-28: 0.0465 L
-// for 'budget', the reference hand, and 0.0049 L for 'readable', the newborn)
+// the measured gaps of level 1 (the levels step measured 0.047 L for 'budget' and 0.005 L for 'readable'; measured again
+// for issue #54 on these bodies, 2026-11-28: 0.0465 L for 'budget', the reference hand, and 0.0049 L for 'readable',
+// the newborn)
 const L1_GAP = { budget: 0.047, readable: 0.006 };
 const level1Gaps = (() => {
   let out = null;
