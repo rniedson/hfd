@@ -113,6 +113,23 @@ tokens in that session. A new session re-reads far less, but the quotes still go
 Claude subscription these figures come out of the usage limits instead of dollars. How each way works:
 [`models.md`](higgsfield-director/references/models.md#who-makes-the-quotes).
 
+## Showcases
+
+What the skill did on real requests, told from the records ([all showcases](docs/showcases/README.md)).
+
+### Kung fu vs robot clone: a 10 s fight, one step at a time
+
+Four stills to choose the look (0.48 credits), the whole shot as a draft (30), then the final at 1080p from the
+approved draft (160), as quoted on 2026-11-26. The final repeated the draft's motion and also its silence, so the skill
+now makes the draft with sound when the final needs it.
+[Read the case](docs/showcases/kung-fu-clone.md) · [Watch the video](docs/demo/kung-fu-vs-robot-clone.mp4)
+
+### The day's prices without the model
+
+The same 29 free quotes made three ways on 2026-11-27: by the main conversation (5,276 tokens written, 550,485
+re-read), by a subagent on a small model, and by `connector.py prices` (no model tokens for the quotes).
+[Read the case](docs/showcases/price-check-tokens.md)
+
 ## Illustrated manual
 
 The [illustrated direction manual](docs/manual/README.md) has **11 parts and 185 schematic images**: camera movement,
@@ -265,6 +282,7 @@ calibration/                    records of the blind rounds run while the skill 
 lessons-learned/                lessons that changed the skill, each with its source
 price-history/                  the connector's quotes, one record a week, with a chart of how they move
 blocking-studio/                animated 3D storyboards before spending credits: two mannequins (GLB), a procedural human generator, Blender scripts, a Three.js viewer
+website/                        the GitHub Pages site (landing page), deployed by .github/workflows/static.yml
 docs/
   MIGRATION-6.md                every name from before 6.0 and its English name
   RC3-EVALUATION.md             evaluation of the previous package and what v5 kept
@@ -282,6 +300,7 @@ AGENTS.md · CLAUDE.md · CHANGELOG.md · CONTRIBUTING.md · SECURITY.md
 
 - [How it works](#how-it-works)
 - [Why use it](#why-use-it)
+- [Showcases](#showcases)
 - [Illustrated manual](#illustrated-manual)
 - [Reference images](#reference-images)
 - [Architecture](#architecture)
@@ -409,12 +428,26 @@ Full evaluation: [docs/RC3-EVALUATION.md](docs/RC3-EVALUATION.md).
 
 Requirements: Claude Code and/or Codex, Python 3.9+ (standard library only). For generation, a Higgsfield account.
 
-**1. Install the skill only where you will use it.** Link the `higgsfield-director/` folder (never the repository
-root) into the `.claude/skills/` folder of the project. The skill then exists only in sessions opened in that project;
-every other session stays as it was.
+**1. Install the skill only where you will use it.** `install.sh` links the `higgsfield-director/` folder (never the
+repository root) into the agent's skills folder. For Claude Code it offers the project's `.claude/skills/` (the
+default when the project has a `.claude/` folder: the skill then exists only in sessions opened there) or
+`~/.claude/skills/` for every session; for Codex, `~/.agents/skills/`. It asks when Claude Code and Codex are both
+installed, never overwrites what is already there, and prints how to remove the link. Plain bash; `--help` lists its
+options, `--dry-run` shows what it would do.
 
 ```bash
 git clone https://github.com/rniedson/hfd.git
+H="$PWD/hfd"
+cd /path/to/your/project
+"$H/install.sh"
+```
+
+Without cloning first: `curl -fsSL https://raw.githubusercontent.com/rniedson/hfd/main/install.sh | bash` clones the
+repository into `~/hfd` (or `--dir`) and does the same; read the script at that address before you run it.
+
+By hand, the same link for a project:
+
+```bash
 R="$PWD/hfd/higgsfield-director"
 cd /path/to/your/project
 mkdir -p .claude/skills && ln -s "$R" .claude/skills/higgsfield-director

@@ -115,6 +115,24 @@ tokens naquela sessão. Uma sessão nova relê bem menos, mas as cotações cont
 assinatura do Claude, esses números saem do limite de uso, não em dólar. Como funciona cada jeito:
 [`models.md`](higgsfield-director/references/models.md#who-makes-the-quotes) (em inglês).
 
+## Casos
+
+O que a skill fez em pedidos reais, contado a partir dos registros ([todos os casos](docs/showcases/README.md), em
+inglês).
+
+### Kung fu contra o clone robô: uma luta de 10 s, um passo de cada vez
+
+Quatro imagens para escolher o visual (0,48 crédito), a tomada inteira como rascunho (30) e o final em 1080p a partir
+do rascunho aprovado (160), cotados em 2026-11-26. O final repetiu o movimento do rascunho e também o silêncio dele;
+por isso a skill agora faz o rascunho com som quando o final precisa de som.
+[Ler o caso](docs/showcases/kung-fu-clone.md) · [Ver o vídeo](docs/demo/kung-fu-vs-robot-clone.mp4)
+
+### Os preços do dia sem o modelo
+
+As mesmas 29 cotações gratuitas feitas de três jeitos em 2026-11-27: pela conversa principal (5.276 tokens escritos,
+550.485 relidos), por um subagente num modelo pequeno e pelo `connector.py prices` (nenhum token de modelo nas
+cotações). [Ler o caso](docs/showcases/price-check-tokens.md)
+
 ## Manual ilustrado
 
 O [manual ilustrado de direção](docs/manual/README.md) tem **11 partes e 185 imagens esquemáticas**: movimento de
@@ -268,6 +286,7 @@ calibration/                    registros das rodadas às cegas feitas durante o
 lessons-learned/                lições que mudaram a skill, cada uma com a fonte
 price-history/                  as cotações do conector, um registro por semana, com o gráfico da evolução
 blocking-studio/                storyboards 3D animados antes de gastar créditos: dois manequins (GLB), um gerador humano procedural, scripts do Blender, um visualizador em Three.js
+website/                        o site no GitHub Pages (página inicial), publicado por .github/workflows/static.yml
 docs/
   MIGRATION-6.md                cada nome de antes da 6.0 e o nome em inglês
   RC3-EVALUATION.md             avaliação do pacote anterior e o que a v5 aproveitou
@@ -285,6 +304,7 @@ AGENTS.md · CLAUDE.md · CHANGELOG.md · CONTRIBUTING.md · SECURITY.md
 
 - [Como funciona](#como-funciona)
 - [Por que usar](#por-que-usar)
+- [Casos](#casos)
 - [Manual ilustrado](#manual-ilustrado)
 - [Imagens de referência](#imagens-de-referência)
 - [Arquitetura](#arquitetura)
@@ -416,12 +436,26 @@ Avaliação completa: [docs/RC3-EVALUATION.md](docs/RC3-EVALUATION.md).
 
 Requisitos: Claude Code e/ou Codex, Python 3.9+ (só biblioteca padrão). Para gerar, uma conta no Higgsfield.
 
-**1. Instale a skill só onde for usar.** Faça um link da pasta `higgsfield-director/` (nunca da raiz do repositório)
-dentro de `.claude/skills/` do projeto. A skill passa a existir apenas nas sessões abertas naquele projeto; as outras
-sessões ficam como estavam.
+**1. Instale a skill só onde for usar.** O `install.sh` faz o link da pasta `higgsfield-director/` (nunca da raiz do
+repositório) na pasta de skills do agente. No Claude Code ele oferece o `.claude/skills/` do projeto (o padrão quando
+o projeto tem uma pasta `.claude/`: a skill passa a existir só nas sessões abertas ali) ou `~/.claude/skills/` para
+todas as sessões; no Codex, `~/.agents/skills/`. Ele pergunta quando o Claude Code e o Codex estão instalados, nunca
+sobrescreve o que já existe e diz como tirar o link. Só bash; `--help` lista as opções, `--dry-run` mostra o que ele
+faria.
 
 ```bash
 git clone https://github.com/rniedson/hfd.git
+H="$PWD/hfd"
+cd /caminho/do/projeto
+"$H/install.sh"
+```
+
+Sem clonar antes: `curl -fsSL https://raw.githubusercontent.com/rniedson/hfd/main/install.sh | bash` clona o
+repositório em `~/hfd` (ou `--dir`) e faz o mesmo; leia o script nesse endereço antes de rodar.
+
+À mão, o mesmo link para um projeto:
+
+```bash
 R="$PWD/hfd/higgsfield-director"
 cd /caminho/do/projeto
 mkdir -p .claude/skills && ln -s "$R" .claude/skills/higgsfield-director

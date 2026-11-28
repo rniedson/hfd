@@ -5,6 +5,30 @@ All notable changes to this project are listed here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Showcases (#70): a "Showcases" section in both READMEs, after "Why use it", and `docs/showcases/` with two cases
+  told from their records (the request, the steps and credits, what was learned, what changed in the skill): the kung
+  fu demo of 2026-11-26 and the price check measured in tokens on 2026-11-27.
+- `tools/check_repo.py` checks the language line in the header of both READMEs (the first 40 lines): the current
+  language in bold and without a link, and a link to each other README that exists (#68). A new language is one more
+  entry in `READMES` and one more file. Tested in `tools/tests/test_readme_languages.py`.
+- `install.sh` at the root (#69): one command links the skill. It finds the skill next to itself in a clone, or
+  clones the repository into `~/hfd` (or `--dir`) when it runs through `curl | bash`; detects Claude Code and Codex
+  on the PATH and asks when both are there; for Claude Code offers the project's `.claude/skills/` or
+  `~/.claude/skills/`, for Codex `~/.agents/skills/`; never overwrites an existing link or folder; prints the link
+  and how to remove it. Plain bash (it runs on macOS's bash 3.2), with `--dry-run` and `--yes`. Tested in
+  `tools/tests/test_install.py`; `tools/check_repo.py` checks that it is executable. Both READMEs' Quick start use it.
+
+### Fixed
+
+- `.github/workflows/static.yml`, the GitHub Pages deploy, never ran: `paths` and its list were indented under
+  `branches`, so the file was not valid YAML and every push to `main` showed a failed run with no job. It now runs on
+  pushes that change `website/` or the workflow, with the actions' current major versions (`checkout` v7, as in
+  `tests.yml`; `configure-pages` v6; `upload-pages-artifact` v5; `deploy-pages` v5).
+- `tools/check_repo.py` rejected `website/index.html` as an unreviewed top-level directory, which failed the "skill
+  format and links" job on `main`: `website/` is now a reviewed top-level directory, and both READMEs list it.
+
 ### Changed
 
 - The repository is now `rniedson/hfd` (it was `rniedson/higgsfield-director-pro-skill`), named after `hfd.py`. GitHub
