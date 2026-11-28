@@ -524,6 +524,17 @@ def import_models(files, out, base=None):
     dates = [m.get("generated_at") for m in models.values() if isinstance(m, dict) and m.get("generated_at")]
     snapshot = {"generated_at": min(dates) if dates else today, "models": models,
                 "source": "Higgsfield connector, models_explore list/get (imported by hfd.py models --import)"}
+    # what models_explore does not state stays as the dated record it was; the import says what left the catalog
+    record_note = None
+    if isinstance(current.get("capabilities"), dict):
+        snapshot["capabilities"] = current["capabilities"]
+        rec = current["capabilities"].get("elements")
+        if isinstance(rec, dict) and isinstance(rec.get("models"), dict):
+            gone = sorted(k for k in rec["models"] if k not in models)
+            record_note = (f"the Elements record of {rec.get('read_at')} is kept (models_explore does not state "
+                           "Elements); " + (f"{len(gone)} of its models are no longer in the catalog: "
+                                            f"{', '.join(gone)}; read the connector's elements tools again"
+                                            if gone else "all of its models are still in the catalog"))
     dest = Path(out)
     try:
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -536,8 +547,38 @@ def import_models(files, out, base=None):
     summary = (f"{len(added)} new model(s), {len(removed)} gone" if added or removed else
                "no model appeared or disappeared since the previous snapshot")
     return {"out": str(dest), "imported": len(new), "by_type": types, "added": added, "removed": removed,
-            "summary": summary,
+            "summary": summary, **({"elements_record": record_note} if record_note else {}),
             "total_in_snapshot": len(models), "generated_at": snapshot["generated_at"]}
+
+
+def with_capabilities(m, catalog):
+    """A copy of the model's entry with what it can take as an identity, and where each answer comes from.
+
+    - `soul`: the catalog itself says it, by a `soul_id` parameter.
+    - `elements`: models_explore does not say it; the snapshot keeps a dated record (`capabilities.elements`) read
+      from the connector's tool description. Without that record the answer is None: unknown, never a guess.
+    """
+    if not isinstance(m, dict):
+        return m
+    m = dict(m)
+    date = m.get("generated_at") or catalog.get("generated_at")
+    sources = {"soul": f"the catalog: {'a' if 'soul_id' in (m.get('parameters') or []) else 'no'} soul_id parameter "
+                       f"(snapshot of {date})"}
+    m["soul"] = "soul_id" in (m.get("parameters") or [])
+    rec = (catalog.get("capabilities") or {}).get("elements")
+    if "elements" in m:   # stated by the catalog itself one day: it wins over the record
+        sources["elements"] = f"the catalog (snapshot of {date})"
+    elif isinstance(rec, dict) and isinstance(rec.get("models"), dict):
+        m["elements"] = m.get("id") in rec["models"]
+        sources["elements"] = f"{rec.get('source')}, read {rec.get('read_at')}"
+    else:
+        m["elements"] = None
+        sources["elements"] = "unknown: this snapshot has no Elements record; check elements_search live"
+    if m["elements"] and isinstance(rec, dict):
+        m["elements_need_start_image"] = m.get("id") in (rec.get("start_image_required") or [])
+        m["elements_refused_output_formats"] = list(rec.get("output_formats_without_references") or [])
+    m["capabilities_source"] = sources
+    return m
 
 
 def check_model(p, catalog):
@@ -548,7 +589,7 @@ def check_model(p, catalog):
     if not is_text(mid):
         warnings.append("no 'model': pick one in the live catalog (models_explore) before estimating the cost")
         return errors, warnings, None
-    m = catalog.get("models", {}).get(mid)
+    m = with_capabilities(catalog.get("models", {}).get(mid), catalog)
     if not m:
         warnings.append(f"model '{mid}' is not in the snapshot of {date}; check the id live (models_explore get). "
                         "Until it is imported, only model, duration and aspect ratio are sent: no resolution, no "
@@ -590,6 +631,9 @@ def check_model(p, catalog):
         if _wants_audio(t) and not (m.get("audio") or m.get("audio_in_tags")):
             warnings.append(f"{t.get('id')}: {mid} shows no native audio in the snapshot; sound goes to "
                             "post-production")
+    if is_text(p.get("output_format")) and "output_format" not in (m.get("parameters") or []):
+        warnings.append(f"{mid} has no output_format parameter in the snapshot, so output_format "
+                        f"{p['output_format']} is not sent")
     if len(p.get("shots") or []) > 1 and "multi_shots" not in m.get("parameters", []):
         warnings.append(f"{mid} has no multi-shot in the snapshot: each shot is a separate generation")
     if date:
@@ -614,6 +658,17 @@ def _point(v):
     return isinstance(v, list) and len(v) == 2 and all(is_number(x) for x in v)
 
 
+# The identity a bible can hold besides its text (issue #115): an Element of the Higgsfield connector (its id is a UUID),
+# a trained Soul character, and the image job of the approved character sheet. Offline these are checked for their
+# form only; whether the connector has them, completed, is checked live (elements_search, show_characters).
+_UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+_REF_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+IDENTITY_FIELDS = {"element_id": (_UUID, "the Element's id, a UUID like 3f2b7c1e-8d4a-4f6b-9c2e-1a5d7e9f0b3c"),
+                   "soul_id": (_REF_ID, "the Soul character's id: letters, digits, '.', '_', ':' or '-', at most 128"),
+                   "sheet": (_REF_ID, "the image job id of the approved character sheet: letters, digits, '.', '_', "
+                                      "':' or '-', at most 128")}
+
+
 def shape(p):
     """Type errors. The rest of the validation assumes these formats; if any fails, it stops here."""
     errors = []
@@ -625,8 +680,15 @@ def shape(p):
             for k, b in bibles.items():
                 if not isinstance(b, dict):
                     errors.append(f"bible entry '{k}' must be an object")
-                elif b.get("fixed") is not None and not isinstance(b["fixed"], dict):
-                    errors.append(f"bible entry '{k}': 'fixed' must be an object {{attribute: value}}")
+                else:
+                    if b.get("fixed") is not None and not isinstance(b["fixed"], dict):
+                        errors.append(f"bible entry '{k}': 'fixed' must be an object {{attribute: value}}")
+                    for field, (pattern, what) in IDENTITY_FIELDS.items():
+                        v = b.get(field)
+                        if v is not None and not (isinstance(v, str) and pattern.match(v)):
+                            errors.append(f"bible entry '{k}': '{field}' must be {what} (got {v!r})")
+    if p.get("output_format") is not None and not is_text(p["output_format"]):
+        errors.append("'output_format' must be a text, like png or svg")
     for field in ("constraints", "preserve"):
         if p.get(field) is not None and not _list_of(p[field], str):
             errors.append(f"'{field}' must be a list of strings")
@@ -731,6 +793,8 @@ def validate(p, catalog=None):
     shape_errors = shape(p)
     if shape_errors:
         return {"errors": errors + shape_errors, "warnings": warnings}
+    model = with_capabilities(catalog.get("models", {}).get(p.get("model")), catalog) if is_text(p.get("model")) \
+        else None
     ids = set()
     for t in shots:
         tid = t.get("id")
@@ -738,7 +802,7 @@ def validate(p, catalog=None):
             errors.append(f"shot without an id or with a repeated id: {tid!r}")
         else:
             ids.add(tid)
-        subject = is_text(t.get("subject")) or is_text(p.get("subject")) or _entity_descriptions(p, t) or \
+        subject = is_text(t.get("subject")) or is_text(p.get("subject")) or _entity_descriptions(p, t, model) or \
             (mode == "i2v" and _entities(t))
         if not subject:
             errors.append(f"{tid}: missing subject ('subject' field, or 'entities' whose bible entry has a "
@@ -788,19 +852,92 @@ def validate(p, catalog=None):
     e, w, _ = check_model(p, catalog)
     errors += e
     warnings += w
+    e, w = check_identities(p, model, catalog)
+    errors += e
+    warnings += w
+    # the connector's identities are checked for their form here, never for being there: say so once a bible
+    for k, b in (p.get("bibles") or {}).items():
+        held = [f"{f} {b[f]}" for f in IDENTITY_FIELDS if is_text(b.get(f))]
+        if held:
+            warnings.append(f"bible '{k}': {', '.join(held)} not verified offline; check live before generating "
+                            "(elements_search: only an Element with status 'completed' can be used; show_characters "
+                            "for a Soul)")
     return {"errors": errors, "warnings": warnings}
+
+
+def check_identities(p, model, catalog):
+    """What the connector would refuse or ignore of an Element or a Soul on this model, found before any credit."""
+    errors, warnings = [], []
+    bibles = p.get("bibles") or {}
+    for k, b in bibles.items():
+        if is_text(b.get("element_id")) and not is_text(b.get("description")):
+            warnings.append(f"bible '{k}' has an element_id and no 'description': a model without Elements gets "
+                            "nothing for it; write the description too")
+    if not model:
+        return errors, warnings
+    mid, models = model["id"], catalog.get("models", {})
+    used = [e for t in p.get("shots") or [] for e in _entities(t)]
+    with_element = [k for k in dict.fromkeys(used) if is_text((bibles.get(k) or {}).get("element_id"))]
+    with_soul = [k for k in dict.fromkeys(used) if is_text((bibles.get(k) or {}).get("soul_id"))]
+    rec = (catalog.get("capabilities") or {}).get("elements") or {}
+    taking = sorted(k for k in rec.get("models") or {} if k in models)
+    if with_element and model.get("elements") is False:
+        warnings.append(f"{mid} takes no Elements (record of {rec.get('read_at')}, from the connector's tool "
+                        f"description), so {', '.join(with_element)} get their description instead of the Element; "
+                        f"for the Element pick one of: {', '.join(taking)}")
+    elif with_element and model.get("elements") is None:
+        warnings.append(f"the snapshot does not say whether {mid} takes Elements; {', '.join(with_element)} get their "
+                        "description. Check elements_search live")
+    if with_element and model.get("elements"):
+        if model.get("elements_need_start_image") and p.get("mode", "t2v") != "i2v":
+            others = [k for k in taking if k != mid]
+            errors.append(f"{mid} ignores an Element without a start frame ({', '.join(with_element)}): use mode "
+                          f"'i2v' with a start_image reference, or another model that takes Elements "
+                          f"({', '.join(others)})")
+        fmt = p.get("output_format")
+        if is_text(fmt) and fmt.strip().lower() in model.get("elements_refused_output_formats", []):
+            errors.append(f"output_format {fmt} takes no references, so {mid} would drop the Element of "
+                          f"{', '.join(with_element)}: choose another format (png) or leave the Element out of "
+                          "this image")
+    souls = sorted(k for k, m in models.items() if isinstance(m, dict) and "soul_id" in (m.get("parameters") or []))
+    for k in with_soul:
+        carried = model.get("elements") and k in with_element
+        if not model.get("soul") and not carried:
+            errors.append(f"bible '{k}': {mid} takes no Soul (no soul_id parameter in the snapshot), so its soul_id "
+                          f"would be lost: use {' or '.join(souls) or 'a model with a soul_id parameter'} for its "
+                          "shots, or give it an element_id on a model that takes Elements")
+    if model.get("soul"):
+        for t in p.get("shots") or []:
+            two = [e for e in dict.fromkeys(_entities(t)) if is_text((bibles.get(e) or {}).get("soul_id"))]
+            if len(two) > 1:
+                errors.append(f"{t.get('id')}: {', '.join(two)} each carry a soul_id, and a generation takes one "
+                              "Soul: give the others an element_id (Elements) or put each in its own shot")
+    return errors, warnings
 
 
 # --------------------------------------------------------------------------- compilation
 
-def _entity_descriptions(p, t):
+def _entity_descriptions(p, t, model=None):
+    """What opens the prompt for each entity of the shot: its bible's description, word for word. When the model takes
+    Elements (the snapshot's `elements` capability) and the bible has an `element_id`, the Element instead, as
+    <<<element_id>>>, followed by the bible's fixed attributes, which the Element's image may not show."""
     bibles = p.get("bibles") or {}
     out = []
     for ent in _entities(t):
         b = bibles.get(ent) or {}
-        if is_text(b.get("description")):
+        if model and model.get("elements") is True and is_text(b.get("element_id")):
+            fixed = b.get("fixed") or {}
+            details = "; ".join(f"{k}: {v}" for k, v in fixed.items() if is_text(str(v)))
+            out.append(f"<<<{b['element_id']}>>>" + (f" ({details})" if details else ""))
+        elif is_text(b.get("description")):
             out.append(b["description"])
     return out
+
+
+def _soul_ids(p, t):
+    """The Soul characters of the shot's entities, in their order."""
+    bibles = p.get("bibles") or {}
+    return [b["soul_id"] for b in ((bibles.get(e) or {}) for e in _entities(t)) if is_text(b.get("soul_id"))]
 
 
 MODE_NAMES = {"i2v": ("omni_reference", "image-to-video", "i2v"), "edit": ("video_edit", "video-edit", "edit"),
@@ -831,10 +968,11 @@ def compile_shot(p, t, model=None):
     elif mode == "extend":
         parts.append("Continue seamlessly from the final frame of the previous clip.")
     if mode == "i2v":
-        # in image to video the image already brings subject and scene: the text focuses on motion and camera
-        scene_fields = []
+        # in image to video the image already brings subject and scene: the text focuses on motion and camera. An
+        # Element still goes in, because it is how a model such as Kling 3.0 holds the identity past the first frame
+        scene_fields = [d for d in _entity_descriptions(p, t, model) if d.startswith("<<<")]
     else:
-        described = _entity_descriptions(p, t)
+        described = _entity_descriptions(p, t, model)
         scene_fields = described + [t.get("subject") or ("" if described else p.get("subject", "")),
                                     t.get("setting") or p.get("setting", "")]
     temporal = ["action", "micro_action"] if mode != "image" else []
@@ -874,6 +1012,11 @@ def compile_shot(p, t, model=None):
                                       else wants_audio)
         if mode in ("i2v", "edit", "extend") and _mode_name(mode, model):
             params["mode"] = _mode_name(mode, model)
+        if is_text(p.get("output_format")) and "output_format" in (model.get("parameters") or []):
+            params["output_format"] = p["output_format"]
+        souls = _soul_ids(p, t)
+        if model.get("soul") is True and len(souls) == 1:   # one Soul a generation: two are an error of validate
+            params["soul_id"] = souls[0]
     elif p.get("model"):
         params = {"model": p["model"], "aspect_ratio": p.get("aspect_ratio")}
         if mode != "image":
@@ -1531,7 +1674,7 @@ def _models_cli(a):
         m = cat.get("models", {}).get(a.id)
         if not m:
             raise Error(f"'{a.id}' is not in the snapshot of {cat.get('generated_at')}; check it live")
-        return m
+        return with_capabilities(m, cat)
     if a.type:
         ms = [m for m in ms if m["type"] == a.type]
     if a.search:
@@ -1548,6 +1691,8 @@ def _models_cli(a):
                         "audio": bool(m.get("audio") or m.get("audio_in_tags")),
                         "start_image": "start_image" in m["media"],
                         "end_image": "end_image" in m["media"],
+                        "elements": with_capabilities(m, cat)["elements"],
+                        "soul": "soul_id" in (m.get("parameters") or []),
                         "modes": m.get("modes")})
     return {"generated_at": cat.get("generated_at"), "count": len(summary), "models": summary}
 

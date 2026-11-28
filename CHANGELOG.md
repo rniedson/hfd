@@ -7,6 +7,20 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Characters (#115, on the decision of #114: an Element by default): a bible can carry `element_id` (an Element's
+  UUID), `soul_id` and `sheet` (the approved character sheet's job). `validate` checks their form and says they are
+  not verified offline; `compile` opens a shot with `<<<element_id>>>` and the fixed attributes on a model whose
+  snapshot entry has the `elements` capability, and puts a `soul_id` in the parameters on one with `soul`; any other
+  model keeps the description word for word. `templates/character.json` is the example. The capabilities themselves
+  come with #116.
+- Model capabilities for identities (#116): `soul` comes from the catalog (a `soul_id` parameter); `elements` from a
+  dated record in the snapshot (`capabilities.elements`, read from the connector's elements tool description on
+  2026-11-28), with Kling 3.0 marked as needing a start frame and SVG output as taking no references. `models --id`
+  shows each with its source, and `models --import` keeps the record and names its models that left the catalog.
+  `validate` errors on a Soul on a model without one, two Souls in one shot, an Element on a model that needs a start
+  frame outside `i2v`, and an Element with SVG output; it warns on an Element on a model without Elements and on a
+  bible with an `element_id` and no `description`. In `i2v` an Element now goes into the prompt too. A project can
+  set `output_format`, sent only to a model with that parameter.
 - Coexistence with Higgsfield's official skills ([higgsfield-ai/skills](https://github.com/higgsfield-ai/skills), read
   on 2026-11-28), #121: three rows in "Scope and coexistence" of both READMEs (a Soul or Element inside a planned
   sequence stays here; a Soul trained on its own goes to `higgsfield-soul-id`; one generation with no plan, prompt work

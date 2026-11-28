@@ -12,6 +12,12 @@ python3 <skill>/scripts/hfd.py models --search end_image      # every word must 
 python3 <skill>/scripts/hfd.py models --id seedance_2_5       # full entry
 ```
 
+**Elements and Soul.** Whether a model takes a Soul, the catalog says (a `soul_id` parameter). Whether it takes an
+Element, `models_explore` does not say: the snapshot keeps a dated record (`capabilities.elements`), read from the
+connector's elements tool description, with each name mapped to a catalog id. `models --id` shows both with their
+source; `models --import` keeps the record and names any of its models that left the catalog, which is the cue to
+read the elements tools again.
+
 ## By need (snapshot of 2026-11-24: 66 video models, 56 image models)
 
 | I need… | Start with | Why |

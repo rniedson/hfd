@@ -48,6 +48,17 @@ Each character, product, place or brand that repeats gets a bible in `bibles`:
   many. Each member seen in a close or medium shot is described on their own, in the shot's action or in a bible of
   their own. One line for the whole group made three boys with one face in a blind round (`references/prompt.md` §1).
 - `fixed` are invariants; `validate` flags a state that contradicts the bible.
+- A bible can also hold the identity the connector keeps as an image: `element_id` (an Element's UUID), `soul_id` (a
+  trained Soul character) and `sheet` (the image job of the approved character sheet). On a model that takes Elements
+  (the snapshot's `elements` capability), `compile` opens the shot with `<<<element_id>>>` and the `fixed` attributes
+  instead of the description, and adds nothing to the medias (the connector injects the image); on any other model
+  the description stays, word for word. `soul_id` goes to the parameters, never to the prompt, and only on a model
+  with the `soul` capability. `validate` checks their form, and stops what the connector would refuse or drop: a
+  Soul on a model without one, two Souls in one shot (one Soul a generation: the others get Elements), an Element on
+  a model that needs a start frame without one (Kling 3.0: use `i2v`), an Element with SVG output. An Element on a
+  model without Elements, or a bible with an `element_id` and no `description`, is a warning. That they exist is
+  checked live before generating (`elements_search`: only `status: completed` is usable; `show_characters` for a
+  Soul). Example: `templates/character.json`.
 - Each shot can record `start` and `end` per entity; `validate` compares the end of one with the start of the next.
   A deliberate change goes in `approved_changes: ["P01.position"]`.
 - To chain shots, generate shot N, extract the last frame (or any good frame, cutting the clip there) and use it as
@@ -101,8 +112,9 @@ Each character, product, place or brand that repeats gets a bible in `bibles`:
   image break the faces: generate them one at a time and assemble the picture in an image editor.
 - **An approved sheet can become an Element.** The connector's `elements_create` saves it under a name; a prompt
   calls it with `<<<element_id>>>` and the server inserts the image. Only completed Elements work, and only on the
-  models `elements_search` lists (2026-11-25: Seedance 2.0, Cinema Studio Video 2 and 3.0, Kling 3.0 with a start
-  image; **not Seedance 2.5**). The tutorials save every sheet this way and call it by its `@` name on the website.
+  models the connector's elements tools name: the snapshot keeps them as a dated record, read from that tool
+  description (`hfd.py models --id <model>` shows `elements` and where it comes from; the record of 2026-11-28 has
+  Seedance 2.0, **not Seedance 2.5**). Check `elements_search` live. The tutorials save every sheet this way and call it by its `@` name on the website.
   Creating one writes to the operator's library: ask first.
 
 **Pre-production before the storyboard.** While the idea is still changing, work on the block sketch storyboard and
@@ -119,7 +131,7 @@ video test. In `follow` mode, the operator sees and approves each frame (`refere
 
 | Level | Field | What it is |
 |---|---|---|
-| project | `title`, `model` (catalog id), `mode` (`t2v`, `i2v`, `edit`, `extend`, `image`), `aspect_ratio`, `resolution` | global choices |
+| project | `title`, `model` (catalog id), `mode` (`t2v`, `i2v`, `edit`, `extend`, `image`), `aspect_ratio`, `resolution`, `output_format` (image: png, svg...; sent only to a model with that parameter) | global choices |
 | project | `bibles`, `constraints` (positive sentences), `references`, `preserve` (i2v), `target` (edit), `axis` [[x,y],[x,y]] | continuity |
 | shot | `id`, `duration` (s), `entities` or `subject`, `setting`, `action`, `micro_action`, `framing`, `camera`, `optics`, `lighting`, `aesthetic`, `atmosphere`, `secondary`, `final` | the prompt, in this order |
 | shot | `sound`, `dialogue` [{`speaker`, `language`, `text`}] | audio block |

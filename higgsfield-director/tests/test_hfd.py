@@ -207,6 +207,202 @@ class Continuity(unittest.TestCase):
         self.assertFalse(any("180" in w for w in hfd.validate(p, CATALOG)["warnings"]))
 
 
+class Characters(unittest.TestCase):
+    """The identity a bible can hold besides its text (#115): an Element, a Soul character, the approved sheet."""
+    UUID = "3f2b7c1e-8d4a-4f6b-9c2e-1a5d7e9f0b3c"
+
+    def base(self, **bible):
+        b = {"type": "character", "description": "A woman with short grey hair and a green raincoat",
+             "fixed": {"hair": "short grey", "coat": "green raincoat"}}
+        b.update(bible)
+        p = project(bibles={"C01": b})
+        p["shots"][0]["entities"] = ["C01"]
+        del p["shots"][0]["subject"]
+        return p
+
+    def catalog(self, elements=None, soul=False):
+        """The test catalog where cs4 takes Elements (by the dated record) and a Soul (by a soul_id parameter)."""
+        c = copy.deepcopy(CATALOG)
+        if elements is not None:
+            c["capabilities"] = {"elements": {"read_at": "2099-01-01", "source": "test record",
+                                              "models": {"cs4": "Cinema Studio 4.0"} if elements else {}}}
+        if soul:
+            c["models"]["cs4"]["parameters"].append("soul_id")
+        return c
+
+    def test_the_three_fields_are_accepted(self):
+        r = hfd.validate(self.base(element_id=self.UUID, soul_id="soul_123", sheet="job-42"), self.catalog(soul=True))
+        self.assertEqual(r["errors"], [])
+        self.assertTrue(any("not verified offline" in w and self.UUID in w for w in r["warnings"]), r)
+
+    def test_a_malformed_id_is_an_error_never_a_traceback(self):
+        for field, value in (("element_id", "not-a-uuid"), ("element_id", 42), ("soul_id", "has space"),
+                             ("sheet", ""), ("soul_id", "x" * 200)):
+            r = hfd.validate(self.base(**{field: value}), CATALOG)
+            self.assertTrue(any(f"'{field}' must be" in e for e in r["errors"]), (field, value, r))
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "p.json"
+            f.write_text(json.dumps(self.base(element_id="not-a-uuid")), encoding="utf-8")
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = hfd.main(["validate", str(f)])
+            self.assertEqual(code, 1, err.getvalue())   # a content error, as every other malformed field of a project
+            self.assertNotIn("Traceback", err.getvalue() + out.getvalue())
+            self.assertIn("'element_id' must be", out.getvalue())
+
+    def test_an_element_opens_the_prompt_on_a_model_that_takes_elements(self):
+        r = hfd.compile_project(self.base(element_id=self.UUID), self.catalog(elements=True))
+        prompt = r["shots"][0]["prompt"]
+        self.assertTrue(prompt.startswith(f"<<<{self.UUID}>>> (hair: short grey; coat: green raincoat)."), prompt)
+        self.assertNotIn("A woman with short grey hair", prompt)
+        self.assertNotIn("medias", r["shots"][0]["parameters"])
+
+    def test_the_description_stays_on_a_model_that_does_not(self):
+        for catalog in (CATALOG, self.catalog(elements=False)):
+            prompt = hfd.compile_project(self.base(element_id=self.UUID), catalog)["shots"][0]["prompt"]
+            self.assertTrue(prompt.startswith("A woman with short grey hair and a green raincoat."), prompt)
+            self.assertNotIn("<<<", prompt)
+
+    def test_a_soul_goes_to_the_parameters_never_to_the_prompt(self):
+        r = hfd.compile_project(self.base(soul_id="soul_123"), self.catalog(soul=True))
+        self.assertEqual(r["shots"][0]["parameters"].get("soul_id"), "soul_123")
+        self.assertNotIn("soul_123", r["shots"][0]["prompt"])
+        r = hfd.compile_project(self.base(soul_id="soul_123"), CATALOG)   # no Soul there: an error of #116
+        self.assertNotIn("shots", r)
+        self.assertTrue(any("takes no Soul" in e for e in r["errors"]), r)
+
+    def test_the_template_with_an_element_validates_and_says_it_is_unverified(self):
+        p = json.loads((ROOT / "templates" / "character.json").read_text(encoding="utf-8"))
+        r = hfd.validate(p)
+        self.assertEqual(r["errors"], [])
+        self.assertTrue(any("element_id" in w and "not verified offline" in w for w in r["warnings"]), r)
+        # its model takes Elements in the snapshot's record (#116), so the Element opens every prompt
+        for t in hfd.compile_project(p)["shots"]:
+            self.assertTrue(t["prompt"].startswith(f"<<<{p['bibles']['C01']['element_id']}>>>"), t["prompt"])
+
+
+class ModelCapabilities(unittest.TestCase):
+    """What the connector would refuse or ignore of an Element or a Soul, found by validate (#116)."""
+    UUID = "3f2b7c1e-8d4a-4f6b-9c2e-1a5d7e9f0b3c"
+    UUID2 = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+
+    def catalog(self, record=True):
+        c = copy.deepcopy(CATALOG)
+        c["models"]["vector"] = hfd._normalize_model({
+            "id": "vector", "name": "Vector", "output_type": "image", "aspect_ratios": ["1:1"],
+            "parameters": [{"name": "output_format", "options": ["png", "svg"]}],
+            "medias": [{"roles": ["image_references"]}]})
+        c["models"]["soulimg"] = hfd._normalize_model({
+            "id": "soulimg", "name": "Soul", "output_type": "image", "aspect_ratios": ["1:1"],
+            "parameters": [{"name": "soul_id"}], "medias": [{"roles": ["image"]}]})
+        if record:
+            c["capabilities"] = {"elements": {
+                "read_at": "2099-01-01", "source": "test record",
+                "models": {"cs4": "Cinema Studio 4.0", "kling": "Kling", "vector": "Vector"},
+                "start_image_required": ["kling"], "output_formats_without_references": ["svg"]}}
+        return c
+
+    def project(self, model="cs4", mode="t2v", **bibles):
+        bibles = bibles or {"C01": {"description": "A woman in a green raincoat", "element_id": self.UUID}}
+        t = {"id": "T01", "entities": list(bibles)}
+        if mode != "image":
+            t.update(duration=5, action="She turns to the window")
+        return {"model": model, "mode": mode, "aspect_ratio": "9:16" if mode != "image" else "1:1",
+                "bibles": bibles, "shots": [t]}
+
+    def test_a_soul_on_a_model_without_soul_is_an_error_naming_the_models_that_take_one(self):
+        p = self.project(C01={"description": "A woman", "soul_id": "soul_123"})
+        r = hfd.validate(p, self.catalog())
+        self.assertTrue(any("takes no Soul" in e and "soulimg" in e and "element_id" in e for e in r["errors"]), r)
+        # the same bible on a model that takes a Soul, or carried by its Element on a model that takes Elements
+        self.assertEqual(hfd.validate(self.project("soulimg", "image", C01=p["bibles"]["C01"]), self.catalog())
+                         ["errors"], [])
+        p["bibles"]["C01"]["element_id"] = self.UUID
+        self.assertEqual(hfd.validate(p, self.catalog())["errors"], [])
+
+    def test_two_souls_in_one_shot_is_an_error_that_points_to_elements(self):
+        p = self.project("soulimg", "image", A={"description": "A woman", "soul_id": "soul_a"},
+                         B={"description": "A man", "soul_id": "soul_b"})
+        r = hfd.validate(p, self.catalog())
+        self.assertTrue(any("T01" in e and "one Soul" in e and "element_id" in e for e in r["errors"]), r)
+        p["shots"][0]["entities"] = ["A"]
+        self.assertEqual(hfd.validate(p, self.catalog())["errors"], [])
+        self.assertEqual(hfd.compile_project(p, self.catalog())["shots"][0]["parameters"]["soul_id"], "soul_a")
+
+    def test_an_element_on_a_model_without_elements_warns_the_description_is_used(self):
+        r = hfd.validate(self.project("silent"), self.catalog())
+        self.assertEqual(r["errors"], [])
+        self.assertTrue(any("takes no Elements" in w and "2099-01-01" in w and "cs4" in w
+                            for w in r["warnings"]), r)
+        self.assertTrue(hfd.compile_project(self.project("silent"), self.catalog())["shots"][0]["prompt"]
+                        .startswith("A woman in a green raincoat."))
+        r = hfd.validate(self.project("silent"), self.catalog(record=False))
+        self.assertTrue(any("does not say whether silent takes Elements" in w for w in r["warnings"]), r)
+        self.assertFalse(any("takes no Elements" in w for w in hfd.validate(self.project(), self.catalog())
+                             ["warnings"]))
+
+    def test_an_element_on_a_model_that_needs_a_start_frame_is_an_error_without_one(self):
+        r = hfd.validate(self.project("kling"), self.catalog())
+        self.assertTrue(any("start frame" in e and "'i2v'" in e and "cs4" in e for e in r["errors"]), r)
+        p = self.project("kling", "i2v")
+        p["references"] = ["start_image: the approved frame"]
+        r = hfd.validate(p, self.catalog())
+        self.assertFalse(any("start frame" in e for e in r["errors"]), r)
+        prompt = hfd.compile_project(p, self.catalog())["shots"][0]["prompt"]
+        self.assertIn(f"<<<{self.UUID}>>>", prompt)
+        self.assertNotIn("green raincoat", prompt)
+
+    def test_an_element_with_svg_output_is_an_error(self):
+        p = self.project("vector", "image")
+        p["output_format"] = "svg"
+        r = hfd.validate(p, self.catalog())
+        self.assertTrue(any("takes no references" in e and "png" in e for e in r["errors"]), r)
+        p["output_format"] = "png"
+        self.assertEqual(hfd.validate(p, self.catalog())["errors"], [])
+        self.assertEqual(hfd.compile_project(p, self.catalog())["shots"][0]["parameters"]["output_format"], "png")
+        p["model"] = "photo"   # no output_format parameter: not sent, and said so
+        r = hfd.compile_project(p, self.catalog())
+        self.assertNotIn("output_format", r["shots"][0]["parameters"])
+        self.assertTrue(any("output_format png is not sent" in w for w in r["warnings"]), r)
+
+    def test_an_element_without_a_description_warns(self):
+        p = self.project(C01={"element_id": self.UUID})
+        r = hfd.validate(p, self.catalog())
+        self.assertEqual(r["errors"], [])   # cs4 takes Elements: the Element is the subject
+        self.assertTrue(any("no 'description'" in w for w in r["warnings"]), r)
+        self.assertTrue(any("missing subject" in e for e in hfd.validate(self.project("silent", C01=p["bibles"]["C01"]),
+                                                                         self.catalog())["errors"]))
+
+    def test_the_import_keeps_the_record_and_says_what_left_the_catalog(self):
+        with tempfile.TemporaryDirectory() as d:
+            base, page, out = Path(d) / "base.json", Path(d) / "video.json", Path(d) / "new.json"
+            base.write_text(json.dumps(self.catalog()), encoding="utf-8")
+            page.write_text(json.dumps({"items": [{"id": "cs4", "name": "Cinema Studio 4.0", "output_type": "video",
+                                                   "parameters": []}]}), encoding="utf-8")
+            r = hfd.import_models([str(page)], str(out), str(base))
+            self.assertIn("kling", r["elements_record"])
+            self.assertIn("2099-01-01", r["elements_record"])
+            new = json.loads(out.read_text(encoding="utf-8"))
+            self.assertEqual(new["capabilities"], self.catalog()["capabilities"])
+            code, text, err = _cli("models", "--snapshot", str(out), "--id", "cs4")
+            m = json.loads(text)
+            self.assertIs(m["elements"], True)
+            self.assertIn("test record, read 2099-01-01", m["capabilities_source"]["elements"])
+            self.assertIn("snapshot of", m["capabilities_source"]["soul"])
+
+    def test_the_shipped_record(self):
+        cat = hfd.load_models()
+        rec = cat["capabilities"]["elements"]
+        self.assertTrue(rec["read_at"] and rec["source"])
+        self.assertEqual([k for k in rec["models"] if k not in cat["models"]], [])
+        caps = {k: hfd.with_capabilities(cat["models"][k], cat) for k in ("seedance_2_0", "seedance_2_5", "kling3_0",
+                                                                          "soul_2", "soul_cinematic")}
+        self.assertIs(caps["seedance_2_0"]["elements"], True)
+        self.assertIs(caps["seedance_2_5"]["elements"], False)   # "not Seedance 2.5" (references/workflow.md)
+        self.assertIs(caps["kling3_0"]["elements_need_start_image"], True)
+        self.assertTrue(caps["soul_2"]["soul"] and caps["soul_cinematic"]["soul"])
+
+
 class Rules(unittest.TestCase):
     def test_dialogue_too_long(self):
         p = shot(project(), dialogue=[{"speaker": "A", "text": " ".join(["word"] * 20)}])
@@ -870,7 +1066,7 @@ class OldNames(unittest.TestCase):
         self.assertEqual(len(r["warnings"]), 1)
         self.assertIn("modelos", r["warnings"][0])
         code, out, err = _cli("models", "--snapshot", old, "--id", "cs4")
-        self.assertEqual(json.loads(out), CATALOG["models"]["cs4"])
+        self.assertEqual(json.loads(out), hfd.with_capabilities(CATALOG["models"]["cs4"], CATALOG))
         self.assertEqual(len(_warnings(err)), 1)
         ranged = self.write("ranged.json", shot(project(model="ranged"), duration=16))
         code, out, _ = _cli("validate", ranged, "--snapshot", old)

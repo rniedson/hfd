@@ -11,7 +11,7 @@ pie showData title The 122 models of the snapshot (2026-11-24)
 
 | File | What it holds | Used by |
 |---|---|---|
-| [models.json](models.json) | per model: id, name, type, provider, durations, aspect ratios, resolutions, audio, accepted media, modes and parameters; with the date and source of the import | `hfd.py validate`, `compile` and `models`; work without the connector |
+| [models.json](models.json) | per model: id, name, type, provider, durations, aspect ratios, resolutions, audio, accepted media, modes and parameters; with the date and source of the import. Beside them, `capabilities.elements`: the models that take Elements, a dated record of the connector's tool description, since the catalog does not state it | `hfd.py validate`, `compile` and `models`; work without the connector |
 | [weights.json](weights.json) | the weight of each criterion in a score, adding up to 100 | `hfd.py score` |
 
 ## Keeping it fresh

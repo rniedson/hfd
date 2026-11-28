@@ -1,4 +1,33 @@
 {
+ "capabilities": {
+  "elements": {
+   "models": {
+    "cinematic_studio_2_5": "Cinema Studio Image 2.5",
+    "cinematic_studio_3_0": "Cinema Studio Video 3.0",
+    "cinematic_studio_video_v2": "Cinema Studio Video 2",
+    "gpt_image_2": "GPT Image 2",
+    "gpt_image_2_6": "GPT Image 2.6",
+    "kling3_0": "Kling 3.0",
+    "nano_banana_2": "Nano Banana 2",
+    "nano_banana_pro": "Nano Banana Pro",
+    "seedance_2_0": "Seedance 2.0",
+    "seedream_v4_5": "Seedream 4.5",
+    "seedream_v5_lite": "Seedream 5 lite"
+   },
+   "output_formats_without_references": [
+    "svg"
+   ],
+   "read_at": "2026-11-28",
+   "source": "Higgsfield connector, the description of its elements_* tools (models_explore does not state it); each name mapped to a catalog id by hand (rniedson/hfd#113)",
+   "start_image_required": [
+    "kling3_0"
+   ],
+   "unmapped": {
+    "Cinema Studio Video 2": "cinematic_studio_video carries the name 'Cinema Studio Video'; only cinematic_studio_video_v2 is taken",
+    "Nano Banana Pro": "nano_banana_2_shots carries the same name; only nano_banana_pro is taken"
+   }
+  }
+ },
  "generated_at": "2026-11-24",
  "models": {
   "3d_jutsu_angles": {
