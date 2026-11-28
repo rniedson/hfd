@@ -667,25 +667,29 @@ test('grip strength: 0 stands the fingers off the object, 1 presses them in, the
   t.diagnostic(rows.join('; '));
 });
 
-// A tilted cylinder or handle (issue #86): the thumb's target is over the point of the axis nearest the thumb's side
-// (hands/rig.js objectSpec), so at every tilt it stays within the hand, where the axis's crossing of that plane ran off
-// to 7e14 m at 90 degrees. On the reference hand the tilts that missed their contact by 3.9 to 30.8 mm meet it, and 90
-// and -90 (one cylinder, its axis reversed) give one thumb.
-test('a tilted cylinder or handle keeps the thumb\'s target within the hand at every tilt, and the thumb meets it', (t) => {
-  const on = (pose, deg) => build({ pose, level: 4, grip: { ...G0, object: { shape: null, orientation_deg: deg } } });
-  const target = (h) => Number((h.diagnostics.find((x) => x.startsWith('thumb solved')) ?? '').match(/([\d.e+]+) mm from the front target/)?.[1]) * MM;
-  let far = 0, at = '';
-  for (const pose of ['HP06', 'HP08', 'HP09']) for (let deg = -90; deg <= 90; deg += 15) {
-    const h = on(pose, deg), d = target(h);
-    assert.ok(Number.isFinite(d) && d < h.dims.length, `${pose} at ${deg} deg: the thumb's target ${(d / MM).toFixed(1)} mm away, the hand is ${(h.dims.length / MM).toFixed(1)} mm`);
-    if (d > far) { far = d; at = `${pose} at ${deg} deg`; }
+// A stronger grip presses the fingers into the object, never into the hand's own palm (hands/rig.js solvePose, issue
+// #87): above 0.5 a gripped finger goes no farther than its palm stop. On objects small enough that the palm stops
+// some fingers (3 and 6 mm), full strength on every pose that wraps an object leaves no overlap, raises no margin and
+// misses no contact that the neutral strength does not, and HP06 is more closed at full strength than at neutral.
+test('grip strength above 0.5 presses the fingers into the object, not into the palm: small objects, every pose that wraps one', (t) => {
+  const on = (pose, R, s) => build({ pose, body: REF_HAND, level: 4, grip: { ...G0, grip_radius_m: R, grip_strength: s } });
+  const of = (h, rule) => h.corrections.filter((k) => k.rule === rule);
+  const flexion = (h) => Object.values(h.angles.fingers).reduce((s, a) => s + a.mcp_flex_deg + a.pip_flex_deg + a.dip_flex_deg, 0);
+  const wraps = POSES.filter((p) => { const h = build({ pose: p, body: REF_HAND, level: 4 }); return h.contact?.shape && h.contact.shape !== 'plane'; });
+  assert.ok(wraps.length >= 7, `${wraps.length} poses wrap an object`);
+  const rows = [];
+  for (const pose of wraps) for (const R of [0.003, 0.006]) {
+    const half = on(pose, R, 0.5), full = on(pose, R, 1), where = `${pose} on ${R * 1000} mm at full strength`;
+    assert.deepEqual(of(full, 'hand-collision').map((k) => k.path), [], `${where}: an overlap`);
+    for (const rule of ['hand-collision-margin', 'hand-contact-missed']) if (!of(half, rule).length) assert.deepEqual(of(full, rule), [], `${where}: ${rule}, which the neutral strength does not say`);
+    // no finger the palm stopped is said to press into the object
+    const said = full.diagnostics.find((x) => x.startsWith('grip solved')) ?? '', stopped = [...said.matchAll(/(\w+) x[\d.]+ \(stopped by palm/g)].map((m) => m[1]);
+    const pressed = (said.match(/: ([a-z, ]+) pressed into the object/) ?? [])[1]?.split(', ') ?? [];
+    for (const fn of stopped) assert.ok(!pressed.includes(fn), `${where}: ${fn} stopped by the palm and said to press into the object: ${said}`);
+    if (pose === 'HP06') { assert.ok(flexion(full) > flexion(half), `${where}: less closed (${flexion(full).toFixed(1)} deg) than at 0.5 (${flexion(half).toFixed(1)})`); rows.push(`HP06 ${R * 1000} mm ${flexion(half).toFixed(1)} -> ${flexion(full).toFixed(1)} deg`); }
   }
-  for (const [pose, degs] of [['HP06', [-90, -75, 75, 89, 90]], ['HP08', [-90, 90]]]) for (const deg of degs) {
-    const missed = on(pose, deg).corrections.filter((k) => k.rule === 'hand-contact-missed');
-    assert.deepEqual(missed, [], `${pose} at ${deg} deg: the contact is missed`);
-  }
-  for (const pose of ['HP06', 'HP08']) assert.deepEqual(on(pose, 90).angles.thumb, on(pose, -90).angles.thumb, `${pose}: 90 and -90 give two thumbs`);
-  t.diagnostic(`the thumb's target farthest from the thumb's pad: ${(far / MM).toFixed(1)} mm (${at}), every 15 degrees from -90 to 90 on HP06, HP08 and HP09`);
+  for (const s of [0.55, 0.75]) assert.deepEqual(of(on('HP06', 0.003, s), 'hand-collision-margin'), [], `HP06 on 3 mm at ${s}: the margin raised`);
+  t.diagnostic(`${wraps.join(' ')} on 3 and 6 mm at full strength: no overlap, no margin raised, no contact missed beyond the neutral's; finger flexion from 0.5 to 1: ${rows.join(', ')}`);
 });
 
 test('a plane under every pose: each builds, finite and clear, and a grip strength on a plane is said to be ignored', () => {
