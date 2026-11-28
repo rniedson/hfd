@@ -16,7 +16,7 @@
 ![Licença](https://img.shields.io/badge/c%C3%B3digo-MIT-blue)
 ![Não oficial](https://img.shields.io/badge/n%C3%A3o%20oficial-sem%20v%C3%ADnculo%20com%20o%20Higgsfield-b45309)
 
-[Como funciona](#como-funciona) · [Por que usar](#por-que-usar) · [Manual ilustrado](#manual-ilustrado) · [Arquitetura](#arquitetura) · [Começo rápido](#começo-rápido) · [Exemplos](#exemplos) · [Aviso](#aviso) · [Licenças](#licenças)
+[Como funciona](#como-funciona) · [Por que usar](#por-que-usar) · [Manual ilustrado](#manual-ilustrado) · [Arquitetura](#arquitetura) · [Começo rápido](#começo-rápido) · [Exemplos](#exemplos) · [Aviso](#aviso) · [Licenças](#licenças) · [Site](https://rniedson.github.io/hfd/)
 
 [English](README.md) · **Português**
 
@@ -716,6 +716,7 @@ As versões até a v4.1 foram geradas no ChatGPT e ficam fora deste repositório
 | Modelos | [references/models.md](higgsfield-director/references/models.md) |
 | Conector | [references/connector.md](higgsfield-director/references/connector.md) |
 | Qualidade | [references/quality.md](higgsfield-director/references/quality.md) |
+| Site: guia de instalação, manual, exemplos, casos (em inglês) | [rniedson.github.io/hfd](https://rniedson.github.io/hfd/), montado a partir destes arquivos pelo [`tools/build_site.py`](tools/build_site.py) |
 | Manual ilustrado | [docs/manual/README.md](docs/manual/README.md) |
 | Avaliação da v4.1 | [docs/RC3-EVALUATION.md](docs/RC3-EVALUATION.md) |
 | Lições aprendidas | [lessons-learned/README.md](lessons-learned/README.md) |
