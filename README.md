@@ -540,7 +540,9 @@ generations. In image-to-video it is left out: the start image already shows the
 A bible can also carry the identity the Higgsfield connector keeps as an image (`element_id`, `soul_id`, `sheet`;
 [`templates/character.json`](higgsfield-director/templates/character.json)): on a model that takes Elements the shot
 opens with `<<<element_id>>>` and the fixed attributes instead of the description, and a Soul goes to the parameters.
-`validate` checks their form; whether the connector has them is checked live before generating.
+`validate` checks their form, and stops before any credit what the connector would refuse or drop (a Soul on a model
+without one, two Souls in one shot, an Element on Kling 3.0 with no start frame, an Element with SVG output); whether
+the connector has them is checked live before generating.
 Duration, aspect ratio, resolution and audio go to the **parameters**, not the prompt text. The camera, lens and light
 are in this template because its request asked for that look; for a plain request those fields stay empty, and
 `compile` joins only what the request gives.
