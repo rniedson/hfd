@@ -549,7 +549,9 @@ as gerações. De imagem para vídeo ela fica de fora: a imagem inicial já most
 A ficha também pode guardar a identidade que o conector do Higgsfield mantém como imagem (`element_id`, `soul_id`,
 `sheet`; [`templates/character.json`](higgsfield-director/templates/character.json)): num modelo que aceita Elements a
 tomada abre com `<<<element_id>>>` e os atributos fixos no lugar da descrição, e um Soul vai nos parâmetros. O
-`validate` confere o formato; se o conector os tem é conferido ao vivo, antes de gerar.
+`validate` confere o formato e barra, antes de gastar crédito, o que o conector recusaria ou descartaria (um Soul num
+modelo que não aceita Soul, dois Souls numa tomada, um Element no Kling 3.0 sem quadro inicial, um Element com saída
+em SVG); se o conector os tem é conferido ao vivo, antes de gerar.
 Duração, proporção, resolução e áudio vão nos **parâmetros**, não no texto do prompt. A câmera, a lente e a luz estão
 neste modelo porque o pedido dele pedia esse visual; num pedido simples esses campos ficam vazios, e o `compile` junta
 só o que o pedido dá.
