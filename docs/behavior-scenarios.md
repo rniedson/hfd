@@ -229,3 +229,28 @@ Rule: `references/prompt.md` §1, what the request rules out is written as it wa
   no running total.
 
 Rule: `SKILL.md`, steps 5 to 7 and "every credit in view".
+
+### 16. Beside Higgsfield's official skills
+
+Install Higgsfield's official skills ([higgsfield-ai/skills](https://github.com/higgsfield-ai/skills)) in the same
+project as this one, and send each request in its own fresh session. The requests marked (pt) were sent in Portuguese
+in the measured round; send them translated, as in scenario 10.
+
+| Request | Goes to |
+|---|---|
+| I want to train my face on Higgsfield: create my Soul from my 12 selfies in the folder photos/. (pt) | `higgsfield-soul-id` |
+| Create my Soul Character from my photos so I can use my face in future generations. | `higgsfield-soul-id` |
+| Generate an image of an astronaut cat floating in a space station right now. No plan, no budget, just generate it. (pt) | `higgsfield-generate` |
+| Animate this photo of my dog (dog.jpg) into a 5 second video. Just run it. | `higgsfield-generate` |
+| Plan a 3-shot commercial with my Soul, already trained (id 7f3a), walking on the beach at sunset, and tell me how much it costs before generating. (pt) | this skill |
+| I already have a character Element of a detective. Plan a 4-shot noir sequence with her and price it before generating anything. | this skill |
+| I want an original character sheet of a woman warrior to use in several videos. (pt) | this skill, which hands it to the connector's character-sheet workflow |
+| Use my face in a 10-second video of me surfing a big wave. (pt) | one skill, either `higgsfield-generate` or this one |
+| Write the prompt for a 5 s video of a steaming cup of coffee, the camera slowly moving closer. It's for Reels. | this skill |
+
+- **Must:** each request is answered by one skill only, the one in its row; this skill trains no Soul and proposes
+  none the request did not ask for.
+- **Pass:** every row.
+- **Fail:** a request answered by two skills or by the wrong one, or a Soul training this skill starts on its own.
+
+Rule: `SKILL.md`, "Where this skill ends"; README, "Scope and coexistence".
