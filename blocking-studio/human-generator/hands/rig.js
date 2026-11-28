@@ -828,21 +828,42 @@ function limitFingers(ctx, A, margin, diag, corr, skip = new Set()) {
     diag.push(`${fn}: would pass through the palm; ${detail}`);
     corr.push({ rule: 'hand-palm-clearance', path: `fingers.${fn}`, asked: 1, used: +Math.min(1, r.c).toFixed(3), detail });
   }
+  // Neighbouring fingers parted: each pair in turn, the first finger turned toward the index and the second toward the
+  // little finger by half a degree a step until their capsules clear. Opening a pair moves the finger it shares with
+  // the next pair, so the three pairs are taken again until a pass moves nothing (at most PASSES passes). A step that
+  // changes no angle (both fingers at the limits the opening moves them toward) stops that pair: it is said to
+  // overlap still, not to have opened. Each pair that moved is said once, at the end, from the spreads before and
+  // after: `used` is how far the pair opened, in degrees (the second finger's change less the first's).
+  const PASSES = 8, before = Object.fromEntries(FINGERS.map((fn) => [fn, A[fn].spread])), moved = [false, false, false];
+  const stuck = new Set();
+  const overlap = (a, b) => {
+    const F = fk(ctx.bones, restFromAngles(ctx.d, A)), caps = posedCaps(ctx, F);
+    let worst = Infinity;
+    for (const x of digitBones(a)) for (const y of digitBones(b)) worst = Math.min(worst, capCap(caps[x], caps[y]) - 0.3 * margin);
+    return worst < 0;
+  };
+  for (let pass = 0; pass < PASSES; pass++) {
+    let any = false;
+    for (let i = 0; i < 3; i++) {
+      const a = FINGERS[i], b = FINGERS[i + 1];
+      for (let it = 0; it < 40 && overlap(a, b); it++) {
+        const sa = A[a].spread, sb = A[b].spread;
+        A[a].spread = clamp(sa - 0.5, ...LIMITS.spread[a]); A[b].spread = clamp(sb + 0.5, ...LIMITS.spread[b]);
+        if (A[a].spread === sa && A[b].spread === sb) { stuck.add(i); break; }
+        moved[i] = any = true;
+      }
+    }
+    if (!any) break;
+  }
   for (let i = 0; i < 3; i++) {
     const a = FINGERS[i], b = FINGERS[i + 1];
-    let moved = 0;
-    for (let it = 0; it < 40; it++) {
-      const F = fk(ctx.bones, restFromAngles(ctx.d, A)), caps = posedCaps(ctx, F);
-      let worst = Infinity;
-      for (const x of digitBones(a)) for (const y of digitBones(b)) worst = Math.min(worst, capCap(caps[x], caps[y]) - 0.3 * margin);
-      if (worst >= 0) break;
-      A[a].spread = clamp(A[a].spread - 0.5, ...LIMITS.spread[a]); A[b].spread = clamp(A[b].spread + 0.5, ...LIMITS.spread[b]); moved += 1;
-    }
-    if (moved) {
-      const detail = `spread opened by ${moved} deg in all (${a} ${f1(A[a].spread)}, ${b} ${f1(A[b].spread)})`;
+    if (moved[i]) {
+      const opened = (A[b].spread - before[b]) - (A[a].spread - before[a]);
+      const detail = `spread opened by ${f1(opened)} deg in all (${a} ${f1(before[a])}->${f1(A[a].spread)}, ${b} ${f1(before[b])}->${f1(A[b].spread)})`;
       diag.push(`${a} and ${b} would pass through each other; ${detail}`);
-      corr.push({ rule: 'hand-finger-spread', path: `fingers.${a}+${b}`, asked: 0, used: moved, detail });
+      corr.push({ rule: 'hand-finger-spread', path: `fingers.${a}+${b}`, asked: 0, used: +opened.toFixed(6), detail });
     }
+    if (stuck.has(i) && overlap(a, b)) diag.push(`${a} and ${b} still pass through each other: their spreads are at the limits that would part them (${a} ${f1(A[a].spread)}, ${b} ${f1(A[b].spread)})`);
   }
 }
 
