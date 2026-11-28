@@ -151,6 +151,38 @@ test('buildHand returns INVALID_POSE for a malformed pose object instead of thro
   assert.deepEqual(own.positions, accepted(H.buildHand({ pose: 'HP04', level: 3 }), 'HP04').positions);
 });
 
+// What buildHand, buildHands and generate() return is the caller's own (hands/index.js, issue #91): the library keeps
+// each solve, and before this an edit of a hand's corrections or contact reached every later build of the same solve.
+// Edited on both sides at every level, the next build of the same solve is what a clean cache builds.
+test('a hand returned is the caller\'s own: an edit of its corrections or its contact changes no later build', () => {
+  const ask = (side, level) => ({ pose: 'HP06', side, level, controls: { fingers: { index: { curl: 0.3 } } } });
+  const keep = (h) => JSON.stringify({ corrections: h.corrections, contact: h.contact, angles: h.angles, positions: h.positions });
+  const spoil = (h) => {
+    h.corrections.push({ rule: 'mine' }); if (h.corrections[0]) { h.corrections[0].detail = 'edited'; h.corrections[0].used = -1; }
+    h.contact.radius = 9; h.contact.object.p[0] = 9; h.contact.object.R = 9; h.contact.type = 'edited';
+  };
+  for (const side of ['right', 'left']) for (const level of [0, 1, 2, 3, 4]) {
+    H.clearHandCaches();
+    const clean = H.buildHand(ask(side, level));
+    assert.ok(clean.ok && clean.contact && clean.corrections.length, `${side} ${level}`);
+    spoil(clean);
+    H.clearHandCaches();
+    const want = keep(H.buildHand(ask(side, level))), first = H.buildHand(ask(side, level));
+    spoil(first);
+    assert.equal(keep(H.buildHand(ask(side, level))), want, `${side} hand at level ${level}: an edit of what buildHand returned reached the next build`);
+  }
+  H.clearHandCaches();
+  const block = { right: { pose: 'HP06', fingers: { index: { curl: 0.3 } } }, left: { pose: 'HP06' } };
+  const hands = (r) => JSON.stringify(['left', 'right'].map((s) => ({ c: r[s].corrections, k: r[s].contact })));
+  const viaDna = H.buildHands(block), wantDna = hands(viaDna);
+  for (const s of ['left', 'right']) spoil(viaDna[s]);
+  assert.equal(hands(H.buildHands(block)), wantDna, 'an edit of what buildHands returned reached the next build');
+  const dna = gen.dnaFromId('F_H05_C04'), chars = (c) => JSON.stringify([c.corrections, c.hands.left.contact, c.hands.right.contact, c.hands.right.corrections]);
+  const one = gen.generate(dna, { hands: block }), wantChar = chars(one);
+  one.corrections.push({ rule: 'mine' }); for (const s of ['left', 'right']) spoil(one.hands[s]);
+  assert.equal(chars(gen.generate(dna, { hands: block })), wantChar, 'an edit of what generate() returned reached the next character');
+});
+
 test('blendHands refuses two hands built on different bodies (BLEND_INCOMPATIBLE body)', () => {
   const small = { length: 0.15, ring: { w: 0.017, f: 0.024, b: 0.024 } };
   const a = accepted(H.buildHand({ pose: 'HP01', level: 1 }), 'reference body'), b = accepted(H.buildHand({ pose: 'HP06', level: 1, body: small }), 'small body');
