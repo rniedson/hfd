@@ -5,8 +5,8 @@ DNA. Nothing is stored per character: the same DNA gives the same mesh, to the b
 generator. It is the blocking studio's source of extras and of characters that the two modelled mannequins
 ([male](../assets/characters/mannequin/README.md), [female](../assets/characters/mannequin-female/README.md)) do not
 cover, on the same 23 bones, with the same names, so a pose or a clip made for one fits the other. The hands come from
-the hand library in [`hands/`](hands/) (see "Hands" below): 24 poses, four levels of detail, and in the articulated mode
-15 finger bones a hand after the 23.
+the hand library in [`hands/`](hands/) (see "Hands" below): 24 poses, four meshed levels of detail and a level with no
+hand, and in the articulated mode 15 finger bones a hand after the 23.
 
 - **One topology.** Sex, age, height, build and proportions move vertices. They never add, remove or reorder one, so
   every character of a level of detail shares its triangles, its bone bindings and its rig.
@@ -36,8 +36,9 @@ Then go to <http://localhost:8766/blocking-studio/human-generator/index.html>.
 - **Poses:** the rest pose, a test pose, and the neutral pose of the age (an infant lies on its back).
 - **Hands:** the mode (auto, A, B, C) and the level (auto, 0 to 4) of the hands, the level 1 variant ('budget' or
   'readable'), each hand's pose (HP01 to HP24) and grip radius (unticked: the pose's own), and mirroring. A combination
-  the generator refuses is shown with its error and undone. Lineups take the same hands; level 0 builds each new body's
-  hands exactly (about a third of a second a body), so a large lineup at level 0 is slow the first time.
+  the generator refuses is shown with its error and undone. Lineups take the same hands. Every hand is solved for its
+  own body, so a lineup is slower the first time it is shown; at level 0, a lineup of more than 32 bodies is fitted
+  again each time (see "How the hands are built on a body").
 - **Checks:** pieces coloured by bone, wireframe, colliders, and the corrections of the character on screen.
 - **URL:** `?id=F_H05_C05` or `?id=F_A05_H05_C04`, `&mode=ages`, `&view=front|three_quarter|side|back|top`,
   `&pose=test|neutral`, `&pieces=1`, `&colliders=1`, `&panel=0`, `&cases=PAIR_`, `&hands=<Hand DNA JSON>`,
@@ -205,7 +206,7 @@ any other key is refused.
 | Field | What it is |
 |---|---|
 | `positions`, `index`, `boneIndex` | the mesh in the bind pose: metres, Y up, facing +Z, its left side on +X, origin at the centre of the base of the feet |
-| `bones` | name, parent, pivot (`head`) and rest rotation (`rest`, a quaternion `[x, y, z, w]`): the 23, then in the hands' articulated mode 15 finger bones a hand (53 in all) |
+| `bones` | name, parent, pivot (`head`) and rest rotation (`rest`, a quaternion `[x, y, z, w]`): the 23, then in the hands' articulated mode 15 finger bones a hand (53 in all), each with its own `axes` in the body's frame (see "What a character carries") |
 | `pieces` | name, bone, vertex and triangle ranges, and the piece's collider |
 | `resolved` | what every `null` became, and the values used where a correction applied |
 | `corrections`, `notes` | see above |
@@ -272,8 +273,8 @@ of detail (0, 2, 3 and 4; proposed budgets 1,200, 200, 80 and 12) are not built.
 
 The hands are the hand library in [`hands/`](hands/) (the Procedural Hand Pose System): one parametric hand, sized from
 each body, that takes any of 24 poses (`hands/poses.js`: the maintainer's HP01 to HP24, also
-[`tests/fixtures/hand_poses_24.json`](tests/fixtures/hand_poses_24.json)) and is meshed at five levels. Nothing is stored
-per character: the same DNA and the same hands give the same hands.
+[`tests/fixtures/hand_poses_24.json`](tests/fixtures/hand_poses_24.json)) and is meshed at four levels, 0 to 3 (level 4
+is no hand). Nothing is stored per character: the same DNA and the same hands give the same hands.
 
 ### Modes and levels
 
@@ -299,9 +300,10 @@ per character: the same DNA and the same hands give the same hands.
 - **The default** is both hands in HP01 at the hand level of the character's level of detail (LOD 1: hand level 1,
   mode B, 'budget'). A `null` level takes that level when the mode is built there, otherwise the mode's own (A: level
   0, C: level 2), and `character.hands.notes` says so.
-- **Legibility** (measured by the levels step on silhouettes in three views, two bodies): 'readable' told 24 poses of
-  24 apart, 'budget' 10 or 11, level 2 6 or 7, level 3 4. 'budget' is the maintainer's 24 to 40 triangles; 'readable'
-  is the second, measured variant the design asked for (the earlier attempt took 82).
+- **Two variants of level 1.** 'budget' is the maintainer's 24 to 40 triangles; 'readable' (70) bends the fingers so
+  that the 24 poses can be told apart, which 'budget' and the lower levels cannot always do. No test measures how well
+  a level reads: look at it on the sheets, `node tools/hand_sheets.mjs <a folder outside the repository> --only
+  poses,lod` (from `blocking-studio/human-generator/`).
 
 ### The Hand DNA
 
@@ -377,8 +379,12 @@ level 2); `handVariant` at a level other than 1, or a variant that does not exis
   axes in the body (`fingers`, `palm`, `thumb`) and both rings in the bind pose.
 - **Wrist flexion and deviation** (about the hand's X, and about the palm's normal toward the little finger): level 0's
   connector keeps the forearm's end inside the hand from -70 to +70 degrees of flexion and -20 to +30 of deviation
-  (measured on four bodies, and on a character through the interface above); 'readable' to within 0.006 of the hand's
-  length (about 1 mm); 'budget' leaves a gap of up to 0.047 of it (8.6 mm on an adult hand) at the ends of the range.
+  (tested on four bodies, and on a character through the interface above); 'readable' to within 0.006 of the hand's
+  length. 'budget' leaves a gap at the ends of the range, which its one vertex under the ring cannot close: the tests
+  hold it under 0.047 of the hand's length and under 0.29 of the ring's half-size toward the thumb (`f`), nothing at
+  the neutral wrist. Measured on 2026-11-28 on the tests' four bodies: 0.279 to 0.285 `f`, at the full ulnar deviation
+  (8.56 mm on the reference hand). The test "the wrist: level 1 'budget' leaves no gap at the neutral wrist ..."
+  prints it; whether to spend triangles on closing it is an open question (#101).
 
 ### What a character carries
 
@@ -388,13 +394,21 @@ level 2); `handVariant` at a level other than 1, or a variant that does not exis
 palm, then `Hand_Index_L` and so on; at level 0 `Hand_Thumb_01_L` to `Hand_Pinky_03_L` and `Hand_Connector_L`; at
 level 2 `Hand_L` holds the four fingers too), `angles` (the solved joint angles, degrees),
 `contact` (the object held, in the hand frame), `corrections`, `diagnostics`, `body` (what the body gave the hand: its
-length, wrist ring, age in months, sex preset and arm fat), `fitted` (below) and `wrist`.
+length, wrist ring, age in months, sex preset and arm fat) and `wrist`.
+
+In mode A each finger bone of `bones` also carries `axes`: its own `flexion`, `twist` and `spread` axes, unit vectors
+in the body's frame. A finger bends by a turn about `axes.flexion` (positive toward the palm), rolls about
+`axes.twist` and spreads about `axes.spread`; a turn about the world's X does not bend a finger. Tested: on both hands
+of a character, +20 degrees about the flexion axis of each finger's first two bones moves its fingertip toward the
+palm.
 
 The hands' corrections join `corrections` with rules named `hand-*` and the channel `hands.left.<path>` or
 `hands.right.<path>`: `hand-thumb`, `hand-folded`, `hand-palm-clearance`, `hand-finger-spread`, `hand-grip`,
-`hand-grip-ignored`, `hand-control`, `hand-joint-limit`, `hand-collision-margin` (the solver moved or stopped something,
-and says what), and `hand-collision`: an overlap inside a hand that the hand's solver could not clear, which makes
-`solved` false. HP01 always reports `hand-thumb` (its thumb is moved clear of the palm). A joint limit is not a failure.
+`hand-grip-ignored`, `hand-control`, `hand-control-ignored`, `hand-joint-limit`, `hand-collision-margin` (the solver
+moved or stopped something, or did not use what was given, and says what), `hand-contact-missed` (a contact the mesh
+cannot meet, below), and `hand-collision`: an overlap inside a hand that the hand's solver could not clear, which makes
+`solved` false. A joint limit is not a failure. Where the library's fit moves a pose's thumb (HP01's, for one), that is
+said in the side's `diagnostics`, not as a correction: a default character has no `hand-*` correction.
 
 ### How the hands are built on a body
 
@@ -402,29 +416,58 @@ What the body gives a hand: its length (wrist to middle fingertip, from the body
 the age, the sex preset and the arms' fat. A child's hand is not an adult's scaled down (a broader, thicker palm and
 shorter, thicker fingers, eased to the adult's by 14 years), and age is not frailty: an old hand is not curled.
 
-- **Level 0** is built exactly for each body: about a third of a second for a body not seen before, about 1 ms after
-  (the library keeps solved poses).
-- **Levels 1 to 3** are fitted, to keep `generate()` under a millisecond: each pose is built once on the reference hand
-  (0.184 m, the reference wrist ring) at the corners of the body's other inputs (the six knots of the age curve, the sex
-  preset at 0 and 1, the arm fat at 0 and 1), and a body blends the corners around it, is scaled to its hand's length
-  and fitted to its wrist ring (the base exactly, the fit fading out toward the knuckles). `character.hands.<side>.fitted`
-  says which corners and weights were used. Against building the same body exactly (measured on a newborn, a child of
-  6, an adult woman and a man of 85, poses HP01 and HP10): the farthest vertex lies 0.086 of the hand's length away at
-  most (the newborn's thumb tip in HP10, 5.6 mm), 0.02 to 0.03 on average; level 3 within 0.002.
-- Speed, on the machine that wrote this, with the corners built: 0.46 ms a character at hand level 1 'budget', 0.50
-  'readable', 0.29 at level 2, 0.28 at level 3; a pose not seen before costs about 0.1 s once.
+- **Every level is built for its own body.** The pose solver (`hands/rig.js`) runs on level 0's 16 convex pieces: it
+  keeps the contacts, the joint limits, and the fingers out of each other and out of the palm (an exact
+  separating-axis check). Levels 1 to 3 are drawn from that solved skeleton. So a change of level does not change the
+  pose, and the hand on a character is the one `buildHand` gives for that body (tested on four bodies and two poses).
+- **The library's fit.** [`hands/fit.js`](hands/fit.js) holds, for each pose, the thumb as fitted to this mesh at six
+  ages, the knots of the age curve (168, 120, 72, 36, 12 and 0 months), each on the hand the generator's presets give
+  at that age (the mean of the male and female presets; the adult knot on an adult of 30 years). The solver
+  starts the thumb from the fit for the hand's age and searches near it in small steps, then from the two knots around
+  it, and over the whole range only when neither holds; that keeps two bodies next to each other on thumbs next to
+  each other. The file is written by `node tools/fit_hand_poses.mjs` and is not edited by hand: after a change to the
+  poses or to the mesh, run the tool again. `node tools/fit_hand_poses.mjs --check` says whether the file is what the
+  tool would write (CI runs it).
+- **Neighbouring bodies get neighbouring thumbs.** A test holds the largest change of any thumb angle between two
+  neighbouring bodies under 9 degrees along the ages and 6 between adult neighbours, except three poses whose contact
+  the mesh cannot meet on some bodies: HP12 (17.5 and 13.5 degrees), HP21 (32 and 9.3) and HP23 (25.1 along the ages).
+  The test samples the ages around the knots; `node tools/hand_continuity.mjs` prints the whole sweep (several
+  minutes; `--poses HP12,HP21` limits it, `--no-seed` shows the search without the fit).
+- **Contacts the mesh cannot meet.** When a pose's contact (the thumb on a finger or on the palm, or the thumb's pad on
+  the object held) is farther than the tolerance (2 mm on the reference hand, scaled with the hand: a proposal,
+  `CONTACT_TOLERANCE`), the hand is built as close as the solver gets and says so: `hand-contact-missed`, with the
+  distance. On the reference hand at level 0, 7 of the 24 poses miss: HP04, HP07, HP12, HP19, HP21, HP22 and HP24
+  (2026-11-28). The test "a contact the mesh cannot meet is said ..." prints the misses on its four bodies.
+- **The cost**, as the CPU test of `tests/test_generator.mjs` prints it (100 characters of the adult grid; `node
+  --expose-gc --test --test-name-pattern="performance" tests/test_generator.mjs`), in ms a character:
+
+  | Where, on 2026-11-28 | hands new to the library | hands cached | hand level 4 (no hand mesh) |
+  |---|---|---|---|
+  | CI, `ubuntu-latest`, Node 22 | 17.32 | 1.03 | 0.46 |
+  | CI, `ubuntu-latest`, Node 24 | 17.51 | 2.45 | 1.04 |
+  | an 8 GB MacBook Air under load, Node 24 | 12.45 | 1.35 | 0.59 |
+
+  The test's bounds are 80 and 10 ms, for slower machines. Those characters hold HP01; a pose new to a body costs its
+  solver from a few milliseconds to over a second, by the pose and the body (#79).
+- **What the library keeps.** Solved hands and what building them needs are kept in caches bounded in two tiers, the
+  least recently used leaving first: 512 solves; what a solved hand reads for 320 bodies; a body's own geometry (its
+  rig and pieces, which only the solver and a body's first mesh read) for 8; level 0's bind mesh for 32. The bounds are
+  proposals (`CACHE_BOUNDS` in `hands/rig.js`, which records what each cache weighs: 5.8 MB with all full, measured on
+  2026-11-28). `handCacheSizes()` reads them and `clearHandCaches()` empties them (`hands/index.js`). At level 0, more
+  than 32 bodies in turn miss the bind meshes every time and cost as much as new ones.
 
 ### What is measured and what is a proposal
 
 | Number | Status |
 |---|---|
 | triangles, vertices and bones of each level; the characters' triangles | measured (`HAND_LEVELS`, `CHARACTER_TRIANGLES`, the tests) |
-| the base on the ring, the pivot, the wrist gaps, the collisions, the jumps between levels, the fitted levels' distance from an exact build, the clearance from the thigh | measured by `tests/test_hands.mjs` |
-| legibility of the levels | measured by the levels step (silhouettes, two bodies), not by these tests |
+| the base on the ring, the pivot, the wrist gaps, the collisions, the jumps between levels, each level built for its body, the thumbs of neighbouring bodies, the contacts missed, the clearance from the thigh | measured by `tests/test_hands.mjs` |
+| `hands/fit.js` | written by `tools/fit_hand_poses.mjs` from the poses and the mesh; `--check` says whether it is up to date |
+| legibility of the levels | not measured: looked at on the sheets (`tools/hand_sheets.mjs`) |
 | the 24 poses' angles | the maintainer's data ("experimental" in its own words) |
-| the hand's proportions, the age, sex and fat factors, the joint limits, the thumb's mapping, the grip objects' sizes, the controls' 15% | proposals of the hand rig (`hands/rig.js`), not measured |
+| the hand's proportions, the age, sex and fat factors, the joint limits, the thumb's mapping, the grip objects' sizes, the controls' 15%, the contact tolerance, the caches' bounds | proposals of the hand rig (`hands/rig.js`), not measured |
 | the hand's length and wrist ring | the body's own (this generator) |
-| the tolerances of the jump test | the levels step's measured worst cases over six bodies, rounded up |
+| the tolerances of the jump test, the bounds of the continuity test, the bounds of the wrist gaps | regression bounds of the tests: what was measured when each was written, rounded up |
 
 ## Where the numbers come from
 
@@ -450,14 +493,20 @@ None of this is clinical data.
 ## Tests
 
 ```bash
-node --test blocking-studio/human-generator/tests/test_generator.mjs blocking-studio/human-generator/tests/test_hands.mjs
+cd blocking-studio/human-generator
+node --expose-gc --test tests/test_generator.mjs     # the body
+node --expose-gc --test tests/test_hand_dna.mjs      # the Hand DNA's contract
+node --expose-gc --test tests/test_hands.mjs         # the hands
+node tools/fit_hand_poses.mjs --check                # hands/fit.js is what the fit tool writes
 ```
 
-Plain Node (22 or newer), no install. Add `--expose-gc` to measure the heap. `test_generator.mjs` (41 tests, about
-13 s) checks the body; `test_hands.mjs` (29 tests, about 50 s: solving the 24 poses on four bodies is most of it)
-checks the hands and their integration, item by item of the hands' design, and lists two shortfalls as TODO (reported,
-not failed): level 0 has 332 triangles against the design's 160 to 260, and 'budget' does not close the wrist over the
-whole range. The fixtures are the maintainer's test
+Plain Node (22 or newer), no install. `--expose-gc` lets the memory test measure the heap; without it that test passes
+without measuring. CI runs the four commands apart, on Node 22 and 24. `test_generator.mjs` (42 tests) checks the body
+and the hands' caches; `test_hand_dna.mjs` (13) the Hand DNA's contract and the direct API's refusals;
+`test_hands.mjs` (45) the hands and their integration, item by item of the hands' design, and lists two shortfalls as
+TODO (reported, not failed): level 0 has 332 triangles against the design's 160 to 260, and 'budget' does not close the
+wrist over the whole range. In CI on 2026-11-28 they took 41, 1 and 91 s on Node 22, and 58, 1 and 101 s on Node 24.
+The fixtures are the maintainer's test
 collection, with file names and notes in English and the DNA records unchanged: 52 priority cases with their manifest,
 the adult grid of 200 and 14 invalid DNAs.
 
@@ -473,13 +522,13 @@ the adult grid of 200 and 14 invalid DNAs.
 | feet on the floor | every case within 0.5 mm |
 | deterministic regeneration | the same DNA gives the same arrays; a value set and set back leaves no trace |
 | triangle count | 472 at level 1 (392 for the body, 40 a hand), against the proposed 400 |
-| performance | CPU: 0.91 ms a character with its hands on the machine that wrote this (about 1,100 a second; 0.23 ms before the hands) |
-| memory | 4,000 characters leave the heap where it was |
+| performance | CPU time a character with hands new to the library, with them cached and with no hand mesh, under bounds of 80 and 10 ms (the figures are in "How the hands are built on a body") |
+| memory | 4,000 characters keep less than 8 MB of heap (1.39 MB on Node 22 and 1.29 MB on Node 24 in CI on 2026-11-28); the hands' caches hold their bounds |
 | fallback on failure | an invalid DNA returns errors and throws nothing |
 | the A/B pairs | each pair differs only in the channel it names; what moves and what stays is checked piece by piece |
 | age | proportions of the age, no jump at a stage boundary or at 18, the gates for minors measured on the mesh, age without frailty, an infant resting on the floor |
 | nothing silent | the seed changes nothing; what is checked is what is built; every overlap and every value not used as given is a correction |
-| the hands (`test_hands.mjs`) | one topology a level; the wrist ring, the pivot and the connector; collisions by an exact separating-axis check; closed shells and no jump between levels; mirroring, blending, controls, grips; the Hand DNA and its refusals; the triangles, the forearms on the 52 cases, every pose at every level, the thigh, the infant's pose, mode A's bones, the corrections, the defaults, the fitted levels, the budget |
+| the hands (`test_hands.mjs`) | one topology a level; the wrist ring, the pivot and the connector; collisions by an exact separating-axis check; closed shells and no jump between levels; mirroring, blending, controls, grips; the Hand DNA and its refusals; the triangles, the forearms on the 52 cases, every pose at every level, the thigh, the infant's pose, mode A's bones and their axes, the corrections, the defaults, levels 1 to 3 built for each body, the library's fit, neighbouring thumbs, the contacts missed, the drawn shells of levels 1 and 2, the budget |
 
 **Not covered:** performance on the GPU (one draw call a character is by construction, not a measurement), export to
 GLB or FBX and reimport, compatibility between the body's levels of detail (only one exists), animation and inverse
