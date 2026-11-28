@@ -390,8 +390,29 @@ function checkBody(body, out) {
 
 // A pose object (not an id), checked as rig.readPose reads it and as the solver's cache serializes it: what cannot be
 // built (a missing finger, an angle that is not finite, a negative radius, an unknown contact) is INVALID_POSE.
-function checkPoseObject(pose, out) {
+// A pose object read once (issue #90): a frozen copy of its own, enumerable, string-keyed data properties, at every
+// depth. An inherited property (a toJSON or an accessor on the prototype) does not count; a getter, a function value,
+// a cycle or a nesting deeper than POSE_DEPTH is refused. From then on only the copy is checked, hashed, keyed for the
+// solve cache, solved and drawn, so what was checked is what is built, and nothing the caller does to its object later
+// reaches the library.
+const POSE_DEPTH = 6;
+function readPoseOnce(v, path, depth = 0) {
+  if (v === null || typeof v !== 'object') {
+    if (typeof v === 'function') throw new Error(`${path} is a function: a pose object holds data only`);
+    return v;
+  }
+  if (depth >= POSE_DEPTH) throw new Error(`${path} is nested deeper than a pose object is`);
+  const copy = Array.isArray(v) ? [] : {};
+  for (const k of Object.keys(v)) {
+    const d = Object.getOwnPropertyDescriptor(v, k);
+    if (!hasOwn(d, 'value')) throw new Error(`${path}.${k} is a getter or setter: only data properties are read`);
+    copy[k] = readPoseOnce(d.value, `${path}.${k}`, depth + 1);
+  }
+  return Object.freeze(copy);
+}
+function checkPoseObject(given, out) {
   try {
+    const pose = readPoseOnce(given, 'pose');
     if (!isObj(pose) || !isObj(pose.fingers) || !isObj(pose.thumb)) { out.push(err('TYPE', 'pose', 'must be a pose id or a pose object { fingers: { index, middle, ring, pinky }, thumb, contact }')); return null; }
     const contact = pose.contact;
     if (contact !== undefined && contact !== null) {
@@ -406,7 +427,7 @@ function checkPoseObject(pose, out) {
 }
 
 // Build one hand.
-//   pose      a pose id ('HP01'..'HP24') or a pose object of poses.js
+//   pose      a pose id ('HP01'..'HP24') or a pose object of poses.js (read once: its own data, see readPoseOnce)
 //   side      'right' (canonical) or 'left' (mirrored)
 //   mode      'articulated' | 'preset' | 'simplified' | null;  level 0..4 | null (see resolveModeLevel)
 //   body      { length, ring: { w, f, b }, months, fem, fat } (the reference adult when left out; length and the ring's
