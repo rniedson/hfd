@@ -216,6 +216,11 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
+- Validate cheap first, the maintainer's rule of 2026-11-29: before each generation, the skill asks whether to make it
+  first on a cheaper model or at a lower resolution, and shows the options for that request by model and resolution
+  with their credits (`hfd.py prices` or the connector's free quote). Spend nothing or little to validate; the
+  expensive option comes after the cheap result is approved, or when the operator says so. A non-negotiable rule in
+  `SKILL.md`, the cost step of its workflow, and a section of `AGENTS.md`.
 - Block before generating, the maintainer's rule of 2026-11-29: before an image or a video of a scene is
   generated, the scene is blocked in `blocking-studio/` (gray mannequins and blocks, camera and timing, rendered on
   the machine, no credit), shown to the operator before the quote and sent with the generation as its reference.
