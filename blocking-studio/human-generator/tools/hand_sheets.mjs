@@ -21,7 +21,7 @@
 //   wireframes  every level's mesh with its triangle, vertex and bone counts
 //   wrist       the universal wrist interface: ring, pivot, axes, connector, forearm end, wrist -70 / 0 / +70
 //   objects     holding objects: a cylinder at three radii, sphere, card, pen, phone, bag handle; tilt and shape
-//   lod         the levels side by side for 6 poses, with their counts and level 0's box and centroid
+//   lod         the levels side by side for 6 poses, with their counts and the jump from level 0 (box, centroid)
 //   ages        six bodies from the generator (newborn to 80 years): real size and normalised
 // Every level is built on the body it is drawn for (the hand library solves each body exactly).
 //
@@ -531,14 +531,37 @@ function objectText(h) {
 }
 
 // geometry measures
-function bboxOf(P) { const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (const p of P) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } return { lo, hi }; }
-function volumeCentroid(positions, index) {
-  const P = pts(positions); let V = 0, c = [0, 0, 0];
-  for (let t = 0; t < index.length; t += 3) {
-    const a = P[index[t]], b = P[index[t + 1]], d = P[index[t + 2]], v = dot(a, cross(b, d)) / 6;
-    V += v; c = add(c, scl(add(add(a, b), d), v / 4));
+// The levels' measure of a jump, shared with tests/test_hands.mjs ("no jump: levels 1 to 3 ..."): what a built hand
+// draws above the wrist plane (y >= 0 in the hand frame), without level 0's connector. Below the pivot the levels draw
+// different things: level 0 its connector (26.6 mm deep on the reference hand), level 1 its palm's own skirt (31.9 mm
+// on HP04), levels 2 and 3 nothing, as they close flat at the ring; a box that took those in read the connector's depth
+// for levels 2 and 3 whatever the pose (#185). Dropping the connector alone leaves level 1's skirt (0.20 L on the
+// test's sweep); the connector also reaches 26.6 mm above the pivot, into the palm, where it would count that volume
+// twice in level 0's centroid, so it is left out above the plane too. Returns the bounding box of the vertices with
+// y >= 0 of every piece but the connector, and the volume centroid of the triangles with every vertex at y >= 0 (no
+// triangle is cut by the plane: clipping them at it changed no worst value of the test's sweep, 2026-11-29).
+export function aboveWrist(h, P = H.posed(h)) {
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], above = (i) => P[3 * i + 1] >= -1e-9;
+  let vol = 0, mom = [0, 0, 0];
+  for (const pc of h.pieces) {
+    if (/Connector/.test(pc.name)) continue;
+    for (let i = pc.firstVertex; i < pc.firstVertex + pc.vertices; i++) if (above(i)) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], P[3 * i + k]); hi[k] = Math.max(hi[k], P[3 * i + k]); }
+    for (let t = pc.firstTriangle; t < pc.firstTriangle + pc.triangles; t++) {
+      const [ia, ib, ic] = [0, 1, 2].map((k) => h.index[3 * t + k]);
+      if (!above(ia) || !above(ib) || !above(ic)) continue;
+      const a = [P[3 * ia], P[3 * ia + 1], P[3 * ia + 2]], b = [P[3 * ib], P[3 * ib + 1], P[3 * ib + 2]], c = [P[3 * ic], P[3 * ic + 1], P[3 * ic + 2]], v = dot(a, cross(b, c)) / 6;
+      vol += v; mom = add(mom, scl(add(add(a, b), c), v / 4));
+    }
   }
-  return Math.abs(V) > 1e-15 ? scl(c, 1 / V) : scl(P.reduce((s, p) => add(s, p), [0, 0, 0]), 1 / P.length);
+  return { lo, hi, c: scl(mom, 1 / vol) };
+}
+// The jump of hand h from level 0's hand h0 (metres): the largest difference of a face of aboveWrist's box ('lo x' to
+// 'hi z', the face named), and the distance between the centroids.
+export function levelJump(h, h0) {
+  const e = aboveWrist(h), e0 = aboveWrist(h0);
+  let bbox = 0, face = null;
+  for (let k = 0; k < 3; k++) for (const [w, d] of [['lo', e.lo[k] - e0.lo[k]], ['hi', e.hi[k] - e0.hi[k]]]) if (Math.abs(d) > bbox) { bbox = Math.abs(d); face = `${w} ${'xyz'[k]}`; }
+  return { bbox, face, centroid: len(sub(e.c, e0.c)), e, e0 };
 }
 function drawBox3(S, proj, bb, o = {}) {   // the 12 edges of an axis-aligned box, projected
   const c = (i) => [i & 1 ? bb.hi[0] : bb.lo[0], i & 2 ? bb.hi[1] : bb.lo[1], i & 4 ? bb.hi[2] : bb.lo[2]];
@@ -1031,7 +1054,7 @@ function sheetLod() {
   const tableH = 100 + rowsB.length * 20;
   const S = new Sheet('lod', Math.max(1900, left + M + cols.length * (vw + 10) + 10), top + poses.length * rowH + 20 + tableH + 50);
   header(S, 'LEVELS OF DETAIL SIDE BY SIDE', 'EVERY LEVEL POSED FROM THE SAME SOLVED SKELETON: NO SEPARATE POSE TABLES, NO JUMP',
-    'DASHED BLUE: LEVEL 0\'S BOUNDING BOX; CROSS: LEVEL 0\'S CENTROID; DOT: THIS LEVEL\'S CENTROID (THREE-QUARTER VIEW)');
+    'ABOVE THE WRIST PLANE, NO CONNECTOR - DASHED BLUE: LEVEL 0\'S BOX; CROSS: LEVEL 0\'S CENTROID; DOT: THIS LEVEL\'S (THREE-QUARTER)');
   cols.forEach((e, c) => {
     const x = left + c * (vw + 10);
     S.rect(x, 102, vw, 84, { rx: 6, fill: e.built ? '#f1f3f5' : '#fff5f5', stroke: '#ced4da' });
@@ -1045,7 +1068,7 @@ function sheetLod() {
     const y = top + r * rowH, h0 = hand({ pose: id, mode: 'preset', level: 0 });
     badge(S, M + 50, y + vh / 2 - 22, id, { size: 14 });
     S.text(M + 50, y + vh / 2 + 18, getPose(id).name.replace(/_/g, ' ').toUpperCase(), { size: 12.5, weight: 800, anchor: 'middle' });
-    const P0 = pts(H.posed(h0)), bb0 = bboxOf(P0), c0 = volumeCentroid(H.posed(h0), h0.index);
+    const e0 = aboveWrist(h0);
     cols.forEach((e, c) => {
       const x = left + c * (vw + 10);
       S.rect(x, y, vw, vh + 26, { rx: 6, stroke: '#dee2e6', fill: '#fff' });
@@ -1058,13 +1081,11 @@ function sheetLod() {
       if (!h.ok) { wrapText(S, x + 8, y + 30, errText(h), 34, { size: 11, fill: '#c92a2a' }); return; }
       const p = renderPanel({ w: vw, h: vh, scale, center, view: VIEW.q34, meshes: [handMesh(h)] });
       const pj = S.put(p, x, y);
-      drawBox3(S, pj, bb0, { stroke: '#4c6ef5', sw: 0.9, dash: '4 3' });
-      cross2(S, pj(c0), 6, '#4c6ef5', 1.6);
+      drawBox3(S, pj, e0, { stroke: '#4c6ef5', sw: 0.9, dash: '4 3' });
+      cross2(S, pj(e0.c), 6, '#4c6ef5', 1.6);
       if (e.level === 0) { S.text(x + vw / 2, y + vh + 16, 'the reference', { size: 11.5, fill: MUTED, anchor: 'middle' }); return; }
-      const P = pts(H.posed(h)), bb = bboxOf(P), cc = volumeCentroid(H.posed(h), h.index);
-      const dBox = Math.max(...[0, 1, 2].flatMap((k) => [Math.abs(bb.lo[k] - bb0.lo[k]), Math.abs(bb.hi[k] - bb0.hi[k])])), dC = len(sub(cc, c0));
-      const q = pj(cc); S.circle(q[0], q[1], 4, { fill: '#e8590c', stroke: '#fff', sw: 1.2 });
-      S.text(x + vw / 2, y + vh + 16, `box ${mm(dBox)} mm, centroid ${mm(dC)} mm`, { size: 11.5, fill: MUTED, anchor: 'middle' });
+      const j = levelJump(h, h0), q = pj(j.e.c); S.circle(q[0], q[1], 4, { fill: '#e8590c', stroke: '#fff', sw: 1.2 });
+      S.text(x + vw / 2, y + vh + 16, `box ${mm(j.bbox)} mm (${j.face}), centroid ${mm(j.centroid)} mm`, { size: 11.5, fill: MUTED, anchor: 'middle' });
     });
   });
   // the table
@@ -1080,7 +1101,7 @@ function sheetLod() {
       L.triangles ?? '-', L.vertices ?? '-', target[L.level], L.built ? 'built' : `not built: ${L.error}`];
     vals.forEach((s, k) => S.text(hx[k], y, String(s), { size: 13, fill: k === 6 && !L.built ? '#c92a2a' : '#2f363d', weight: k === 0 ? 700 : 400 }));
   });
-  footer(S, 'Box: the largest difference of a bounding-box face to level 0\'s; centroid: of the closed volume.');
+  footer(S, 'Box: the largest difference of a bounding-box face to level 0\'s; centroid: of the volume. Both above the wrist plane (y >= 0), without the connector, as the test of jumps.');
   return S;
 }
 
