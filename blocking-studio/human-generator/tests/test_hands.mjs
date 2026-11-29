@@ -411,7 +411,8 @@ test('the wrist: level 1 \'budget\' leaves no gap at the neutral wrist, and at m
 // came back into the palm on the newborn and the child of 6: hands/shells.js read it on 10 of these 96 hands, 8 of them
 // deeper than 0.3 mm on the reference hand (1.94 mm the deepest), 6 of them 'hand-collision' corrections. Measured
 // after it (2026-11-28): nothing at any depth. The bound is a third of the 0.3 mm two free pieces may overlap (a
-// proposal).
+// proposal). With the thumb's controls at their ends and half way on the newborn and the child of 6, the lean of 0.15
+// left the newborn's HP11 thumb 0.16 mm back in the palm with thumb.flexion -1 (issue #53): that hand is checked too.
 const L1_REENTRY = 0.0001;   // of the scale: 0.1 mm on the reference hand
 test('level 1 \'readable\': the drawn thumb leaves the palm once: no re-entry (hands/shells.js), no hand-collision from it; 24 poses, four sizes and ages', (t) => {
   let n = 0, worst = 0, at = '';
@@ -422,6 +423,9 @@ test('level 1 \'readable\': the drawn thumb leaves the palm once: no re-entry (h
     assert.ok(back.every((o) => o.depth <= L1_REENTRY * s), `${B.name} ${pose}: the thumb comes back ${(back[0]?.depth / s / MM).toFixed(2)} mm (on the reference hand) into the palm`);
     assert.deepEqual(h.corrections.filter((k) => k.rule === 'hand-collision' && k.path === 'L1_Thumb+L1_Palm').map((k) => k.detail), [], `${B.name} ${pose}`);
   }
+  const flexed = build({ pose: 'HP11', side: 'right', level: 1, variant: 'readable', body: BODIES()[1].body, controls: { thumb: { flexion: -1 } } });
+  const deep = SHELLS.overlaps(flexed.positions, flexed.index, flexed.pieces, { palm: 'L1_Palm' }).filter((o) => o.a === 'L1_Thumb' && o.b === 'L1_Palm'), fs = flexed.dims.length / rig.REF_LENGTH;
+  assert.ok(deep.every((o) => o.depth <= L1_REENTRY * fs), `newborn HP11 with thumb.flexion -1: the thumb comes back ${(deep[0]?.depth / fs / MM).toFixed(2)} mm into the palm`);
   t.diagnostic(`level 1 'readable', ${n} hands: the thumb's deepest re-entry into the palm ${(worst / MM).toFixed(2)} mm on the reference hand${at ? ` (${at})` : ''}; bound ${(L1_REENTRY / MM).toFixed(1)} mm`);
 });
 
