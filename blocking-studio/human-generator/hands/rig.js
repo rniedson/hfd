@@ -97,6 +97,17 @@ export const CONTROL_SPAN = 0.15;
 // A contact the solver aims at (a pinch, the thumb on a held object) counts as missed beyond this distance, in metres
 // on the reference hand, scaled with the hand (a PROPOSAL: about the gap that shows at close range).
 export const CONTACT_TOLERANCE = 0.002;
+// Where on the thumb's pad a contact is measured, as a share of its distal piece's length from the IP joint (a
+// PROPOSAL): 0.62, and 0.85 for the thumb on the palm (HP24) and on a plate (the phone of HP19), which the thumb meets
+// near its tip, 24 to 30 degrees from lying flat: there the 0.62 point stayed 5.6 to 7.2 mm off the surface while the
+// thumb touched it (issue #53, the maintainer's decision; measured on 2026-11-29 on the contact test's four bodies).
+export const PAD_POINT = { pad: 0.62, nearTip: 0.85 };
+// The tripod (HP12) asks the thumb and index fingertips 2r apart (the pencil's diameter) and the middle fingertip
+// within 2r of their midpoint plus this much, in metres on the reference hand, scaled with the hand (a PROPOSAL, the
+// maintainer's decision on issue #53): side by side, the index and middle fingertips stay 17.8 to 23.8 mm apart, so the
+// middle fingertip cannot come within 2r (10 mm) of the midpoint; with 6 mm more the four test bodies meet the tripod
+// (measured on 2026-11-29; with 4 mm, 0.4 to 2.8 mm off).
+export const TRIPOD_MIDDLE_SLACK = 0.006;
 // A folded finger that cannot rest on the palm without its middle phalanx going into the drawn palm (a short, thick
 // finger: the little finger of a newborn or a one-year-old with finger_length 0, issue #151) closes onto the palm
 // anyway, that overlap allowed up to this depth, in metres on the reference hand, scaled with the hand (a PROPOSAL:
@@ -442,8 +453,8 @@ export function makeRig(d, bones, hulls) {
   const info = hulls.map((h) => pieceInfo(h));
   const caps = info.map((q, i) => (i === 0 ? null : q.capsule));
   const palmPlanes = info[0].planes;
-  const padLocal = (b, k = 0.62) => { const q = info[b], y = q.yMin + k * (q.yMax - q.yMin); return [0, y, q.surface(y, 1).z]; };
-  const padNormalLocal = (b, k = 0.62) => { const q = info[b], y = q.yMin + k * (q.yMax - q.yMin); return q.surface(y, 1).n; };
+  const padLocal = (b, k = PAD_POINT.pad) => { const q = info[b], y = q.yMin + k * (q.yMax - q.yMin); return [0, y, q.surface(y, 1).z]; };
+  const padNormalLocal = (b, k = PAD_POINT.pad) => { const q = info[b], y = q.yMin + k * (q.yMax - q.yMin); return q.surface(y, 1).n; };
   const tipLocal = (b) => info[b].tip;
   const dorsalLocal = (b) => { const q = info[b], y = 0.45 * q.yMax; return [0, y, q.surface(y, -1).z]; };
   return { d, bones, pieces: hulls, info, caps, palmPlanes, padLocal, padNormalLocal, tipLocal, dorsalLocal };
@@ -825,13 +836,28 @@ function contactSpec(ctx, type, R) {
   const padN = (F, b) => Q.rot(F.R[b], ctx.padNormalLocal(b));
   const T3 = 3, face = (a, b) => 1 + dot(a, b);   // 0 when the two normals are opposite
   const dorsal = (F, b) => toWorld(F, b, ctx.dorsalLocal(b)), dorsalN = (F, b) => Q.rot(F.R[b], [0, 0, -1]);
+  // The thumb on a folded finger (the peace sign's ring, the rock sign's middle and ring, the three's little finger) is
+  // met when the thumb's distal piece touches the middle phalanx of each finger it holds: the miss is their exact
+  // separation (separating-axis, 0 when they touch or overlap), not the distance from the pad's marked point to a marked
+  // point on the phalanx's back, which the pieces' shape keeps 2 to 8 mm apart while they touch (issue #53, the
+  // maintainer's decision). The search still draws the pad toward that point as before (with a weaker pull, 0.1 or 0.5,
+  // the thumb jumped 11 to 17 degrees between neighbouring bodies in tools/hand_continuity.mjs, measured 2026-11-29).
+  const onFolded = (touch, bs) => {
+    const cv = (F, b) => convex(posedPieceVerts(ctx, F, b), ctx.pieces[b].tris);
+    const sep = (F) => { const t = cv(F, T3); return bs.reduce((m, b) => Math.max(m, -satDepth(t, cv(F, b))), 0); };
+    const target = (F) => scl(bs.reduce((a, b) => add(a, dorsal(F, b)), [0, 0, 0]), 1 / bs.length);
+    const names = bs.map((b) => BONE_NAMES[b]).join(' and ');
+    return { touch, error: (F) => Math.hypot(sep(F), len(sub(pad(F, T3), target(F)))), miss: sep,
+      orient: (F) => face(padN(F, T3), nrm(bs.reduce((a, b) => add(a, dorsalN(F, b)), [0, 0, 0]))),
+      orientDeg: (F) => `the thumb ${mm(sep(F))} mm from ${names}, the pad ${mm(len(sub(pad(F, T3), target(F))))} mm from the marked point` };
+  };
   switch (type) {
     case 'thumb_index_tips': return { fingers: ['index'], touch: ['index'], error: (F) => len(sub(tip(F, T3), tip(F, 6))), orient: (F) => meet(F, T3, 6), orientDeg: meetDeg };
     case 'tripod': {
       const r = R ?? 0.005 * ctx.d.s;
       return { fingers: ['index', 'middle'], touch: ['index', 'middle'], error: (F) => {
         const a = tip(F, T3), b = tip(F, 6), c = tip(F, 9), mid = scl(add(a, b), 0.5);
-        return Math.hypot(len(sub(a, b)) - 2 * r, Math.max(0, len(sub(c, mid)) - 2 * r));
+        return Math.hypot(len(sub(a, b)) - 2 * r, Math.max(0, len(sub(c, mid)) - 2 * r - TRIPOD_MIDDLE_SLACK * ctx.d.s));
       }, orient: (F) => meet(F, T3, 6), orientDeg: meetDeg };
     }
     case 'thin_plane': {   // a card pinched between the thumb pad and the radial-palmar edge of the index's distal phalanx
@@ -840,14 +866,15 @@ function contactSpec(ctx, type, R) {
       return { fingers: ['index'], touch: ['index'], error: (F) => Math.abs(len(sub(pad(F, T3), toWorld(F, 6, edge))) - gap), orient: (F) => face(padN(F, T3), nrm(Q.rot(F.R[6], [1, 0, 1]))) };
     }
     case 'thumb_over_fingers': return { touch: ['index', 'middle'], error: (F) => len(sub(pad(F, T3), scl(add(dorsal(F, 5), dorsal(F, 8)), 0.5))), orient: (F) => face(padN(F, T3), nrm(add(dorsalN(F, 5), dorsalN(F, 8)))) };
-    case 'thumb_ring': return { touch: ['middle', 'ring'], error: (F) => len(sub(pad(F, T3), dorsal(F, 11))), orient: (F) => face(padN(F, T3), dorsalN(F, 11)) };
-    case 'thumb_middle_ring': return { touch: ['middle', 'ring'], error: (F) => len(sub(pad(F, T3), scl(add(dorsal(F, 8), dorsal(F, 11)), 0.5))), orient: (F) => face(padN(F, T3), nrm(add(dorsalN(F, 8), dorsalN(F, 11)))) };
-    case 'thumb_pinky': return { touch: ['ring', 'pinky'], error: (F) => len(sub(pad(F, T3), dorsal(F, 14))), orient: (F) => face(padN(F, T3), dorsalN(F, 14)) };
+    case 'thumb_ring': return onFolded(['middle', 'ring'], [11]);
+    case 'thumb_middle_ring': return onFolded(['middle', 'ring'], [8, 11]);
+    case 'thumb_pinky': return onFolded(['ring', 'pinky'], [14]);
     case 'thumb_palm': {
       const d = ctx.d, x = d.fingers.ring.x, y = 0.8 * d.fingers.ring.y;
       const target = [x, y, palmFrontZ(ctx, x, y)];
       let n = [0, 0, 1]; for (const pl of ctx.palmPlanes) if (Math.abs(dot(pl.n, target) - pl.d) < 1e-6 && pl.n[2] > 0.3) n = pl.n;
-      return { palmTouch: true, error: (F) => len(sub(pad(F, T3), target)), orient: (F) => face(padN(F, T3), n) };
+      const k = PAD_POINT.nearTip, tipPad = (F) => toWorld(F, T3, ctx.padLocal(T3, k));
+      return { palmTouch: true, error: (F) => len(sub(tipPad(F), target)), orient: (F) => face(Q.rot(F.R[T3], ctx.padNormalLocal(T3, k)), n) };
     }
     default: return null;
   }
@@ -871,11 +898,11 @@ function objectSpec(ctx, obj) {
     const c = add(obj.p, scl(obj.a, along)), front = nrm(sub(T.cylinder, scl(obj.a, dot(T.cylinder, obj.a))));
     target = add(c, scl(front, obj.R));
   }
-  const pad = (F) => toWorld(F, 3, ctx.padLocal(3));
+  const k = obj.plate ? PAD_POINT.nearTip : PAD_POINT.pad, pad = (F) => toWorld(F, 3, ctx.padLocal(3, k)), padN = (F) => Q.rot(F.R[3], ctx.padNormalLocal(3, k));
   return { target, error: (F) => Math.hypot(pointObject(obj, pad(F)), GRIP_OBJECTS.thumbTargetWeight * len(sub(pad(F), target))),
     miss: (F) => Math.abs(pointObject(obj, pad(F))),
-    orient: (F) => 1 + dot(Q.rot(F.R[3], ctx.padNormalLocal(3)), outwardOf(obj, pad(F))),
-    orientDeg: (F) => `pad ${mm(pointObject(obj, pad(F)))} mm from the surface, ${f1(180 - Math.acos(clamp(dot(Q.rot(F.R[3], ctx.padNormalLocal(3)), outwardOf(obj, pad(F))), -1, 1)) / DEG)} deg from facing the object, ${mm(len(sub(pad(F), target)))} mm from the front target` };
+    orient: (F) => 1 + dot(padN(F), outwardOf(obj, pad(F))),
+    orientDeg: (F) => `pad ${mm(pointObject(obj, pad(F)))} mm from the surface, ${f1(180 - Math.acos(clamp(dot(padN(F), outwardOf(obj, pad(F))), -1, 1)) / DEG)} deg from facing the object, ${mm(len(sub(pad(F), target)))} mm from the front target` };
 }
 
 // The grips: the object each contact type holds, the fingers that wrap it, whether the thumb is solved onto it.

@@ -9,7 +9,7 @@
 //     (exit 2) before anything is fitted or written, so a mistyped --check never rewrites hands/fit.js
 //
 // For each pose the solver runs from the authored angles at the adult knot ({ fit: false }), then at each younger knot
-// from the knot before it; where the thumb overlaps the palm or misses its contact on this mesh it moves the thumb, and
+// from the knot before it (and over the whole range where that misses the contact, kept when it meets it); where the thumb overlaps the palm or misses its contact on this mesh it moves the thumb, and
 // that thumb is kept, with the contact's miss it reaches. Run it again after any change to the proportions, the level-0 pieces or the solver; the
 // tests compare hands/fit.js with what this fits.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -50,7 +50,18 @@ export function fitLibrary() {
     let prev = null;
     FIT_KNOTS.forEach((k, i) => {
       // the adult knot from the authored angles, every younger one from the knot before it
-      const r = rig.solveHand(ctxs[i], pose, {}, {}, { fit: prev ?? false });
+      let r = rig.solveHand(ctxs[i], pose, {}, {}, { fit: prev ?? false });
+      // a knot whose search from the knot before it misses the contact is searched over the whole range too (a thumb
+      // control of 1e-9 makes solveHand search it from the same start), and that answer kept when it is clear and meets
+      // the contact (issue #53: the chain of knots drifted past the tolerance on HP06, HP08 and HP13, which the whole
+      // range meets; an answer that is only nearer is not taken, which made HP19, HP22 and HP24 jump 9 to 11 degrees
+      // between neighbouring ages)
+      const s = ctxs[i].d.s, tol = rig.CONTACT_TOLERANCE * s;
+      if (prev && r.thumb && r.thumb.miss_m > tol) {
+        const w = rig.solveHand(ctxs[i], pose, { thumb: { opposition: 1e-9 } }, {}, { fit: prev });
+        const clear = (x) => !x.corrections.some((k) => k.rule === 'hand-collision');
+        if (w.thumb && clear(w) && w.thumb.miss_m <= tol) r = w;
+      }
       const thumb = Object.fromEntries(rig.THUMB_VARS.map((v) => [v, r6(r.angles.thumb[v] ?? 0)]));
       const changes = rig.THUMB_VARS.filter((v) => Math.abs(thumb[v] - (authored[v] ?? 0)) >= 0.05).map((v) => `${v} ${f1(authored[v] ?? 0)}->${f1(thumb[v])}`);
       const knot = { months: k.months, weight: k.weight, thumb, movers: r.thumb ? r.thumb.movers.map(r6) : (prev?.movers ?? null),

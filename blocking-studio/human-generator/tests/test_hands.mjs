@@ -411,7 +411,8 @@ test('the wrist: level 1 \'budget\' leaves no gap at the neutral wrist, and at m
 // came back into the palm on the newborn and the child of 6: hands/shells.js read it on 10 of these 96 hands, 8 of them
 // deeper than 0.3 mm on the reference hand (1.94 mm the deepest), 6 of them 'hand-collision' corrections. Measured
 // after it (2026-11-28): nothing at any depth. The bound is a third of the 0.3 mm two free pieces may overlap (a
-// proposal).
+// proposal). With the thumb's controls at their ends and half way on the newborn and the child of 6, the lean of 0.15
+// left the newborn's HP11 thumb 0.16 mm back in the palm with thumb.flexion -1 (issue #53): that hand is checked too.
 const L1_REENTRY = 0.0001;   // of the scale: 0.1 mm on the reference hand
 test('level 1 \'readable\': the drawn thumb leaves the palm once: no re-entry (hands/shells.js), no hand-collision from it; 24 poses, four sizes and ages', (t) => {
   let n = 0, worst = 0, at = '';
@@ -422,6 +423,9 @@ test('level 1 \'readable\': the drawn thumb leaves the palm once: no re-entry (h
     assert.ok(back.every((o) => o.depth <= L1_REENTRY * s), `${B.name} ${pose}: the thumb comes back ${(back[0]?.depth / s / MM).toFixed(2)} mm (on the reference hand) into the palm`);
     assert.deepEqual(h.corrections.filter((k) => k.rule === 'hand-collision' && k.path === 'L1_Thumb+L1_Palm').map((k) => k.detail), [], `${B.name} ${pose}`);
   }
+  const flexed = build({ pose: 'HP11', side: 'right', level: 1, variant: 'readable', body: BODIES()[1].body, controls: { thumb: { flexion: -1 } } });
+  const deep = SHELLS.overlaps(flexed.positions, flexed.index, flexed.pieces, { palm: 'L1_Palm' }).filter((o) => o.a === 'L1_Thumb' && o.b === 'L1_Palm'), fs = flexed.dims.length / rig.REF_LENGTH;
+  assert.ok(deep.every((o) => o.depth <= L1_REENTRY * fs), `newborn HP11 with thumb.flexion -1: the thumb comes back ${(deep[0]?.depth / fs / MM).toFixed(2)} mm into the palm`);
   t.diagnostic(`level 1 'readable', ${n} hands: the thumb's deepest re-entry into the palm ${(worst / MM).toFixed(2)} mm on the reference hand${at ? ` (${at})` : ''}; bound ${(L1_REENTRY / MM).toFixed(1)} mm`);
 });
 
@@ -1138,20 +1142,27 @@ test('every start cap of a digit piece, at the fit\'s own scale, stays inside it
   t.diagnostic(`${n} corners of start caps (x${a}) inside their parents; the lowest winding number ${worst.toFixed(3)} (${at})`);
 });
 
-// the contacts whose error is a distance between a point on the thumb's distal piece and a point on another piece:
-// the separation of the two pieces (the separating-axis test's, a lower bound of their distance) is at most the error
+// the contacts whose miss is a distance from the thumb's distal piece to another piece (between a point on each, or,
+// for the thumb on a folded finger, the pieces' separation itself): the separation of the two pieces (the
+// separating-axis test's, a lower bound of their distance) is at most the miss
 const TIP_CONTACTS = { thumb_index_tips: 'Index_03', thumb_ring: 'Ring_02', thumb_pinky: 'Pinky_02' };
-// What a contact is missed by, as hands/rig.js solveThumb takes it, and where a hand's diagnostics give it. The eight
-// contacts of hands/rig.js contactSpec (the six of the thumb on the hand itself, the tripod, the card): their contact
-// error. A grip with the thumb on an object (hands/rig.js objectSpec): the thumb pad's distance to the object's
-// surface, "pad X mm from the surface"; there the contact error also counts the distance to a target on that surface,
-// and is not what is said to be missed. The other contacts (none, cradle, hook, plane) give the thumb nothing to touch
+// What a contact is missed by, as hands/rig.js solveThumb takes it, and where a hand's diagnostics give it. Five
+// contacts of hands/rig.js contactSpec (the thumb on the index's tip, over the folded fingers, on the palm, the tripod,
+// the card): their contact error. The thumb on a folded finger (thumb_ring, thumb_middle_ring, thumb_pinky): the
+// separation of the thumb's distal piece from the middle phalanges it holds, "the thumb X mm from ..." (issue #53);
+// there the contact error also counts the pad's distance to a marked point, and is not what is said to be missed. A grip
+// with the thumb on an object (hands/rig.js objectSpec): the thumb pad's distance to the object's surface, "pad X mm
+// from the surface"; there the contact error also counts the distance to a target on that surface. The other contacts
+// (none, cradle, hook, plane) give the thumb nothing to touch
 const MISSED_BY = {
-  error: ['thumb_index_tips', 'thumb_ring', 'thumb_middle_ring', 'thumb_pinky', 'thumb_over_fingers', 'thumb_palm', 'tripod', 'thin_plane'],
+  error: ['thumb_index_tips', 'thumb_over_fingers', 'thumb_palm', 'tripod', 'thin_plane'],
+  touch: ['thumb_ring', 'thumb_middle_ring', 'thumb_pinky'],
   pad: ['cylinder', 'handle', 'sphere', 'box'],
 };
+const MISSED_TEXT = { error: /contact error ([\d.]+) mm/, touch: /the thumb ([\d.]+) mm from /, pad: /pad (-?[\d.]+) mm from the surface/ };
+const MISSED_WHAT = { error: 'a contact error', touch: 'the thumb\'s distal piece', pad: 'the thumb pad' };
 test('a contact the mesh cannot meet is said: within the tolerance, or a hand-contact-missed correction that names it', (t) => {
-  const rows = [], seen = Object.fromEntries(Object.values(MISSED_BY).flat().map((c) => [c, 0])), beyond = { error: 0, pad: 0 };
+  const rows = [], seen = Object.fromEntries(Object.values(MISSED_BY).flat().map((c) => [c, 0])), beyond = { error: 0, touch: 0, pad: 0 };
   let checked = 0;
   for (const it of sweep()) {
     if (it.controlSet !== null) continue;
@@ -1162,9 +1173,9 @@ test('a contact the mesh cannot meet is said: within the tolerance, or a hand-co
     // that is said gives that distance
     const solved = h.diagnostics.find((x) => x.startsWith(`thumb solved for ${type}: `)), kind = Object.keys(MISSED_BY).find((k) => MISSED_BY[k].includes(type));
     if (kind) {
-      const given = solved?.match(kind === 'error' ? /contact error ([\d.]+) mm/ : /pad (-?[\d.]+) mm from the surface/);
-      assert.ok(given, `${where}: the diagnostics give no ${kind === 'error' ? 'contact error' : 'distance from the thumb pad to the object'}`); seen[type]++;
-      const miss = Math.abs(Number(given[1])) * MM, what = kind === 'error' ? `a contact error of ${given[1]} mm` : `the thumb pad ${given[1]} mm from the object`;
+      const given = solved?.match(MISSED_TEXT[kind]);
+      assert.ok(given, `${where}: the diagnostics give no distance for ${MISSED_WHAT[kind]}`); seen[type]++;
+      const miss = Math.abs(Number(given[1])) * MM, what = `${MISSED_WHAT[kind]} at ${given[1]} mm`;
       if (miss > tol + 0.05 * MM) { beyond[kind]++; assert.ok(missed.length, `${where}: ${what}, not said`); }
       if (missed.length) assert.ok(Math.abs(missed[0].used - miss) <= 0.051 * MM, `${where}: ${what}, said as ${(missed[0].used / MM).toFixed(2)} mm`);
     } else {
@@ -1180,8 +1191,61 @@ test('a contact the mesh cannot meet is said: within the tolerance, or a hand-co
   }
   for (const [c, n] of Object.entries(seen)) assert.ok(n > 0, `no pose of the sweep has the contact ${c}`);
   const hands = (k) => MISSED_BY[k].reduce((a, c) => a + seen[c], 0), types = (k) => MISSED_BY[k].map((c) => `${c} ${seen[c]}`).join(', ');
-  t.diagnostic(`the thumb's miss compared with the tolerance on ${hands('error') + hands('pad')} hands: the contact error on ${hands('error')} (${types('error')}), ${beyond.error} beyond it; the thumb pad's distance to the object held on ${hands('pad')} (${types('pad')}), ${beyond.pad} beyond it; each one beyond it is said, and every miss said gives that distance`);
+  t.diagnostic(`the thumb's miss compared with the tolerance on ${hands('error') + hands('touch') + hands('pad')} hands: the contact error on ${hands('error')} (${types('error')}), ${beyond.error} beyond it; the thumb's separation from the folded finger it holds on ${hands('touch')} (${types('touch')}), ${beyond.touch} beyond it; the thumb pad's distance to the object held on ${hands('pad')} (${types('pad')}), ${beyond.pad} beyond it; each one beyond it is said, and every miss said gives that distance`);
   t.diagnostic(`${checked} tip contacts checked against their pieces' separation; missed (on the reference hand's scale): ${rows.join(', ') || 'none'}`);
+});
+
+// The thumb on a folded finger is met when its distal piece touches the middle phalanx of each finger it holds (issue
+// #53, the maintainer's decision): before, the pad's marked point had to meet a marked point on the phalanx's back, and
+// HP07, HP22 and HP23 were said to miss by 2.3 to 7.7 mm on hands whose thumb lay on the finger (0 to 2.0 mm into it)
+const ON_FOLDED = { HP07: ['Ring_02'], HP22: ['Middle_02', 'Ring_02'], HP23: ['Pinky_02'] };
+test('a thumb on a folded finger is met when it touches the finger: missed only by the separation of the pieces (#53)', (t) => {
+  const rows = [];
+  for (const it of sweep()) {
+    if (it.controlSet !== null || !ON_FOLDED[it.pose]) continue;
+    const h = it.hands['0 A|right'], s = h.dims.length / rig.REF_LENGTH, tol = rig.CONTACT_TOLERANCE * s, sh = shells(h);
+    const hull = (n) => { const x = sh.find((p) => p.name === n); return rig.convex(x.V, x.T); };
+    const gap = Math.max(0, ...ON_FOLDED[it.pose].map((n) => -rig.satDepth(hull('Thumb_03'), hull(n))));
+    const missed = h.corrections.find((k) => k.rule === 'hand-contact-missed');
+    const where = `${it.bodyName} ${it.pose}: the thumb ${(gap / s / MM).toFixed(2)} mm from ${ON_FOLDED[it.pose].join(' and ')}`;
+    if (gap <= tol) assert.ok(!missed, `${where}, and said to miss by ${((missed?.used ?? 0) / s / MM).toFixed(2)} mm`);
+    else assert.ok(missed && Math.abs(missed.used - gap) <= 0.01 * MM * s, `${where}, said ${missed ? (missed.used / s / MM).toFixed(2) : 'not at all'}`);
+    rows.push(`${it.bodyName} ${it.pose} ${(gap / s / MM).toFixed(2)}`);
+  }
+  assert.equal(rows.length, 12, 'three poses on the four bodies');
+  t.diagnostic(`the thumb's separation from the folded finger it holds (mm, the reference hand's scale): ${rows.join(', ')}`);
+});
+
+// The tripod (HP12): the middle fingertip within 2r + rig.TRIPOD_MIDDLE_SLACK of the pinch's midpoint (issue #53). With
+// 2r alone the index and middle fingertips, side by side, kept it 2.3 to 4.3 mm out, and HP12 missed by 3.0 to 5.7 mm on
+// the four bodies, its thumb jumping up to 17.5 degrees between neighbouring ages
+test('the tripod is met on the four bodies: the middle fingertip next to the pinch, not under it (#53)', () => {
+  let n = 0;
+  for (const it of sweep()) {
+    if (it.controlSet !== null || it.pose !== 'HP12') continue;
+    const h = it.hands['0 A|right'], s = h.dims.length / rig.REF_LENGTH, k = h.corrections.find((x) => x.rule === 'hand-contact-missed');
+    assert.ok(!k, `${it.bodyName}: the tripod missed by ${((k?.used ?? 0) / s / MM).toFixed(2)} mm`); n++;
+  }
+  assert.equal(n, 4);
+});
+
+// The thumb meets the palm (HP24) and a plate (the phone of HP19) near its tip, 24 to 30 degrees from lying flat: the
+// contact is measured at rig.PAD_POINT.nearTip of its distal piece's pad (issue #53). At the pad's 0.62 point these
+// hands were said to miss by 5.7 to 7.2 mm while the thumb touched the palm or the plate. The bounds are what the four
+// bodies measured on 2026-11-29 (HP19 at most 2.20 mm, HP24 4.00), a regression bound: HP24's remainder is one of the
+// README's limits
+test('the thumb on the palm and on a plate is measured near its tip (#53)', (t) => {
+  const BOUND = { HP19: 2.3, HP24: 4.1 }, rows = [];
+  assert.equal(rig.PAD_POINT.nearTip, 0.85);
+  for (const it of sweep()) {
+    if (it.controlSet !== null || !BOUND[it.pose]) continue;
+    const h = it.hands['0 A|right'], s = h.dims.length / rig.REF_LENGTH;
+    const miss = (h.corrections.find((k) => k.rule === 'hand-contact-missed')?.used ?? 0) / s / MM;
+    assert.ok(miss <= BOUND[it.pose], `${it.bodyName} ${it.pose}: missed by ${miss.toFixed(2)} mm (bound ${BOUND[it.pose]})`);
+    rows.push(`${it.bodyName} ${it.pose} ${miss.toFixed(2)}`);
+  }
+  assert.equal(rows.length, 8, 'two poses on the four bodies');
+  t.diagnostic(`missed (mm on the reference hand's scale, 0 within the tolerance): ${rows.join(', ')}`);
 });
 
 test('the thumb is a correction only where it moves from the library fit: the fit\'s own curl of a finger it meets is not (#97)', () => {
@@ -1198,16 +1262,21 @@ test('the thumb is a correction only where it moves from the library fit: the fi
 });
 
 test('a thumb on another object than the pose\'s own is held to the contact tolerance, not to the miss the fit had on its own (#97)', () => {
-  // the fit's miss (HP19's thumb misses its own box by about 6 mm on this mesh) let any clear local answer hold on a
-  // caller's object: on a 35 mm box a 6-year-old's thumb stayed 3.96 mm off where the whole range meets it within
-  // 0.7 mm. On the pose's own object the fit's miss still holds (the mesh cannot meet it)
+  // the fit's miss (HP19's thumb missed its own box by about 6 mm on this mesh then) let any clear local answer hold on
+  // a caller's object: on a 35 mm box a 6-year-old's thumb stayed 3.96 mm off where the whole range meets it within
+  // 0.7 mm. On the pose's own object the fit holds, not searched again. Since #53 the 6-year-old's thumb meets its own
+  // box (measured near the tip of its pad), so the fit's own miss is held where the mesh still cannot meet a contact:
+  // HP24's thumb on the reference hand's palm (about 3.5 mm off, one of the README's limits)
   const CHILD = { length: 0.13, months: 72 }, tol = (h) => rig.CONTACT_TOLERANCE * h.dims.length / rig.REF_LENGTH;
   const missed = (h) => h.corrections.find((k) => k.rule === 'hand-contact-missed')?.used ?? 0;
   const other = build({ pose: 'HP19', body: CHILD, level: 2, grip: { ...G0, grip_radius_m: 0.035 } });
   assert.ok(missed(other) <= tol(other), `HP19 on a 35 mm box: the thumb ${(missed(other) / MM).toFixed(2)} mm off`);
   const own = build({ pose: 'HP19', body: CHILD, level: 2 });
-  assert.ok(missed(own) > tol(own), 'on its own box the fit\'s miss stays (said)');
+  assert.ok(missed(own) <= tol(own), `HP19 on its own box: the thumb ${(missed(own) / MM).toFixed(2)} mm off`);
   assert.doesNotMatch(own.diagnostics.join(' '), /whole range searched/, 'and the fit holds there, not searched again');
+  const palm = build({ pose: 'HP24', body: REF_HAND, level: 2 });
+  assert.ok(missed(palm) > tol(palm), 'HP24: the fit\'s miss stays (said)');
+  assert.doesNotMatch(palm.diagnostics.join(' '), /whole range searched/, 'HP24: the fit holds, not searched again');
 });
 
 test('the whole range\'s answer replaces the fit\'s on a tie of rank when it meets the contact nearer (#97)', () => {
@@ -1498,6 +1567,23 @@ test('the library\'s fit: hands/fit.js is what tools/fit_hand_poses.mjs writes f
   assert.ok(ok, `hands/fit.js is out of date (largest difference ${diff}): run node tools/fit_hand_poses.mjs`);
 });
 
+// A knot of the library's fit is solved from the knot before it, and where that misses the contact, over the whole range
+// too, kept when it meets it (issue #53): the chain of knots drifted past the tolerance on HP06 and HP08 (2.04 to 2.36 mm
+// at 72 and 36 months) and HP13 (2.29 and 2.46 at 12 and 0 months), which the whole range meets, and the child of 6
+// (HP06, HP08) and the newborn (HP13) were built 2.02 to 2.43 mm off. HP13's knot at 36 months stays 2.08 mm off: the
+// whole range does not meet it there either (measured 2026-11-29)
+test('the library\'s fit meets a contact at the knots where the whole range meets it: HP06, HP08, HP13 (#53)', () => {
+  const MEETS = { HP06: [168, 120, 72, 36, 12, 0], HP08: [168, 120, 72, 36, 12, 0], HP13: [168, 120, 72, 12, 0] };
+  for (const [pose, months] of Object.entries(MEETS)) {
+    for (const k of POSE_FIT[pose].knots.filter((x) => months.includes(x.months))) assert.ok(k.miss_m <= rig.CONTACT_TOLERANCE, `${pose} at ${k.months} months: the fit misses by ${(k.miss_m / MM).toFixed(2)} mm`);
+    for (const it of sweep()) {
+      if (it.pose !== pose || it.controlSet !== null) continue;
+      const h = it.hands['0 A|right'], k = h.corrections.find((x) => x.rule === 'hand-contact-missed');
+      assert.ok(!k, `${it.bodyName} ${pose}: missed by ${((k?.used ?? 0) / (h.dims.length / rig.REF_LENGTH) / MM).toFixed(2)} mm`);
+    }
+  }
+});
+
 test('the library\'s fit check: a fit.js that differs from the fresh fit in anything the tool writes is out of date, either way round', () => {
   // #95: the check read only the source, the months, changed, the thumb, the movers of the fresh fit, miss_m and error_m
   const changed = (change) => { const f = structuredClone(POSE_FIT); Object.values(f).forEach((p) => p.knots.forEach((k) => change(k, p))); return f; };
@@ -1584,11 +1670,13 @@ test('neighbouring bodies get neighbouring thumbs: no thumb angle of a pose chan
   // months) and HP19 (6.000, F_H01_C05 -> F_H02_C05) reach BOUND_DEG exactly. A named pose is also measured on the pair
   // where the sweep found its largest change. After a change to the solver, the fit or the proportions, run the tool
   // and write here what it measures. HP23 (the thumb on the little finger) was named at 25.016 along the ages until a
-  // young child's folded little finger stopped being opened to under half its fold (issue #78): 6.767 since.
+  // young child's folded little finger stopped being opened to under half its fold (issue #78): 6.767 since. HP12 was
+  // named at 17.453 along the ages (female 195 -> 198 months) and 13.438 between adults (F_H05_C04 -> F_H05_C05) until
+  // its tripod became one the mesh meets (issue #53): 8.859 along the ages since, under BOUND_DEG, and 8.109 between
+  // adults, on the pair named.
   const NAMED = {
-    ages: { HP12: { bound: 17.5, at: ageLine('female', [195, 198]) },          // measured 17.453
-      HP21: { bound: 32, at: ageLine('female', [3, 6]) } },                    // measured 31.952
-    adults: { HP12: { bound: 13.5, at: idLine(['F_H05_C04', 'F_H05_C05']) },   // measured 13.438
+    ages: { HP21: { bound: 32, at: ageLine('female', [3, 6]) } },                    // measured 31.952
+    adults: { HP12: { bound: 8.2, at: idLine(['M_H08_C05', 'M_H09_C05']) },    // measured 8.109
       HP21: { bound: 9.3, at: idLine(['M_H05_C09', 'M_H05_C10']) } },          // measured 9.297
   };
   // The sample, every pose on it: each knot of the child weight (the library's fit is kept at them) and the age 3 months

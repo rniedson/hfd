@@ -228,11 +228,14 @@ const thumbSizes = (g) => [[g[0].hw0, g[0].ht0], [[g[1].hw0, g[1].ht0], [g[2].hw
 // So the vertex goes no farther out (x) than that edge at its height, less THENAR_LEAN x its stand in front of the
 // edge (z): in the section at its height the facet faces forward by at least atan(THENAR_LEAN), 8.5 degrees. In steps
 // of 0.025, 0.1 is the least that leaves no re-entry on those 96 hands (traced along the thumb's edges); 0.15 also
-// keeps it under 0.3 mm x scale with the thumb's controls at their ends and half way on small hands (0.18 mm; 0.54 mm
+// kept it under 0.3 mm x scale with the thumb's controls at their ends and half way on small hands (0.18 mm; 0.54 mm
 // with 0.1). The vertex moves in x only: 1.3 mm on the reference hand, 3.8 on the newborn, 4.5 on the child of 6, 1.6
 // on the adult woman (reference scale). Nothing else of level 1 moves, and levels 0, 2 and 3 take level0Palm as it is.
-// Every figure here was measured for issue #54 on 2026-11-28; 0.15 is a proposal.
-export const THENAR_LEAN = 0.15;
+// Those figures were measured for issue #54 on 2026-11-28. With the library's fit of issue #53 (2026-11-29) 0.15 left
+// the newborn's HP13 thumb 0.22 mm back in the palm, and with the thumb's controls at their ends and half way on the
+// newborn and the child of 6 (576 hands) 0.16 mm (newborn HP11, thumb.flexion -1); 0.175 left 0.02 mm, and 0.2 nothing
+// on either. 0.2 is a proposal.
+export const THENAR_LEAN = 0.2;
 function thenarIn(T, W1, K) {
   const t = T[1] / K[1], edge = (k) => W1[k] + t * (K[k] - W1[k]);   // the edge at the vertex's height (W1 is at y = 0)
   return [Math.min(T[0], edge(0) - THENAR_LEAN * (T[2] - edge(2))), T[1], T[2]];
