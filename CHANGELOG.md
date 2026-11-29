@@ -65,6 +65,12 @@ All notable changes to this project are listed here. The format follows
   `branches`, so the file was not valid YAML and every push to `main` showed a failed run with no job. It now runs on
   pushes that change `website/` or the workflow, with the actions' current major versions (`checkout` v7, as in
   `tests.yml`; `configure-pages` v6; `upload-pages-artifact` v5; `deploy-pages` v5).
+- Hands tests (#99): four checks of `tests/test_hands.mjs` on the character now check what their names say. The thigh
+  test measures every hand vertex against the Thigh piece's surface (closed at its two rings), not against the thigh
+  vertices within 2 cm of its height, and its diagnostic says where the arms' solver opened an arm for a hand. The
+  exact-levels test checks the body block the hand is built for against the DNA (age, sex preset, arms' fat, hand
+  length against height). The wrist test checks the hand's base ring on the forearm's end and on the pivot for every
+  option. The finger-bones test reads all 15 bones a hand and checks twist and spread against the mesh.
 - `tools/check_repo.py` rejected `website/index.html` as an unreviewed top-level directory, which failed the "skill
   format and links" job on `main`: `website/` is now a reviewed top-level directory, and both READMEs list it.
 

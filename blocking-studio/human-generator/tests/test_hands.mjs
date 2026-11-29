@@ -948,17 +948,30 @@ test('the drawn shells of levels 1 to 3 are checked against each other: a shell 
 });
 
 test('finger bones on the character: each one\'s axes are in the body\'s frame, and turning about its flexion axis curls the finger toward the palm', () => {
+  // the 15 finger bones of each hand, the thumb's and the distal ones included. Each axis is compared with the mesh,
+  // not with the library's frame: twist runs along the bone (to its child's head; a distal bone, to its piece's
+  // centroid, 2.4 to 3.9 degrees off on 2026-11-28), spread is flexion x twist (the bone frame's +X, +Y, +Z), and +20
+  // degrees about flexion moves the fingertip toward the palm by a share of the distance it moves (0.068 at least,
+  // Thumb_03, on 2026-11-28; the per-bone axes differ from the hand frame only for the thumb)
   const c = make(WOMAN, { hands: { mode: 'articulated', ...both('HP01') } }), P = posedPositions(c);
+  const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot(a, b) / (len(a) * len(b))))) * 180 / Math.PI;
   for (const [s, side] of [['L', 'left'], ['R', 'right']]) {
     const palm = c.hands[side].wrist.axes.palm;
-    for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) for (const k of ['01', '02']) {
-      const name = `${f}_${k}_${s}`, b = c.bones.find((x) => x.name === name);
+    for (const n of H.BONE_NAMES.slice(1)) {
+      const name = `${n}_${s}`, b = c.bones.find((x) => x.name === name), child = c.bones.find((x) => x.parent === name);
+      assert.ok(b && b.axes, name);
       for (const ax of ['flexion', 'twist', 'spread']) assert.ok(Math.abs(len(b.axes[ax]) - 1) < 1e-9, `${name}.axes.${ax}`);
-      assert.ok(Math.abs(dot(b.axes.flexion, b.axes.twist)) < 1e-9 && Math.abs(dot(b.axes.twist, b.axes.spread)) < 1e-9, `${name}: orthogonal axes`);
+      assert.ok(Math.abs(dot(b.axes.flexion, b.axes.twist)) < 1e-9 && Math.abs(dot(b.axes.twist, b.axes.spread)) < 1e-9 && Math.abs(dot(b.axes.flexion, b.axes.spread)) < 1e-9, `${name}: orthogonal axes`);
+      assert.ok(len(sub(b.axes.spread, cross(b.axes.flexion, b.axes.twist))) < 1e-9, `${name}: spread is flexion x twist`);
+      const own = c.pieces.find((p) => p.name === `Hand_${n}_${s}`);
+      let centroid = [0, 0, 0]; for (let v = own.v0; v < own.v1; v++) centroid = add(centroid, scl(V3(c.positions, v), 1 / (own.v1 - own.v0)));
+      const along = child ? angle(b.axes.twist, sub(child.head, b.head)) : angle(b.axes.twist, sub(centroid, b.head));
+      assert.ok(along < (child ? 1e-6 : 6), `${name}: its twist axis is ${along.toFixed(2)} degrees from the bone on the mesh (to ${child ? child.name : 'its piece\'s centroid'})`);
       const turned = posedPositions(c, { [name]: qaxis(b.axes.flexion, 20) });
-      const tip = c.pieces.find((p) => p.name === `Hand_${f}_03_${s}`);
-      let toward = 0; for (let v = tip.v0; v < tip.v1; v++) toward += dot(sub(V3(turned, v), V3(P, v)), palm) / (tip.v1 - tip.v0);
-      assert.ok(toward > 1 * MM, `${name}: +20 deg about its flexion axis moves the fingertip ${(toward / MM).toFixed(2)} mm toward the palm`);
+      const tip = c.pieces.find((p) => p.name === `Hand_${n.replace(/_0[12]$/, '_03')}_${s}`);
+      let toward = 0, moved = 0;
+      for (let v = tip.v0; v < tip.v1; v++) { const d = sub(V3(turned, v), V3(P, v)); toward += dot(d, palm); moved += len(d); }
+      assert.ok(moved / (tip.v1 - tip.v0) > 1 * MM && toward / moved > 0.05, `${name}: +20 deg about its flexion axis moves the fingertip ${(moved / (tip.v1 - tip.v0) / MM).toFixed(2)} mm, ${(toward / moved).toFixed(3)} of it toward the palm`);
     }
   }
 });
@@ -1178,6 +1191,12 @@ test('the wrist on the character: the pivot does not move with the pose or the l
     const o = options.hands ? { ...options, hands: { ...options.hands, ...both(pose) } } : { ...options, hands: both(pose) };
     const c = make(WOMAN, o);
     pivots.add(JSON.stringify([c.hands.left.wrist.pivot, c.hands.right.wrist.pivot].map((p) => p.map((x) => x.toFixed(9)))));
+    // the hand itself on the pivot, for every option that builds one (level 4 has no hand ring): its base ring on the
+    // forearm's end, and the ring's centre on the pivot
+    if (c.hands.left.triangles) {
+      assert.ok(ringDeviation(c) < 1e-6, `${JSON.stringify(o.hands)}: the hand's base ring is ${ringDeviation(c)} m from the forearm's end`);
+      for (const side of ['left', 'right']) { const w = c.hands[side].wrist, off = len(sub(ringCentre(w.hand_ring), w.pivot)); assert.ok(off < 1e-6, `${side} ${JSON.stringify(o.hands)}: the hand ring's centre is ${off} m from the pivot`); }
+    } else assert.equal(c.hands.left.wrist.hand_ring, null);
     const ax = c.hands.left.wrist.axes;   // the left hand (at +x): fingers down, palm toward the thigh (-x), thumb forward (+z)
     assert.ok(len(sub(ax.fingers, [0, -1, 0])) < 1e-9 && len(sub(ax.palm, [-1, 0, 0])) < 1e-9 && len(sub(ax.thumb, [0, 0, 1])) < 1e-9, JSON.stringify(ax));
   }
@@ -1222,31 +1241,52 @@ test('every pose builds at every level through generate(), finite and solved, wi
   t.diagnostic(`${n} characters; the colliders' axes lie at least ${worstInside.toFixed(2)} of their radius inside their pieces`);
 });
 
-// The hand's vertices against the thigh at their height: the hand lies outside (laterally) every thigh vertex within
-// 2 cm of its height, and no collider of the hand meets the thigh's.
+// Every vertex of each hand against its thigh's surface: the Thigh piece (a hip ring and a knee ring of six, joined by
+// twelve triangles) closed at its two rings, so that inside it is a volume. The clearance is the vertex's distance to
+// that surface, negative inside; with the count of hand vertices measured (all of them), and no collider of the hand
+// meeting the thigh's.
 function thighClearance(c) {
-  const P = posedPositions(c); let worst = Infinity;
+  const P = posedPositions(c); let worst = Infinity, compared = 0;
   for (const s of ['L', 'R']) {
-    const th = c.pieces.find((p) => p.name === 'Thigh_' + s), TV = [];
-    for (let v = th.v0; v < th.v1; v++) TV.push(V3(P, v));
+    const th = c.pieces.find((p) => p.name === 'Thigh_' + s), V = [];
+    for (let v = th.v0; v < th.v1; v++) V.push(V3(P, v));
+    assert.equal(V.length, 12, `Thigh_${s}: two rings of six`);
+    const T = []; for (let t = th.t0; t < th.t1; t++) T.push([0, 1, 2].map((k) => c.index[3 * t + k] - th.v0));
+    for (const [first, centre] of [[0, 12], [6, 13]]) {
+      V.push(scl(V.slice(first, first + 6).reduce((a, p) => add(a, p), [0, 0, 0]), 1 / 6));
+      for (let k = 0; k < 6; k++) T.push([centre, first + k, first + (k + 1) % 6]);
+    }
+    // the caps' winding follows the tube's: each edge of a ring is used once each way
+    const tube = T.slice(0, 12), caps = T.slice(12), E = new Set(tube.flatMap(([a, b, d]) => [`${a},${b}`, `${b},${d}`, `${d},${a}`]));
+    const closed = caps.map(([m, a, b]) => (E.has(`${a},${b}`) ? [m, b, a] : [m, a, b]));
+    const shell = [...tube, ...closed];
+    assert.deepEqual(shellIssues([{ name: 'Thigh_' + s, V, T: shell }], 0), [], `Thigh_${s} closed at its rings`);
     for (const sh of characterShells(c, s, P)) for (const v of sh.V) {
-      let m = -Infinity; for (const q of TV) if (Math.abs(q[1] - v[1]) < 0.02) m = Math.max(m, Math.abs(q[0]));
-      if (m > -Infinity) worst = Math.min(worst, Math.abs(v[0]) - m);
+      const d = meshDist(v, V, shell), inside = Math.abs(winding(v, V, shell)) > 0.5;
+      compared++; worst = Math.min(worst, inside ? -d : d);
     }
   }
-  return worst;
+  return { worst, compared };
 }
 test('no overlap with the thigh: 52 cases, the narrowest and the widest poses', (t) => {
-  let worst = Infinity, at = '';
-  for (const d of CASES) for (const [l, r] of [['HP01', 'HP01'], ['HP09', 'HP18']]) {
-    const c = make(d, { hands: { left: { pose: l }, right: { pose: r } } });
-    const hits = collisions(c).filter((x) => /^(Hand_|Thigh_)/.test(x.a) && /^(Hand_|Thigh_)/.test(x.b));
-    assert.deepEqual(hits, [], d.id);
-    const g = thighClearance(c);
-    if (g < worst) { worst = g; at = `${d.id} ${l}/${r}`; }
-    assert.ok(g > 0, `${d.id} ${l}/${r}: a hand reaches ${(-g / MM).toFixed(1)} mm into the thigh's width`);
+  let worst = Infinity, at = '', runs = 0;
+  const opened = [];
+  for (const d of CASES) {
+    const bare = make(d, { hands: { level: 4, ...both('HP01') } }).measures.arm_angle;   // the arms with no hand
+    for (const [l, r] of [['HP01', 'HP01'], ['HP09', 'HP18']]) {
+      const c = make(d, { hands: { left: { pose: l }, right: { pose: r } } });
+      const hits = collisions(c).filter((x) => /^(Hand_|Thigh_)/.test(x.a) && /^(Hand_|Thigh_)/.test(x.b));
+      assert.deepEqual(hits, [], d.id);
+      const g = thighClearance(c); runs++;
+      const vertices = c.hands.left.vertices + c.hands.right.vertices;
+      assert.ok(vertices > 0 && g.compared === vertices, `${d.id} ${l}/${r}: ${g.compared} of the hands' ${vertices} vertices measured against the thigh`);
+      if (g.worst < worst) { worst = g.worst; at = `${d.id} ${l}/${r}`; }
+      assert.ok(g.worst > 0, `${d.id} ${l}/${r}: a hand vertex is ${(-g.worst / MM).toFixed(1)} mm inside the thigh`);
+      for (const s of ['L', 'R']) if (Math.abs(c.measures.arm_angle[s] - bare[s]) > 1e-9) opened.push(`${d.id} ${l}/${r} ${s} ${bare[s].toFixed(2)} -> ${c.measures.arm_angle[s].toFixed(2)} deg`);
+    }
   }
-  t.diagnostic(`the smallest lateral clearance between a hand and its thigh: ${(worst / MM).toFixed(1)} mm (${at}); the arms' solver did not have to open the arms for a hand in these cases`);
+  t.diagnostic(`the smallest clearance between a hand vertex and its thigh's surface: ${(worst / MM).toFixed(1)} mm (${at}), every hand vertex of ${runs} runs measured`);
+  t.diagnostic(`the arms' solver opened an arm for its hand (against the same body with no hand, level 4) in ${opened.length} of ${2 * runs} arms${opened.length ? `: ${opened.join('; ')}` : ''}`);
 });
 
 test('the infant\'s recumbent pose works with the hands, at every level', () => {
@@ -1354,11 +1394,23 @@ test('the defaults: both hands in HP01 at the level of the character\'s level of
 test('levels 1 to 3 on the character are built for its body exactly: the same as building its hand directly', (t) => {
   // the right hand back in the hand frame: the inverse of the bind mapping (x, y, z) -> (z, -y, x) about the pivot
   const handFrame = (c) => { const w = c.hands.right.wrist.pivot, out = []; for (const sh of characterShells(c, 'R')) for (const b of sh.V) out.push(b[2] - w[2], w[1] - b[1], b[0] - w[0]); return out; };
-  const bodies = [['newborn', presetDNA({ sex: 'male', age_months: 0 })], ['child of 6', presetDNA({ sex: 'female', age_months: 72 })], ['adult woman', WOMAN], ['elderly man', presetDNA({ sex: 'male', age_months: 1020 })]];
+  // with the sex preset's weight each body should give its hands: 1 for the adult woman, 0 for a male or a child
+  const bodies = [['newborn', presetDNA({ sex: 'male', age_months: 0 }), 0], ['child of 6', presetDNA({ sex: 'female', age_months: 72 }), 0], ['adult woman', WOMAN, 1], ['elderly man', presetDNA({ sex: 'male', age_months: 1020 }), 0]];
   let worst = 0, at = '';
   for (const [level, variant] of [[1, 'budget'], [1, 'readable'], [2, null], [3, null]]) {
-    for (const [name, dna] of bodies) for (const pose of ['HP01', 'HP10']) {
+    for (const [name, dna, fem] of bodies) for (const pose of ['HP01', 'HP10']) {
       const c = make(dna, { hands: { level, ...both(pose) }, ...(variant ? { handVariant: variant } : {}) });
+      assert.ok(c.solved, `${name} ${pose} level ${level}: ${JSON.stringify(c.corrections.filter((k) => !gen.isSolved([k])))}`);
+      // the block the hand is built for, against what does not pass through it: the DNA's age, the sex preset's
+      // weight, the arms' fat (none, or some: it is a share of the most they hold), and the hand's length against the
+      // DNA's height (0.1025 of it for the adult woman to 0.131 for the newborn on 2026-11-28; 0.09 to 0.15 allowed)
+      for (const side of ['left', 'right']) {
+        const bd = c.hands[side].body, what = `${name} ${pose} level ${level} ${side}`;
+        assert.equal(bd.months, dna.age_months, `${what}: months`);
+        assert.ok(Math.abs(bd.fem - fem) < 1e-9, `${what}: fem ${bd.fem}, ${fem} expected`);
+        assert.ok(bd.fat >= 0 && bd.fat <= 1 && (bd.fat > 0) === (c.resolved.fat_level.arms > 0), `${what}: fat ${bd.fat} with the arms' fat level at ${c.resolved.fat_level.arms}`);
+        assert.ok(bd.length / dna.height_m > 0.09 && bd.length / dna.height_m < 0.15, `${what}: a hand of ${bd.length.toFixed(4)} m on a body of ${dna.height_m} m`);
+      }
       const ex = build({ pose, side: 'right', level, variant, body: c.hands.right.body }), P = handFrame(c);
       assert.equal(P.length, ex.positions.length, `${name} ${pose} level ${level}: the same vertices`);
       let m = 0; for (let v = 0; v < ex.vertices; v++) m = Math.max(m, len(sub(V3(P, v), V3(ex.positions, v))));
