@@ -23,6 +23,9 @@ import * as gen from '../generator.js';
 import * as H from '../hands/index.js';
 import * as rig from '../hands/rig.js';
 import * as mesh0 from '../hands/mesh0.js';
+import * as mesh1 from '../hands/mesh1.js';
+import * as mesh2 from '../hands/mesh2.js';
+import * as mesh3 from '../hands/mesh3.js';
 import { HAND_POSE_LIBRARY, getPose } from '../hands/poses.js';
 import * as SHELLS from '../hands/shells.js';
 import { POSE_FIT } from '../hands/fit.js';
@@ -450,6 +453,27 @@ test('continuity: closed shells, finite coordinates, no degenerate triangle, out
   }
 });
 
+test('level 3: the end edge\'s depth is where the header of mesh3.js says, SHAPE.depth of the way to the back knuckles (#97)', () => {
+  // the header said "the mean of the finger mass's and the knuckles'" (0.5) while the code used SHAPE.depth, 0.15
+  const src = readFileSync(fileURLToPath(new URL('../hands/mesh3.js', import.meta.url)), 'utf8');
+  const head = src.slice(0, src.indexOf('\nimport ')).replace(/\n\/\/\s+/g, ' ');
+  assert.doesNotMatch(head, /the mean of/);
+  const said = /its depth is SHAPE\.depth \(([\d.]+)\) of the way from the finger mass's end to the back knuckles/.exec(head);
+  assert.ok(said, 'the header of mesh3.js says where the end edge\'s depth is');
+  assert.equal(+said[1], mesh3.SHAPE.depth, 'the figure in the header is SHAPE.depth');
+  // and the built corners are there: an open hand, a fist
+  const d = rig.handDimensions(rig.REFERENCE_BODY, {}), bones = rig.skeleton(d), ctx = rig.makeRig(d, bones, mesh0.pieces(d, bones).bones);
+  const K = mesh1._lod.level0Palm(d).knuckles;
+  for (const pose of ['HP02', 'HP04']) {
+    const s = rig.solveHand(ctx, getPose(pose), {}, {}), skel = rig.worldSkeleton(ctx, s.rest, s.contact);
+    const E = mesh2.fingerEnds(skel, d), P = mesh3.build({ dims: d, skeleton: skel }).positions;
+    for (const [i, end, knuckle] of [[6, E.radial, K[3]], [7, E.ulnar, K[2]]]) {
+      const share = (P[3 * i + 2] - end[2]) / (knuckle[2] - end[2]);
+      assert.ok(Math.abs(share - mesh3.SHAPE.depth) < 1e-9, `${pose} vertex ${i}: its depth ${share.toFixed(4)} of the way, not ${mesh3.SHAPE.depth}`);
+    }
+  }
+});
+
 test('no jump: levels 1 to 3 stay within their tolerance of level 0 for every pose (bounding box and centroid, in hand lengths)', (t) => {
   for (const C of CONFIGS.filter((x) => x.jump)) {
     let wb = 0, wbAt = '', wc = 0, wcAt = '';
@@ -670,6 +694,57 @@ test('the ages sheet of tools/hand_sheets.mjs is written, each hand on the body 
     const palm = `palm thickness x${palmK.toFixed(3)}, thumb length x${f.age.thumbLength.toFixed(3)}`;
     assert.ok(svg.includes(`>${palm}<`), `${sex} ${months}: the sheet does not say "${palm}"`);
   }
+});
+
+test('tools/hand_sheets.mjs refuses a folder inside the repository whatever its name, and the main checkout from a worktree (#97)', async (t) => {
+  // the check was !relative(repo, target).startsWith('..'), which let a folder named '..sheets' in, and the repository
+  // was the first folder up with a .git, which from a worktree kept in the main checkout is the worktree alone
+  const sheets = await import('../tools/hand_sheets.mjs');
+  assert.equal(typeof sheets.insideOf, 'function', 'tools/hand_sheets.mjs exports insideOf');
+  for (const [path, inside] of [['/r/repo', true], ['/r/repo/sheets', true], ['/r/repo/..sheets', true], ['/r/repo/...x/y', true],
+    ['/r/repo/a/../..sheets', true], ['/r', false], ['/r/other', false], ['/r/repo-2/sheets', false], ['/r/repo/../other', false]]) {
+    assert.equal(sheets.insideOf('/r/repo', path), inside, `${path} inside /r/repo`);
+  }
+  // a worktree kept inside the main checkout, as .claude/worktrees/<name> is
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'hand-sheets-roots-')));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const main = join(tmp, 'main'), wt = join(main, 'worktrees', 'w'), meta = join(main, '.git', 'worktrees', 'w');
+  mkdirSync(meta, { recursive: true }); mkdirSync(join(wt, 'tools'), { recursive: true });
+  writeFileSync(join(meta, 'commondir'), '../..\n');
+  writeFileSync(join(wt, '.git'), `gitdir: ${meta}\n`);
+  assert.deepEqual(sheets.repositoryRoots(join(wt, 'tools')), [wt, main], 'a worktree and its main checkout');
+  assert.deepEqual(sheets.repositoryRoots(join(main, 'tools')), [main], 'the main checkout');
+  assert.deepEqual(sheets.repositoryRoots(join(tmp, 'elsewhere')), [], 'no repository');
+  // the tool itself: a folder of this repository named '..something' is refused and not created
+  const tool = fileURLToPath(new URL('../tools/hand_sheets.mjs', import.meta.url));
+  const [repo] = sheets.repositoryRoots(dirname(tool)), target = join(repo, `..hand-sheets-test-${process.pid}`);
+  t.after(() => rmSync(target, { recursive: true, force: true }));
+  const run = spawnSync(process.execPath, [tool, target, '--only', 'bones'], { encoding: 'utf8' });
+  assert.equal(run.status, 1, `exit ${run.status}: ${run.stdout.split('\n')[0]}`);
+  assert.match(run.stderr, /refused: .* is inside the repository/);
+  assert.ok(!existsSync(target), `${target} was created`);
+});
+
+test('tools/hand_sheets.mjs says a hand it could not build and a sheet that throws, each by its sheet\'s name, in its exit status too (#97)', async (t) => {
+  // a refused hand was drawn as red text in its cell only (one cell drew nothing) and the exit status was 0; a poses
+  // sheet that threw was said as "FAILED :", its job an arrow function with no name
+  const sheets = await import('../tools/hand_sheets.mjs');
+  assert.equal(typeof sheets.runJobs, 'function', 'tools/hand_sheets.mjs exports runJobs');
+  const out = mkdtempSync(join(tmpdir(), 'hand-sheets-jobs-'));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  const said = { log: [], error: [] }, log = { log: (s) => said.log.push(s), error: (s) => said.error.push(s) };
+  const sheet = (name) => ({ name, w: 1, h: 1, backPx: 0, svg: () => '<svg xmlns="http://www.w3.org/2000/svg"/>' });
+  const fine = { name: 'a fine sheet', run: () => { assert.equal(sheets.hand({ pose: 'HP01', level: 2 }).ok, true); return sheet('fine'); } };
+  assert.equal(sheets.runJobs([fine], out, log), 0, 'a sheet whose hands are built');
+  assert.deepEqual(said.error, []);
+  const refused = { name: 'a sheet with a refused hand', run: () => { assert.equal(sheets.hand({ pose: 'HP25', level: 2 }).ok, false); return sheet('refused'); } };
+  const thrown = { name: 'poses level 9', run: () => { throw new Error('a sheet that throws'); } };
+  assert.equal(sheets.runJobs([refused, fine, thrown], out, log), 1, 'a refused hand and a sheet that throws');
+  assert.ok(existsSync(join(out, 'hand_refused.svg')), 'the sheet with a refused hand is still written');
+  assert.equal(said.error.length, 2, said.error.join('\n'));
+  assert.match(said.error[0], /^NOT BUILT in a sheet with a refused hand: HP25 level 2: \w+: /);
+  assert.match(said.error[1], /^FAILED poses level 9: Error: a sheet that throws/);
+  assert.match(said.log.at(-1), /1 failed, 1 hand\(s\) not built$/);
 });
 
 // the joints of a built hand against rig.LIMITS, [] when every one is within
