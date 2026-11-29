@@ -228,6 +228,15 @@ All notable changes to this project are listed here. The format follows
   `AGENTS.md`. Edits of the operator's own footage, upscales and Soul training need none; without the studio, the
   skill says so and asks.
 
+- Hands (#53, on the maintainer's decisions): contacts the mesh can meet are measured so. The thumb on a folded finger
+  (HP07, HP22, HP23) is met when its distal piece touches the middle phalanx it holds; the thumb on the palm (HP24) and
+  on the phone's screen (HP19) is measured at 0.85 of its pad (`rig.PAD_POINT`); the tripod's middle fingertip may be
+  6 mm farther from the pinch (`rig.TRIPOD_MIDDLE_SLACK`); a knot of the library's fit that misses its contact is
+  searched over the whole range too, kept when it meets it (HP06, HP08, HP13); level 1's thenar leans 0.2
+  (`mesh1.THENAR_LEAN`, from 0.15), so that no thumb comes back into the palm. On the four test bodies at level 0 the
+  hands that miss a contact go from 31 to 13 of 96; HP12's largest change between neighbouring ages from 17.5 to 8.9
+  degrees. `hands/fit.js` is written again (HP06, HP07, HP08, HP12, HP13, HP19, HP22, HP23, HP24). What still misses,
+  and why, is in the README (HP21, HP04, HP24, HP19); HP21's curl cap of x3 is not taken (heavy builds jump 34 degrees).
 - The README, the README.pt-BR and the site open with what the project stands for: "Great productions plan first,
   test small, then spend", the same sentence as the repository's description. The badges now update themselves
   (the latest release instead of a version typed by hand, the last commit, the repository's size) and say what a
