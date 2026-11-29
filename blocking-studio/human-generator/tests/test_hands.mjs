@@ -1567,6 +1567,23 @@ test('the library\'s fit: hands/fit.js is what tools/fit_hand_poses.mjs writes f
   assert.ok(ok, `hands/fit.js is out of date (largest difference ${diff}): run node tools/fit_hand_poses.mjs`);
 });
 
+// A knot of the library's fit is solved from the knot before it, and where that misses the contact, over the whole range
+// too, kept when it meets it (issue #53): the chain of knots drifted past the tolerance on HP06 and HP08 (2.04 to 2.36 mm
+// at 72 and 36 months) and HP13 (2.29 and 2.46 at 12 and 0 months), which the whole range meets, and the child of 6
+// (HP06, HP08) and the newborn (HP13) were built 2.02 to 2.43 mm off. HP13's knot at 36 months stays 2.08 mm off: the
+// whole range does not meet it there either (measured 2026-11-29)
+test('the library\'s fit meets a contact at the knots where the whole range meets it: HP06, HP08, HP13 (#53)', () => {
+  const MEETS = { HP06: [168, 120, 72, 36, 12, 0], HP08: [168, 120, 72, 36, 12, 0], HP13: [168, 120, 72, 12, 0] };
+  for (const [pose, months] of Object.entries(MEETS)) {
+    for (const k of POSE_FIT[pose].knots.filter((x) => months.includes(x.months))) assert.ok(k.miss_m <= rig.CONTACT_TOLERANCE, `${pose} at ${k.months} months: the fit misses by ${(k.miss_m / MM).toFixed(2)} mm`);
+    for (const it of sweep()) {
+      if (it.pose !== pose || it.controlSet !== null) continue;
+      const h = it.hands['0 A|right'], k = h.corrections.find((x) => x.rule === 'hand-contact-missed');
+      assert.ok(!k, `${it.bodyName} ${pose}: missed by ${((k?.used ?? 0) / (h.dims.length / rig.REF_LENGTH) / MM).toFixed(2)} mm`);
+    }
+  }
+});
+
 test('the library\'s fit check: a fit.js that differs from the fresh fit in anything the tool writes is out of date, either way round', () => {
   // #95: the check read only the source, the months, changed, the thumb, the movers of the fresh fit, miss_m and error_m
   const changed = (change) => { const f = structuredClone(POSE_FIT); Object.values(f).forEach((p) => p.knots.forEach((k) => change(k, p))); return f; };
