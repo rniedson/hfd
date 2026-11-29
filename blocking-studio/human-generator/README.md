@@ -427,7 +427,7 @@ palm.
 
 The hands' corrections join `corrections` with rules named `hand-*` and the channel `hands.left.<path>` or
 `hands.right.<path>`: `hand-thumb`, `hand-folded`, `hand-palm-clearance`, `hand-finger-spread`, `hand-grip`,
-`hand-grip-ignored`, `hand-control`, `hand-control-ignored`, `hand-joint-limit`, `hand-folded-overlap` (#151, below),
+`hand-grip-ignored`, `hand-control-ignored`, `hand-joint-limit`, `hand-folded-overlap` (#151, below),
 `hand-collision-margin` (the solver moved or stopped something, or did not use what was given, and says what; the
 margin's `asked` and `used` in metres), `hand-finger-width` (a finger's width cut to the room the palm leaves it,
 channel `hands.<side>.fingers.<finger>.thickness`, `asked` and `used` the widths in metres), `hand-contact-missed` (a
@@ -439,7 +439,10 @@ finger whose tip rests on the palm: closed onto it, or, when the finger is alrea
 child's little finger), opened to the last curl clear of it below the fold (`used` under 1). One whose joints all reach
 their limits first is closed to them and said as `hand-joint-limit`, with the factor in `used`. Where the library's fit
 moves a pose's thumb (HP01's, for one), that is said in the side's `diagnostics`, not as a correction: a default
-character has no `hand-*` correction.
+character has no `hand-*` correction. A control used as given is not a correction: the side's `diagnostics` say what it
+did. On a mirror's copied side each correction carries `mirrored_from` (`hands.left` or `hands.right`) and its detail
+names the source block. At hand level 4 each `hand-control-ignored` gives the value given in `asked`, and a pose other
+than HP01 is one too (`hands.<side>.pose`).
 
 ### How the hands are built on a body
 

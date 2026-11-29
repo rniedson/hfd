@@ -187,6 +187,13 @@ All notable changes to this project are listed here. The format follows
 - Blocking studio, hands (part of #97): the header of `hands/mesh3.js` said that the depth of level 3's end edge is
   "the mean" of the finger mass's and the back knuckles' (half way), while the code puts it at `SHAPE.depth`, 0.15 of
   the way from the finger mass's end to the knuckles. The header now says what the code does; the mesh is unchanged.
+- Blocking studio, hands (#97): the generator. On the maintainer's decision on #97 (option A), a hand control used
+  exactly as given is no longer a `hand-control` correction, of the hand or of the character: `corrections` hold only
+  what was corrected or limited, as the header of `generator.js` says, and the side's diagnostics say what the
+  control did. At hand level 4 each `hand-control-ignored` gives the value given in `asked` (it was null), and a pose
+  other than HP01 is one too. `generate()` refuses options that are not a plain object (`TYPE options`): a Map, a Date
+  or a class instance was copied to an empty object and built the default hands. A mirror's copied side marks its
+  corrections `mirrored_from` the source side, and their detail names the source block.
 
 ### Changed
 
