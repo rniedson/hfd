@@ -52,12 +52,12 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
-- Blocking studio, hands (#93): on a wrist ring too deep for its narrower side, level 0's collar cannot hold the
-  forearm's end over the wrist's range and nothing said so (`fit.closed` was written and read nowhere). The mesh is
-  unchanged; `buildHand` at level 0 now adds a `hand-wrist-open` correction (path `wrist`, `used` how far the ring
-  leaves the collar, in metres) only when the ring leaves it, and `generate()` passes it on. Measured on 2026-11-29:
-  1.21 mm on a 30/30/30 mm ring, 2.52 mm on 21/30/15; none on the 52 cases or the tests' bodies; on adults with the
-  fat all on the arms at `body_fat` 1, 66 of 162 female and 35 of 162 male bodies, by 0.01 to 0.22 mm.
+- Blocking studio, hands (#89, the operator's decision there: scan on to the joint limits): a gripping finger that met
+  neither the object nor the palm by x3 of its authored curl was posed at x3 (the search's bound) and said to have
+  stopped on its joint limits, whether its joints were at them or not. It now curls on until the palm, the object or its real joint
+  limits stop it, and `hand-grip` says which. On the reference hand: HP03 on a 20 mm ball, the index and little finger
+  stop on the palm (x3.63 and x3.28, not x3 "limits"); on 3 mm the middle finger meets the ball at x3.02; HP15 on a
+  3 mm bar leaves the middle and ring fingers at their limits (PIP 110, DIP 85), said at x1.55, not x3.00.
 - Blocking studio, hands (#81): a folded finger whose joints all reach their limits before its tip meets the palm (a
   pose object with a straight distal phalanx, the little finger spread away from the hand) was said to rest on the
   palm (`hand-folded`, `used` 3: the search's bound). It is now closed to its limits and said as `hand-joint-limit`,
