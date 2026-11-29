@@ -157,6 +157,22 @@ All notable changes to this project are listed here. The format follows
   0.43 s. The comment above `HAND_LEVEL` said a new body costs about 15 ms a pose: that is the default pose, and the
   README now gives the first solve of each of the 24 poses (up to 0.3 s on the bodies measured: the contacts the mesh
   cannot quite meet).
+- Blocking studio, hands (part of #97): the two hand tools. `tools/hand_sheets.mjs` refused a folder inside the
+  repository by `!relative(...).startsWith('..')`, which let a folder named `..sheets` in (it wrote there), and took
+  the repository for the first folder up with a `.git`, so from a git worktree kept in the main checkout it wrote into
+  that checkout; both are now refused. A hand a sheet could not build was red text in its cell only (one cell of the
+  wireframes sheet drew nothing) and a poses sheet that threw was said as `FAILED :`: each is now said on the console
+  with its sheet's name, and either makes the exit status 1. `tools/fit_hand_poses.mjs` read only `--check`, so
+  `--help`, `-h` or a mistyped `--chek` ran the whole fit and rewrote `hands/fit.js`; `--help` and `-h` now print the
+  usage, and any other argument is refused (exit 2) before anything is fitted or written.
+- Blocking studio, hands (part of #97): the editor page kept a level 1 variant it does not have when the hands were at
+  another level (`?hands={"level":0}&handVariant=foo`, or `__hg.setHands(spec, 'foo')`), because the variant is sent
+  to the generator only at level 1; every later change to level 1 or auto was then refused (`ENUM handVariant`) while
+  the buttons that set a valid variant are disabled off level 1. The page now refuses such a variant at every level,
+  with the generator's own error (`editor_hands.js` `handVariantError`).
+- Blocking studio, hands (part of #97): the header of `hands/mesh3.js` said that the depth of level 3's end edge is
+  "the mean" of the finger mass's and the back knuckles' (half way), while the code puts it at `SHAPE.depth`, 0.15 of
+  the way from the finger mass's end to the knuckles. The header now says what the code does; the mesh is unchanged.
 
 ### Changed
 
