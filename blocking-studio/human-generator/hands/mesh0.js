@@ -301,35 +301,62 @@ function fitPalm(d, bones, starts) {
 // ------------------------------------------------------------------------------------------------- the connector
 // A closed hexagonal collar around the pivot, bound to the hand bone, shaped like a chamfered nut: its middle ring is
 // the wrist ring scaled out a little (at the pivot's height), and it tapers to a smaller ring below (inside the
-// forearm's end at rest, so only a short band shows) and above (inside the palm). Its ends are fitted so that the
-// forearm's open end, seen from the hand, stays inside it for every wrist flexion and deviation within SHAPE.wrist:
-// no gap opens and no open end shows.
+// forearm's end at rest, so only a short band shows) and above (into the palm, as far as the forearm's end lets it: see
+// below). Its ends are fitted so that the forearm's open end, seen from the hand, stays inside it for every wrist
+// flexion and deviation within SHAPE.wrist: no gap opens and no open end shows. That holds where the middle ring is
+// wide enough: on a ring deep for its width (w near f or b, or past it) the widest collar it makes (both ends at scale
+// 1) cannot hold the swept ring, and the ring leaves it by fit.excess (issue #93; buildHand says it,
+// 'hand-wrist-open'). Measured on 2026-11-29: never on the tests' bodies and 52 cases (largest w/f 0.759); on fat-armed
+// adults at body_fat 1, by 0.01 to 0.22 mm. The upper end is fitted to the forearm's ring alone, not to the palm, and
+// the forearm's swept end ring itself leaves the palm above the pivot (0.20 to 0.68 mm on the tests' four bodies, 1.28
+// mm on the case EXT_M_H01_C10 at flexion -5 and deviation +30): the collar holds it there, so it stands out of the
+// palm wherever that ring does. On the tests' bodies that is between the middle and the upper ring, and the upper ring
+// is inside the palm (by 0.51 to 1.34 mm); on broad builds the upper ring stands out too: its back edge (vertices 4 and
+// 5) on 12 of the 52 cases, by 0.06 to 4.27 mm (EXT_M_H01_C10's vertex 4, 0.029 of the hand's length), and its
+// palm-side ulnar corner (vertex 2) on 4 of them, by up to 2.45 mm; measured on 2026-11-29 by the palm's face planes.
+// The maintainer accepted it (#165): fitting k1 to what the palm does not hold leaves the worst at 4.27 mm, and moving
+// the corners in alone makes the collar non-convex.
 export function forearmRingAt(d, flexDeg, devDeg) {
   // the forearm's end ring seen from the hand: the inverse of the hand's wrist rotation (flexion about +X, then ulnar
   // deviation about +Z: positive deviation moves the fingers toward the little finger)
   const qh = Q.mul(Q.axis([1, 0, 0], flexDeg * DEG), Q.axis([0, 0, 1], devDeg * DEG));
   return wristRingPoints(d.ring).map((v) => Q.rot(Q.conj(qh), v));
 }
-// the forearm's end ring at every wrist flexion and deviation within SHAPE.wrist (5 and 2.5 degree steps), and the
-// connector's reach below and above the pivot that holds it
+// the forearm's end ring at every wrist flexion and deviation within SHAPE.wrist (5 and 2.5 degree steps), the wrist
+// angles of each ring (`at`, one entry per six points), and the connector's reach below and above the pivot that
+// holds it
 function connectorSweep(d) {
-  const W = SHAPE.wrist, m = d.m, sweep = [];
-  for (let fl = W.flexion[0]; fl <= W.flexion[1] + 1e-9; fl += 5) for (let dv = W.deviation[0]; dv <= W.deviation[1] + 1e-9; dv += 2.5) sweep.push(...forearmRingAt(d, fl, dv));
+  const W = SHAPE.wrist, m = d.m, sweep = [], at = [];
+  for (let fl = W.flexion[0]; fl <= W.flexion[1] + 1e-9; fl += 5) for (let dv = W.deviation[0]; dv <= W.deviation[1] + 1e-9; dv += 2.5) { sweep.push(...forearmRingAt(d, fl, dv)); at.push({ flexion: fl, deviation: dv }); }
   let c0 = 0, c1 = 0;
   for (const v of sweep) { c0 = Math.max(c0, -v[1]); c1 = Math.max(c1, v[1]); }
-  return { sweep, c0: c0 + 2 * m + 0.001 * d.s, c1: c1 + 2 * m + 0.001 * d.s };
+  return { sweep, at, c0: c0 + 2 * m + 0.001 * d.s, c1: c1 + 2 * m + 0.001 * d.s };
+}
+// How far the points of a flat array lie outside a convex solid at most (by its face planes; 0 or less: inside), and
+// the first point that far out.
+function worstOutside(planes, F) {
+  let worst = -Infinity, at = -1;
+  for (let i = 0; i < F.length; i += 3) {
+    const p = [F[i], F[i + 1], F[i + 2]], s = sdPlanes(planes, p);
+    if (s > worst) { worst = s; at = i / 3; }
+  }
+  return { worst, at };
 }
 function connectorPiece(d) {
   const C = SHAPE.connector, pad = C.pad * d.s, m = d.m;
   const base = wristRingPoints(d.ring);
   const mid = base.map((v) => { const r = Math.hypot(v[0], v[2]); return [v[0] * C.scale + pad * v[0] / r, 0, v[2] * C.scale + pad * v[2] / r]; });
-  const { sweep, c0, c1 } = connectorSweep(d);
+  const { sweep, at, c0, c1 } = connectorSweep(d);
   const ringAt = (y, k) => mid.map((v) => [v[0] * k, y, v[2] * k]);
   const verts = (k0, k1) => [...ringAt(-c0, k0), ...mid, ...ringAt(c1, k1)];
   const F = flat(sweep), inside = (k0, k1) => allInside(planesOf(verts(k0, k1), CONNECTOR_TRIS), F, -m);
   const bisect = (f) => { let a = 0.05, b = 1; if (!f(b)) return b; for (let i = 0; i < 30; i++) { const c = (a + b) / 2; if (f(c)) b = c; else a = c; } return b; };
   const k0 = bisect((k) => inside(k, 1)), k1 = bisect((k) => inside(k0, k));
-  return { kind: 'connector', verts: verts(k0, k1), tris: CONNECTOR_TRIS, fit: { below: c0, above: c1, lowerScale: k0, upperScale: k1, closed: inside(k0, k1) } };
+  // excess: how far the swept ring leaves the collar (0 or less: it stays inside; above -m it misses the margin and is
+  // still inside), and at which wrist angles; levels 1 to 3 and the solver never read it (issue #93)
+  const V = verts(k0, k1), out = worstOutside(planesOf(V, CONNECTOR_TRIS), F);
+  return { kind: 'connector', verts: V, tris: CONNECTOR_TRIS,
+    fit: { below: c0, above: c1, lowerScale: k0, upperScale: k1, excess: out.worst, excessAt: { ...at[Math.floor(out.at / 6)] } } };
 }
 
 // --------------------------------------------------------------------------------------------- all the pieces
@@ -371,7 +398,8 @@ export function pieces(d, bones) {
 }
 
 // ------------------------------------------------------------------------------------------------- the meshes
-// The bind mesh (mode A): hand-space positions with every finger bone unrotated, one bone a vertex, and the piece table.
+// The bind mesh (mode A): hand-space positions with every finger bone unrotated, one bone a vertex, the piece table,
+// and `wrist`: how far the forearm's swept end ring leaves the connector (connectorPiece's excess, and where).
 export function bindMesh(d, bones, P = pieces(d, bones)) {
   const positions = [], index = [], boneIndex = [], table = [];
   const put = (pc, b, toHand) => {
@@ -382,7 +410,7 @@ export function bindMesh(d, bones, P = pieces(d, bones)) {
   };
   P.bones.forEach((pc, b) => put(pc, b, (v) => (b === 0 ? v.slice() : add(bones[b].head, Q.rot(bones[b].bind, v)))));
   put(P.connector, 0, (v) => v.slice());
-  return { positions, index, boneIndex, pieces: table };
+  return { positions, index, boneIndex, pieces: table, wrist: { excess: P.connector.fit.excess, at: { ...P.connector.fit.excessAt } } };
 }
 
 // Posed positions of a bind mesh for rest rotations (one a bone): what mode B bakes onto the hand bone.
