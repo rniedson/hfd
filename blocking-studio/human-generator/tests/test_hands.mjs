@@ -865,6 +865,44 @@ test('the drawn shells of levels 1 and 2 are checked against each other: a shell
   }
 });
 
+// Two guards of the drawn-shell check (issue #77). A shell whose triangles face inward is still seen to hold what is in
+// it (the winding number is -1 inside it): before, turning one shell's triangles hid what went into it. And the palm
+// is read in a digit at its vertices: before, the palm was never the shell that goes in, so a corner of the palm
+// inside a digit's root was not seen. Neither happens on hands as built (measured 2026-11-28 on 468 hands of levels 1
+// and 2: no palm vertex inside a digit).
+test('the drawn-shell check: a shell that faces inward still holds what goes into it, and a corner of the palm inside a digit is found', (t) => {
+  // level 1 'readable', HP01: every vertex of the index finger's shell but its base ring moved by the distance between
+  // its centre and the middle finger's. The same overlaps with the index finger's triangles turned, and every shell's.
+  const h = build({ pose: 'HP01', body: REF_HAND, level: 1, variant: 'readable' }), s = h.dims.length / rig.REF_LENGTH, pc = (n) => h.pieces.find((p) => p.name === n);
+  const centre = (n) => { const p = pc(n), c = [0, 0, 0]; for (let v = p.firstVertex; v < p.firstVertex + p.vertices; v++) for (let k = 0; k < 3; k++) c[k] += h.positions[3 * v + k] / p.vertices; return c; };
+  const whole = sub(centre('L1_Middle'), centre('L1_Index')), P = h.positions.slice(), ix = pc('L1_Index');
+  for (let v = ix.firstVertex + 3; v < ix.firstVertex + ix.vertices; v++) for (let k = 0; k < 3; k++) P[3 * v + k] += whole[k];
+  const turned = (from, to) => { const o = Array.from(h.index); for (let i = 3 * from; i < 3 * to; i += 3) [o[i + 1], o[i + 2]] = [o[i + 2], o[i + 1]]; return o; };
+  const read = (index) => Object.fromEntries(SHELLS.overlaps(P, index, h.pieces, { palm: 'L1_Palm' }).filter((o) => o.depth > 0.0003 * s).map((o) => [`${o.a} in ${o.b}`, o.depth]));
+  const said = (r) => Object.entries(r).map(([k, d]) => `${k} ${(d / s / MM).toFixed(2)} mm`).join(', ') || 'nothing';
+  const outward = read(h.index);
+  t.diagnostic(`'readable' HP01, the index finger moved into the middle finger: ${said(outward)}`);
+  for (const k of ['L1_Index in L1_Middle', 'L1_Middle in L1_Index']) assert.ok(k in outward, `${k}: ${said(outward)}`);
+  for (const [what, from, to] of [['the index finger\'s triangles', ix.firstTriangle, ix.firstTriangle + ix.triangles], ['every shell\'s triangles', 0, h.index.length / 3]]) {
+    const r = read(turned(from, to));   // the same pairs, as deep to within the check's tolerance (about 0.02 mm here)
+    assert.deepEqual(Object.keys(r).sort(), Object.keys(outward).sort(), `${what} turned: ${said(r)}`);
+    for (const k in r) assert.ok(Math.abs(r[k] - outward[k]) <= 0.00005 * s, `${what} turned: ${said(r)}`);
+  }
+  // a cube of half-size 5 mm as the palm, and a digit whose base ring is inside it near a corner and whose far end is
+  // outside past that corner: the corner is inside the digit, and no point of the digit the check counts is in the palm
+  const c = 0.005, a = 0.001, cube = { V: [], T: [] };
+  for (const x of [-c, c]) for (const y of [-c, c]) for (const z of [-c, c]) cube.V.push([x, y, z]);
+  for (const q of [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]) cube.T.push([q[0], q[1], q[2]], [q[0], q[2], q[3]]);
+  const digit = tetrahedron([[c - 3 * a, c - 3 * a, c], [c - 3 * a, c, c - 3 * a], [c, c - 3 * a, c - 3 * a], [c + 3 * a, c + 3 * a, c + 3 * a]].map((p, i) => (i < 3 ? p.map((x) => x - a / 2) : p)));
+  assert.ok(digit.V.slice(0, 3).every((p) => meshSd(p, cube.V, cube.T) > 0) && meshSd(digit.V[3], cube.V, cube.T) < 0);
+  const corner = cube.V[7], deep = meshSd(corner, digit.V, digit.T);
+  const { positions, index, pieces } = asPieces([{ name: 'palm', ...cube }, { name: 'digit', ...digit }]);
+  const got = SHELLS.overlaps(positions, index, pieces, { palm: 'palm' }), found = got.find((o) => o.a === 'palm' && o.b === 'digit')?.depth ?? 0;
+  t.diagnostic(`the palm's corner ${(deep / MM).toFixed(2)} mm inside a digit; read ${(found / MM).toFixed(2)} mm`);
+  assert.ok(deep > 0.0003, `the corner is ${(deep / MM).toFixed(2)} mm inside the digit`);
+  assert.ok(Math.abs(found - deep) < 1e-9, `the palm's corner ${(deep / MM).toFixed(2)} mm inside the digit, read ${(found / MM).toFixed(2)} mm: ${JSON.stringify(got)}`);
+});
+
 // The drawn-shell check reads the deepest point wherever it lies (issue #75). Before, it read the vertices and 8
 // points along each edge: on HP01's 'budget' ring finger moved into the middle finger it read 0.18 mm of an overlap
 // of 0.85 mm, under the 0.3 mm allowed, and nothing of one whose deepest point lies inside a face.

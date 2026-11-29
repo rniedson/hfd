@@ -14,8 +14,10 @@
 //
 // A digit starts inside the palm (its first ring, `base` vertices, is hidden there): against the palm, a digit's own
 // base ring is not counted, a face with a base vertex is left to its edges, and along an edge that leaves the base only
-// what comes back in after the edge has left the palm counts (a digit that re-enters the palm). Every other pair
-// counts wherever one is inside the other.
+// what comes back in after the edge has left the palm counts (a digit that re-enters the palm). The palm's surface
+// crosses every digit at its root, so the palm in a digit is read at the palm's vertices only. Every other pair counts
+// wherever one is inside the other. Inside is where the winding number is above 0.5 in size: a shell whose triangles
+// face inward winds -1 around its inside, and is still seen to hold what is in it.
 // Plain JavaScript, no dependencies.
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -34,7 +36,8 @@ function winding(p, S) {
   }
   return w / (4 * Math.PI);
 }
-const inside = (p, S) => winding(p, S) > 0.5;
+// by the winding number's size: a shell whose triangles face inward winds -1 around its inside
+const inside = (p, S) => Math.abs(winding(p, S)) > 0.5;
 function pointTriangle(p, a, b, c) {   // the distance from p to a triangle (Ericson's closest point)
   const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a), d1 = dot(ab, ap), d2 = dot(ac, ap);
   if (d1 <= 0 && d2 <= 0) return len(ap);
@@ -159,8 +162,13 @@ export function overlaps(positions, index, pieces, { palm, base = 3, tolerance }
   const lo = [0, 1, 2].map((k) => Math.min(...S.map((x) => x.lo[k]))), hi = [0, 1, 2].map((k) => Math.max(...S.map((x) => x.hi[k])));
   const tol = tolerance ?? 1e-4 * len(sub(hi, lo));
   for (const A of S) for (const B of S) {
-    if (A === B || A.name === palm) continue;
+    if (A === B) continue;
     if ([0, 1, 2].some((k) => A.hi[k] < B.lo[k] || A.lo[k] > B.hi[k])) continue;
+    if (A.name === palm) {   // the palm in a digit: its vertices only (its surface crosses every digit at the root)
+      const depth = A.V.reduce((m, p) => (meets([p], B) ? Math.max(m, depthIn(p, B)) : m), 0);
+      if (depth > 0) out.push({ a: A.name, b: B.name, depth });
+      continue;
+    }
     const inPalm = B.name === palm, isBase = (v) => inPalm && v < base;
     let depth = 0;
     A.V.forEach((p, v) => { if (!isBase(v) && meets([p], B)) depth = Math.max(depth, depthIn(p, B)); });
