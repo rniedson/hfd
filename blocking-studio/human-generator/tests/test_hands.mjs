@@ -935,6 +935,40 @@ test('the drawn-shell check finds an overlap\'s deepest point at a vertex, along
   }
 });
 
+// A digit that leaves the palm and comes back in is reported (issue #82). Against the palm, along an edge from a
+// digit's base only what comes back in after the edge has left the palm counts (hands/shells.js); the test "the drawn
+// shells of levels 1 and 2 are checked against each other" guards the other half (nothing of a digit as built, its
+// first stretch inside the palm). Here a palm shaped like an L (two arms 10 mm wide and thick, 30 mm long) and a digit
+// whose base ring is in one arm, whose far end is outside, and whose three edges from the base cross the notch between
+// the arms and go up to 5 mm into the other arm: no vertex the check counts is inside the palm (and every face has a
+// base vertex), so only the re-entry can be found. Before this test, that test still passed with re-entries never
+// counted.
+test('the drawn-shell check reports a digit that leaves the palm and comes back in, with no counted vertex inside', (t) => {
+  const u = 0.01, L = [[0, 0], [3, 0], [3, 1], [1, 1], [1, 3], [0, 3]];   // the L, counter-clockwise, in u
+  const palm = { V: [], T: [] };
+  for (const z of [0, u]) for (const [x, y] of L) palm.V.push([x * u, y * u, z]);
+  for (let i = 1; i + 1 < L.length; i++) palm.T.push([0, i + 1, i], [6, 6 + i, 7 + i]);   // the caps, a fan from the corner at 0, 0
+  for (let i = 0; i < L.length; i++) { const j = (i + 1) % L.length; palm.T.push([i, j, 6 + j], [i, 6 + j, 6 + i]); }
+  const digit = { V: [[2.4 * u, 0.4 * u, 0.4 * u], [2.6 * u, 0.5 * u, 0.5 * u], [2.5 * u, 0.6 * u, 0.6 * u], [-u, 3 * u, 0.5 * u]], T: [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]] };
+  if (signedVolume(digit.V, digit.T) < 0) digit.T = digit.T.map(([a, b, c]) => [a, c, b]);
+  assert.deepEqual(shellIssues([{ name: 'palm', ...palm }, { name: 'digit', ...digit }], 1e-12), []);
+  // the case as described: the base ring inside the palm, the far end outside, and each edge from the base out of the
+  // palm, then in again (the deepest point along it, measured here at 1000 points), then out
+  assert.ok(digit.V.slice(0, 3).every((p) => meshSd(p, palm.V, palm.T) > 0) && meshSd(digit.V[3], palm.V, palm.T) < 0);
+  let deepest = 0;
+  for (let b = 0; b < 3; b++) {
+    const sd = Array.from({ length: 1001 }, (_, i) => meshSd(lerp(digit.V[b], digit.V[3], i / 1000), palm.V, palm.T));
+    const out = sd.findIndex((x) => x < 0), back = sd.findIndex((x, i) => i > out && x > 0);
+    assert.ok(out > 0 && back > out, `edge ${b}-3: leaves the palm and comes back in`);
+    deepest = Math.max(deepest, ...sd.slice(back));
+  }
+  const { positions, index, pieces } = asPieces([{ name: 'palm', ...palm }, { name: 'digit', ...digit }]);
+  const got = SHELLS.overlaps(positions, index, pieces, { palm: 'palm' }), read = got.find((o) => o.a === 'digit' && o.b === 'palm')?.depth ?? 0;
+  t.diagnostic(`a digit's edges from its base come back into the palm ${(deepest / MM).toFixed(2)} mm deep (1000 points an edge); read ${(read / MM).toFixed(2)} mm`);
+  assert.ok(deepest > 0.0003, `the re-entry is ${(deepest / MM).toFixed(2)} mm deep`);
+  assert.ok(read >= deepest - 0.0001, `a re-entry ${(deepest / MM).toFixed(2)} mm deep, read ${(read / MM).toFixed(2)} mm: ${JSON.stringify(got)}`);
+});
+
 test('finger bones on the character: each one\'s axes are in the body\'s frame, and turning about its flexion axis curls the finger toward the palm', () => {
   const c = make(WOMAN, { hands: { mode: 'articulated', ...both('HP01') } }), P = posedPositions(c);
   for (const [s, side] of [['L', 'left'], ['R', 'right']]) {
