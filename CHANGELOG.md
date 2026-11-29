@@ -7,6 +7,12 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Blocking studio, SMRS anatomy map (#195): `blocking-studio/config/smrs/humanoid_v1.json` is the only place the
+  segment IDs, the bones that move them and their colours live (schema `smrs/1`), with the shoulder as an alias of the
+  upper arm, the joints as a colour and the bones that carry no segment. `smrs.js` resolves a bone, a generated piece
+  or a material to its segment, with no dependency. Its Node test, in CI, reads both GLBs and five generated characters
+  and fails on any vertex, bone or piece without a segment, an unlisted joint piece, a shared colour or bone, or front
+  and sides that disagree with the file.
 - Blocking studio, semantic references (#194, the diagnosis of milestone 6): `blocking-studio/docs/semantic-references.md`
   maps every proposed SMRS segment to the bones and pieces of both mannequins and of the generator, answers the open
   questions (CHEST is `Spine_03`, ABDOMEN `Spine_01`, SHOULDER has no block of its own), lists the bones that move no

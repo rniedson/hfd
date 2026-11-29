@@ -92,6 +92,9 @@ actor and mesh); nothing yet keeps the original material to restore it, which #1
 
 ### What this changes in the other issues
 
+Done for #195: [`config/smrs/`](../config/smrs/README.md) holds the map, its resolver and its test.
+
+
 - **#195 (SMRS map):** the aliases above; SHOULDER resolves to the upper arm; the exception list is `Root`,
   `Spine_02`, `Clavicle_*`, `Toe_*`; the joints are a material (GLBs) or joint pieces (generator), coloured
   `#505762`.

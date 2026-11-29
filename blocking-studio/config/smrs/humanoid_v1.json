@@ -1,0 +1,39 @@
+{
+  "schema": "smrs/1",
+  "id": "HUMANOID_V1",
+  "version": 1,
+  "about": "The anatomy map shared by every humanoid of the blocking studio: segment IDs, the bones that move them, and their colours. The only place these values live (#195; diagnosis in blocking-studio/docs/semantic-references.md).",
+  "front_axis": "+Z",
+  "sides": "R and L are the character's own sides. Seen from the front, the character's R is on the left of the screen.",
+  "segments": [
+    { "id": "HEAD", "color": "#D8B548", "bones": ["Head"] },
+    { "id": "NECK", "color": "#A9AFB6", "bones": ["Neck"] },
+    { "id": "CHEST", "color": "#65A58B", "bones": ["Spine_03"] },
+    { "id": "ABDOMEN", "color": "#A4BE8A", "bones": ["Spine_01"] },
+    { "id": "PELVIS", "color": "#927BB9", "bones": ["Pelvis"] },
+    { "id": "UPPER_ARM_R", "color": "#C65D55", "bones": ["UpperArm_R"] },
+    { "id": "UPPER_ARM_L", "color": "#507FBD", "bones": ["UpperArm_L"] },
+    { "id": "FOREARM_R", "color": "#E49569", "bones": ["LowerArm_R"] },
+    { "id": "FOREARM_L", "color": "#72B4D5", "bones": ["LowerArm_L"] },
+    { "id": "HAND_R", "color": "#F0C59D", "bones": ["Hand_R"] },
+    { "id": "HAND_L", "color": "#ABD9E9", "bones": ["Hand_L"] },
+    { "id": "THIGH_R", "color": "#A94B67", "bones": ["Thigh_R"] },
+    { "id": "THIGH_L", "color": "#385E95", "bones": ["Thigh_L"] },
+    { "id": "SHIN_R", "color": "#DB86A0", "bones": ["Calf_R"] },
+    { "id": "SHIN_L", "color": "#858CCC", "bones": ["Calf_L"] },
+    { "id": "FOOT_R", "color": "#F1B9C8", "bones": ["Foot_R"] },
+    { "id": "FOOT_L", "color": "#B6B9E4", "bones": ["Foot_L"] }
+  ],
+  "aliases": {
+    "SHOULDER_R": "UPPER_ARM_R",
+    "SHOULDER_L": "UPPER_ARM_L"
+  },
+  "aliases_why": "The shoulder has no block of its own: the modelled mannequins' clavicles move no vertex and the shoulder cap belongs to the upper arm, and the proposal gives shoulder and upper arm one colour.",
+  "joints": {
+    "color": "#505762",
+    "materials": ["joint"],
+    "pieces": ["Shoulder_L", "Shoulder_R", "Elbow_L", "Elbow_R", "Knee_L", "Knee_R"]
+  },
+  "no_segment": ["Root", "Spine_02", "Clavicle_L", "Clavicle_R", "Toe_L", "Toe_R"],
+  "no_segment_why": "These bones move no vertex in either modelled mannequin; the generator hangs only joint pieces on the clavicles."
+}
