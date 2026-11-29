@@ -52,10 +52,21 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Blocking studio, hands (#95): `node tools/fit_hand_poses.mjs --check` and the fit test compare everything the tool
+  writes. A `hands/fit.js` whose knot weight, detail, `changed`, authored block, number of movers or keys differ from
+  the fresh fit was said to be up to date (largest difference 0), or gave `NaN` with a mover fewer; such a file is now
+  out of date (Infinity) whichever fit comes first. Only the thumb, the movers, `miss_m` and `error_m` are measured
+  against the bound 1e-4, and the file's text must be the one the tool writes for its own data.
 - Blocking studio, hands (#81): a folded finger whose joints all reach their limits before its tip meets the palm (a
   pose object with a straight distal phalanx, the little finger spread away from the hand) was said to rest on the
   palm (`hand-folded`, `used` 3: the search's bound). It is now closed to its limits and said as `hand-joint-limit`,
   `used` the factor at which every joint it curls is at its limit (x1.29 for MCP 70 and PIP 85).
+- Blocking studio, hands (#78): a folded finger already in the palm at its fold (a fist's little finger on a body up to
+  about two years) was opened to the first contact from the open hand, x0.414 of its fold at birth, then jumped to
+  x1.007 at 36 months. It now opens to the last clear curl below its fold, where its tip rests on the palm: x0.976 at
+  birth to x1.007 at 36 months, said as `hand-folded`. `hands/fit.js` is refitted (HP23 at 12 and 0 months: the
+  thumb on that finger misses it by 5.9 and 6.9 mm on the reference hand's scale, not 29.4 and 34.3), and HP23's
+  thumb changes by at most 6.8 degrees between neighbouring ages, not 25.0.
 - Hands tests (#98): four checks of `tests/test_hands.mjs` that could not fail now do. Mirroring compares the left
   hand with the right one reflected in x (`[-x, y, z]`, and `[q0, -q1, -q2, q3]` for each bone's rest and bind), not
   with the mirror functions the library itself applies; the age and sex factors are asked to go the way the test's
@@ -72,11 +83,29 @@ All notable changes to this project are listed here. The format follows
   `tests.yml`; `configure-pages` v6; `upload-pages-artifact` v5; `deploy-pages` v5).
 - `tools/check_repo.py` rejected `website/index.html` as an unreviewed top-level directory, which failed the "skill
   format and links" job on `main`: `website/` is now a reviewed top-level directory, and both READMEs list it.
+- Hands tests (#100, items 1 to 3): `tests/test_hand_dna.mjs` checks that every coordinate of a half-way blend is the
+  mean of the two hands' and that the wrist record's six points are its first six vertices, and that `buildHands`
+  returns a refused block's errors as `validateHands` gives them (its comment now says that the pose, controls and
+  grip branches of the path mapping are not reached through `buildHands`). The CPU performance test of
+  `tests/test_generator.mjs` asserts that every character it timed was built, the hand level 4 pass included, and
+  takes the triangle counts it prints from them.
 
 ### Changed
 
+- Blocking studio, hands (#165, the maintainer's decision): level 0's wrist collar stands out of the palm wherever the
+  forearm's end ring does, and the connector's header in `hands/mesh0.js` and the README's limits now say so, where
+  the header said its upper end was inside the palm. The mesh is unchanged. Measured on 2026-11-29: inside on the
+  tests' four bodies; on 12 of the 52 cases the upper ring's back edge stands out, by 0.06 to 4.27 mm (EXT_M_H01_C10,
+  0.029 of the hand's length), and on 4 of them its palm-side ulnar corner too, by up to 2.45 mm. A test holds it
+  under 0.030 of the hand's length (a regression bound) and those three vertices.
 - Blocking studio, hands (#76, the maintainer's decision): the README's limits say what the drawn-shell check cannot
   see, a digit drawn under the palm's surface for most of its length, with the numbers measured on #76.
+- Hands tests (#106, and the fourth item of #100): the memory test of `tests/test_generator.mjs` reads the same inside
+  its file and alone. It empties the hand caches first, compiles the code on 20 bodies, ten times, before the first
+  reading, and reads the heap after six collections; its diagnostic says how much of the 8 MB the full hand caches
+  take. Without `--expose-gc` it is reported as skipped, not passed, and what it checked then is a test of its own,
+  which now also edits a hands record in place (contact, corrections, angles, body) and compares the next character's
+  with a copy. `CONTRIBUTING.md` and the generator's README say that the heap test is skipped without the flag.
 - Blocking studio, hands (#141, the maintainer's decision on #52): level 1's default hand variant is `readable`
   (70 triangles a hand), not `budget` (40); the character at level of detail 1 has 532 triangles, not 472, and
   its topology version is 3. `handVariant: 'budget'` still gives the 40-triangle hand.

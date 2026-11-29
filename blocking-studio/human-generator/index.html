@@ -72,6 +72,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { generate, validate, randomDNA, dnaFromId, presetDNA, colliders, referenceStature, HEIGHTS, HEIGHT_LEVELS, BUILDS, FAT_PATTERNS,
   GROUPS, STAGES, STAGE_AGE, ADULT_MONTHS, stageOf } from './generator.js';
 import { POSES, HAND_POSE_LIBRARY } from './hands/index.js';
+import { DEFAULT_HANDS, completeHands, handLevelOf, handOptionsOf } from './editor_hands.js';
 
 // ---------- scene
 const view = document.getElementById('view'), labels = document.getElementById('labels');
@@ -100,11 +101,12 @@ const group = new THREE.Group(); scene.add(group);
 const characters = [];   // { char, mesh, bones, rest, item }
 const clone = (o) => JSON.parse(JSON.stringify(o));
 // The hands: the Hand DNA block and the level 1 variant, handed to every generate() of the page (lineups included).
-let hands = { mode: null, level: null, mirror: 'none', left: { pose: 'HP01', grip_radius_m: null }, right: { pose: 'HP01', grip_radius_m: null } };
+// A block from outside the panel (&hands=, __hg.setHands) is completed first (editor_hands.js): the controls read
+// every field.
+let hands = clone(DEFAULT_HANDS);
 let handVariant = 'readable';
-const MODE_LEVEL = { articulated: 0, preset: 1, simplified: 2 };   // where a mode lands at LOD 1 when the level is left null (generator.js)
-const handLevel = () => hands.level ?? (hands.mode === null ? 1 : MODE_LEVEL[hands.mode]);
-const handOptions = () => ({ hands: clone(hands), handVariant: handLevel() === 1 ? handVariant : null });
+const handLevel = () => handLevelOf(hands);
+const handOptions = () => handOptionsOf(hands, handVariant);
 const gen = (d) => generate(d, handOptions());
 
 function toMesh(c) {
@@ -438,12 +440,12 @@ if (q.get('panel') === '0') document.getElementById('side').style.display = 'non
 // &hands=<Hand DNA json>&handVariant=readable: kept only when the generator accepts them
 if (q.get('hands') || q.get('handVariant')) {
   const before = clone(hands), variant = handVariant;
-  try { if (q.get('hands')) hands = { ...hands, ...JSON.parse(q.get('hands')) }; if (q.get('handVariant')) handVariant = q.get('handVariant'); } catch {}
+  try { if (q.get('hands')) hands = completeHands({ ...hands, ...JSON.parse(q.get('hands')) }); if (q.get('handVariant')) handVariant = q.get('handVariant'); } catch {}
   if (!gen(dna).ok) { hands = before; handVariant = variant; }
 }
 
 window.__hg = { generate, set: (d, m, v) => { dna = d; if (m) mode = m; if (v) viewName = v; marks(); refreshSliders(); rebuild(); }, characters: [],
-  hands: () => handOptions(), setHands: (spec, variant) => { const done = setHands(() => { hands = clone(spec); if (variant !== undefined) handVariant = variant; }); refreshSliders(); rebuild(); return done; } };
+  hands: () => handOptions(), setHands: (spec, variant) => { const done = setHands(() => { hands = completeHands(spec); if (variant !== undefined) handVariant = variant; }); refreshSliders(); rebuild(); return done; } };
 marks(); rebuild(); refreshSliders();
 if (mode === 'cases') fetch('tests/fixtures/dna_cases_52.json').then((r) => r.json()).then((cases) => { fixtureCases = cases; rebuild(); });
 else fetch('tests/fixtures/dna_cases_52.json').then((r) => r.json()).then((cases) => { fixtureCases = cases; }).catch(() => {});
