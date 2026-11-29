@@ -33,7 +33,12 @@
 // near the hand are in the human generator (the body's hand length and wrist ring, see README.md).
 
 import { curve } from '../growth.js';
-import { POSE_FIT } from './fit.js';
+
+// The library's fit (hands/fit.js, written by tools/fit_hand_poses.mjs), loaded when this module loads. A fit.js that
+// is missing or does not parse does not stop the module from loading, so that the tool can write it again: FIT says
+// why it did not load, and any solve that would start from the fit throws with that reason (the tool's own solves
+// name their start, { fit: false } or a fit object, and do not read it).
+export const FIT = await import('./fit.js').then((m) => ({ table: m.POSE_FIT, error: null }), (e) => ({ table: null, error: e }));
 
 const DEG = Math.PI / 180;
 
@@ -83,13 +88,20 @@ export const CHILD_WEIGHT_KNOTS = [[0, 1], [12, 0.86], [36, 0.62], [72, 0.38], [
 const childWeight = curve(CHILD_WEIGHT_KNOTS);
 // Sex (a PROPOSAL): at the female preset's full weight (fem 1; the generator's fem is 0 for a child).
 export const SEX_FACTORS = { palmWidth: 0.96, fingerThickness: 0.94 };
-// Fat (a PROPOSAL): at the arms' fat level 1, the palm and the proximal phalanges this much thicker.
+// Fat (a PROPOSAL): at body.fat 1, the palm and the proximal phalanges this much thicker. body.fat is the share of the
+// most fat the arms can hold (generator.js, handBody: fG x the arms' fat level / FAT_FULL, at most 1), not the level.
 export const FAT_FACTORS = { palmThickness: 0.12, proximalThickness: 0.08 };
 // A 0..1 size control (0.5 neutral) spans this fraction each way: 0 is x0.85, 1 is x1.15.
 export const CONTROL_SPAN = 0.15;
 // A contact the solver aims at (a pinch, the thumb on a held object) counts as missed beyond this distance, in metres
 // on the reference hand, scaled with the hand (a PROPOSAL: about the gap that shows at close range).
 export const CONTACT_TOLERANCE = 0.002;
+// A folded finger that cannot rest on the palm without its middle phalanx going into the drawn palm (a short, thick
+// finger: the little finger of a newborn or a one-year-old with finger_length 0, issue #151) closes onto the palm
+// anyway, that overlap allowed up to this depth, in metres on the reference hand, scaled with the hand (a PROPOSAL:
+// the operator chose to accept the overlap; measured on 2026-11-29 at the curl where the distal phalanx rests, HP04's
+// little finger with finger_length 0: 1.24 mm on the newborn, 0.31 mm at 12 months, on the reference hand's scale).
+export const FOLDED_OVERLAP_MAX = 0.0013;
 export const TWIST_DEG = 10;
 
 // Grip objects (PROPOSALS). Where the object's own size is not in the data, it is this for the reference hand and
@@ -157,10 +169,13 @@ const mm = (x) => (x * 1000).toFixed(1);
 
 // ------------------------------------------------------------------------------------------------------ dimensions
 // body: { length (wrist pivot to the middle fingertip, m), ring: { w, f, b } (the forearm's wrist ring, half-sizes in m),
-//         months, fem (0..1), fat (the arms' fat level, 0..1) }; missing fields take REFERENCE_BODY's.
+//         months, fem (0..1), fat (0..1: the arms' fat as a share of the most they can hold, as generator.js gives
+//         it) }; missing fields take REFERENCE_BODY's.
 // controls (hand level, 0..1, 0.5 neutral, null = neutral): size, palm_width, finger_length, finger_thickness, and
 //   fingers.<finger>.length / .thickness. The caller validates them (index.js); this throws on what cannot be built.
-// Returns the dimensions every other function reads, plus `notes` (what the factors did) and `key` (for caches).
+// Returns the dimensions every other function reads, plus `notes` (what the factors did), `limits` (what was cut to fit:
+// a finger width the palm leaves no room for, as a correction { rule, path, asked, used, detail } in metres; buildHand
+// puts them in the hand's corrections) and `key` (for caches).
 export function handDimensions(body = {}, controls = {}) {
   const B = { ...REFERENCE_BODY, ...(body ?? {}), ring: { ...REF_RING, ...(body?.ring ?? {}) } };
   for (const [k, v] of [['length', B.length], ['ring.w', B.ring.w], ['ring.f', B.ring.f], ['ring.b', B.ring.b]]) {
@@ -171,7 +186,7 @@ export function handDimensions(body = {}, controls = {}) {
   }
   const c = controls ?? {}, fc = c.fingers ?? {};
   const span = (v) => (v === null || v === undefined ? 1 : 1 + 2 * CONTROL_SPAN * (v - 0.5));
-  const notes = [];
+  const notes = [], limits = [];
   const w = childWeight(B.months);
   const age = Object.fromEntries(Object.entries(AGE_FACTORS).map(([k, v]) => [k, 1 + (v - 1) * w]));
   const sex = { palmWidth: 1 + (SEX_FACTORS.palmWidth - 1) * B.fem, fingerThickness: 1 + (SEX_FACTORS.fingerThickness - 1) * B.fem };
@@ -195,7 +210,12 @@ export function handDimensions(body = {}, controls = {}) {
     let hw = 0.5 * P.fingerWidth * L * k;
     const ht = 0.5 * P.fingerDepth * L * k;
     const maxHw = 0.5 * spacing / P.segmentK[0][0] - 0.0009 * s;
-    if (hw > maxHw) { notes.push(`finger width ${f}: ${mm(2 * hw)} mm would leave no gap at a palm ${mm(W)} mm wide; limited to ${mm(2 * maxHw)} mm (depth kept)`); hw = maxHw; }
+    if (hw > maxHw) {
+      const detail = `finger width ${f}: ${mm(2 * hw)} mm would leave no gap at a palm ${mm(W)} mm wide; limited to ${mm(2 * maxHw)} mm (depth kept)`;
+      notes.push(detail);
+      limits.push({ rule: 'hand-finger-width', path: `fingers.${f}.thickness`, asked: +(2 * hw).toPrecision(6), used: +(2 * maxHw).toPrecision(6), detail });
+      hw = maxHw;
+    }
     const len = P.split.map((q) => q * total);
     const segs = P.segmentK.map(([k0, k1], j) => {
       const fk = j === 0 ? fat.proximalThickness : 1;
@@ -222,7 +242,7 @@ export function handDimensions(body = {}, controls = {}) {
   const key = JSON.stringify([B.length, B.ring.w, B.ring.f, B.ring.b, B.months, B.fem, B.fat, c.size ?? null, c.palm_width ?? null,
     c.finger_length ?? null, c.finger_thickness ?? null, FINGERS.map((f) => [fc[f]?.length ?? null, fc[f]?.thickness ?? null])]);
   return { key, body: B, L, s, m, W, spacing, fingers, zf, eZ, zBack, Tk, ring: { ...B.ring }, thumb, tipLength: tip,
-    factors: { age, sex, fat, childWeight: w }, notes };
+    factors: { age, sex, fat, childWeight: w }, notes, limits };
 }
 
 // The skeleton in the bind pose: [{ name, parent, head (hand space), bind (hand-space quaternion of the bone frame) }].
@@ -258,7 +278,19 @@ export function readPose(pose) {
   return A;
 }
 
-const cloneA = (A) => JSON.parse(JSON.stringify(A));
+// A copy of the rig's angles ({ digit: { joint: degrees } }) as JSON would make it (a -0 read as 0), without the
+// text: the solver copies them at every point it tries (issue #79). Anything else goes through JSON itself.
+const cloneJSON = (A) => JSON.parse(JSON.stringify(A));
+const cloneA = (A) => {
+  const B = {};
+  for (const k of Object.keys(A)) {
+    const g = A[k], c = {};
+    if (g === null || typeof g !== 'object' || Array.isArray(g)) return cloneJSON(A);
+    for (const j of Object.keys(g)) { const v = g[j]; if (!Number.isFinite(v)) return cloneJSON(A); c[j] = v === 0 ? 0 : v; }
+    B[k] = c;
+  }
+  return B;
+};
 const toward = (v, c, open, closed) => v + Math.abs(c) * ((c > 0 ? closed : open) - v);
 
 // The pose-level controls on top of the authored angles (before the solver, which then solves contacts and collisions
@@ -349,19 +381,30 @@ export function convex(verts, tris) {
   return { verts, normals, edges, c, r };
 }
 // The exact separating-axis test of two convex solids: > 0 is the penetration depth along the best axis, <= 0 means
-// separated (and is a lower bound of the gap).
+// separated (and is a lower bound of the gap). The axes are taken in the same order and each is computed with the same
+// operations as dot, cross, len and scl do, written out so that no axis is an array (the thumb's search runs this
+// test most: issue #79).
 export function satDepth(A, B) {
   if (len(sub(A.c, B.c)) > A.r + B.r) return -(len(sub(A.c, B.c)) - A.r - B.r);
   let best = Infinity;
-  const test = (n) => {
+  const AV = A.verts, BV = B.verts;
+  const test = (n0, n1, n2) => {
     let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
-    for (const v of A.verts) { const x = dot(v, n); if (x < a0) a0 = x; if (x > a1) a1 = x; }
-    for (const v of B.verts) { const x = dot(v, n); if (x < b0) b0 = x; if (x > b1) b1 = x; }
+    for (let k = 0; k < AV.length; k++) { const v = AV[k], x = v[0] * n0 + v[1] * n1 + v[2] * n2; if (x < a0) a0 = x; if (x > a1) a1 = x; }
+    for (let k = 0; k < BV.length; k++) { const v = BV[k], x = v[0] * n0 + v[1] * n1 + v[2] * n2; if (x < b0) b0 = x; if (x > b1) b1 = x; }
     const ov = Math.min(a1 - b0, b1 - a0); if (ov < best) best = ov; return ov;
   };
-  for (const n of A.normals) if (test(n) <= 0) return best;
-  for (const n of B.normals) if (test(n) <= 0) return best;
-  for (const ea of A.edges) for (const eb of B.edges) { const c = cross(ea, eb), l = len(c); if (l < 1e-6) continue; if (test(scl(c, 1 / l)) <= 0) return best; }
+  for (const n of A.normals) if (test(n[0], n[1], n[2]) <= 0) return best;
+  for (const n of B.normals) if (test(n[0], n[1], n[2]) <= 0) return best;
+  for (const ea of A.edges) {
+    for (const eb of B.edges) {
+      const c0 = ea[1] * eb[2] - ea[2] * eb[1], c1 = ea[2] * eb[0] - ea[0] * eb[2], c2 = ea[0] * eb[1] - ea[1] * eb[0];
+      const l = Math.hypot(c0, c1, c2);
+      if (l < 1e-6) continue;
+      const s = 1 / l;
+      if (test(c0 * s, c1 * s, c2 * s) <= 0) return best;
+    }
+  }
   return best;
 }
 
@@ -550,10 +593,12 @@ function limitCurl(base, joints = ['mcp', 'pip', 'dip']) {
   return c;
 }
 
-// the first contact as the finger curls (its joints in proportion); it also stops at the palm. The scan ends at cmax
-// (3 by default; closeFolded passes limitCurl, where every curled joint is at its limit)
-function curlToContact(ctx, A, fn, obj, joints = ['mcp', 'pip', 'dip'], margin, cmin = 0, cmax = 3) {
-  const base = A[fn];
+// the first contact as the finger curls (its joints in proportion); it also stops at the palm. The scan goes on to
+// limitCurl, where every joint it curls is at its limit: 'limits' is returned only there, with that factor, never a
+// bound of the search (issue #89: the bound was 3, which cut off contacts with the palm or the object past x3 and
+// said 'limits' for them)
+function curlToContact(ctx, A, fn, obj, joints = ['mcp', 'pip', 'dip'], margin, cmin = 0) {
+  const base = A[fn], cmax = Math.max(cmin, limitCurl(base, joints));
   const test = (c) => {
     const B = cloneA(A); B[fn] = curl(base, c, joints);
     const F = fk(ctx.bones, restFromAngles(ctx.d, B));
@@ -619,10 +664,34 @@ function solveThumb(ctx, A, spec, obj, margin, diag, corr, label, seed = null) {
   };
   const F0 = fk(ctx.bones, restFromAngles(d, A));
   const staticCv = ctx.pieces.map((pc, b) => (moving.has(b) ? null : convex(posedPieceVerts(ctx, F0, b), pc.tris)));
+  // What the search works out again is taken from what it worked out before, the same numbers and not an estimate
+  // (issue #79): a step moves one variable, so most moving bones keep their frame. A moving bone's posed piece is
+  // reused while its frame (rotation and head) is the same to the last bit as one of its last four; the exact check
+  // of two pieces is reused for the same two posed pieces; the cost of a point already costed is reused.
+  const posedCv = new Map();
+  const sameFrame = (e, R, P) => R.every((v, k) => Object.is(v, e.R[k])) && P.every((v, k) => Object.is(v, e.P[k]));
+  const convexOf = (F, b) => {
+    let list = posedCv.get(b);
+    if (!list) posedCv.set(b, (list = []));
+    const k = list.findIndex((e) => sameFrame(e, F.R[b], F.P[b]));
+    if (k >= 0) { const e = list[k]; list.splice(k, 1); list.unshift(e); return e.cv; }
+    const cv = convex(posedPieceVerts(ctx, F, b), ctx.pieces[b].tris);
+    list.unshift({ R: F.R[b], P: F.P[b], cv });
+    if (list.length > 4) list.pop();
+    return cv;
+  };
+  const SAT = new WeakMap();
+  const sat = (a, b) => {
+    let m = SAT.get(a);
+    if (!m) SAT.set(a, (m = new WeakMap()));
+    let v = m.get(b);
+    if (v === undefined) { v = satDepth(a, b); m.set(b, v); }
+    return v;
+  };
   const terms = (x) => {
     const B = apply(x), F = fk(ctx.bones, restFromAngles(d, B)), caps = posedCaps(ctx, F);
     const err = spec.error(F), orient = spec.orient ? spec.orient(F) : 0;
-    const cv = ctx.pieces.map((pc, b) => staticCv[b] ?? convex(posedPieceVerts(ctx, F, b), pc.tris));
+    const cv = ctx.pieces.map((pc, b) => staticCv[b] ?? convexOf(F, b));
     let pen = 0;
     for (const i of [1, 2, 3]) {
       for (let j = 0; j < cv.length; j++) {
@@ -630,7 +699,7 @@ function solveThumb(ctx, A, spec, obj, margin, diag, corr, label, seed = null) {
         if (j === 0 ? i === 1 : isAdjacent(ctx.bones, i, j)) continue;
         const allow = (j === 0 ? spec.palmTouch : touch.has(j)) ? tolC : -margin;
         if (len(sub(cv[i].c, cv[j].c)) > cv[i].r + cv[j].r + margin) continue;
-        const p = satDepth(cv[i], cv[j]) - allow;
+        const p = sat(cv[i], cv[j]) - allow;
         if (p > 0) pen += p * p;
       }
       if (obj) { const c = caps[i]; const p = objectDistance(obj, c.a, c.b, c.r) + (i === 3 ? tolC : -0.3 * margin); if (p < 0) pen += p * p; }
@@ -647,9 +716,16 @@ function solveThumb(ctx, A, spec, obj, margin, diag, corr, label, seed = null) {
     x.forEach((v, i) => { reg += ((v - x0[i]) / (i < NV ? 30 : 0.4)) ** 2; });
     return { err, orient, pen, reg, B };
   };
+  const costed = new Map();
   const cost = (x) => {
-    const t = terms(x), e = 0.001 * s;
-    return (t.err / e) ** 2 + (t.orient / 0.4) ** 2 + 400 * t.pen / (e * e) + 0.4 * t.reg;
+    const key = x.map((v) => (Object.is(v, -0) ? '-0' : v)).join(' ');
+    let c = costed.get(key);
+    if (c === undefined) {
+      const t = terms(x), e = 0.001 * s;
+      c = (t.err / e) ** 2 + (t.orient / 0.4) ** 2 + 400 * t.pen / (e * e) + 0.4 * t.reg;
+      costed.set(key, c);
+    }
+    return c;
   };
   // the whole range: a coarse grid, then a pattern search from the start and from the best grid points
   const search = () => {
@@ -680,7 +756,7 @@ function solveThumb(ctx, A, spec, obj, margin, diag, corr, label, seed = null) {
   const judge = (r) => {
     const t = terms(r.x), F = fk(ctx.bones, restFromAngles(d, t.B));
     const miss = spec.clearance ? 0 : (spec.miss ? spec.miss(F) : t.err);
-    return { r, clear: t.pen <= (1e-4 * s) ** 2, miss };
+    return { r, clear: t.pen <= (1e-4 * s) ** 2, miss, pen: t.pen };
   };
   let best, how = '';
   if (seed) {
@@ -688,6 +764,9 @@ function solveThumb(ctx, A, spec, obj, margin, diag, corr, label, seed = null) {
     // a fit that misses its own contact (the card, the phone: the mesh cannot meet it) is not searched again for a miss
     const holds = (j) => j.clear && (j.miss <= tolMiss || (seed.miss_m ?? 0) > CONTACT_TOLERANCE);
     const rank = (j) => (j.clear ? 2 : 0) + (j.miss <= tolMiss ? 1 : 0);
+    // on the same rank, the nearer contact when both are clear (by more than 0.5 mm, so that neighbouring hands keep
+    // neighbouring answers), else the smaller overlap (issue #97: a tie kept the local answer whatever it missed by)
+    const better = (a, b) => (rank(a) !== rank(b) ? rank(a) > rank(b) : a.clear ? a.miss < b.miss - 0.0005 * s : a.pen < b.pen);
     // a local search (fine steps, so neighbouring hands land on neighbouring answers) from a start: the thumb's angles
     // (the fit for this age by default) and the fit's curls of the fingers it moves
     const fromStart = (thumb, curls) => {
@@ -706,7 +785,7 @@ function solveThumb(ctx, A, spec, obj, margin, diag, corr, label, seed = null) {
       if (knots.length) { best = knots[0].r; how = ' (from the fit of the nearest age knot)'; }
       else {
         const full = judge(search());
-        if (rank(full) > rank(local)) { best = full.r; how = ' (the library fit did not hold on this hand: the whole range searched)'; }
+        if (better(full, local)) { best = full.r; how = ' (the library fit did not hold on this hand: the whole range searched)'; }
         else { best = local.r; how = ' (from the library fit; the whole range searched found nothing that holds better)'; }
       }
     }
@@ -714,10 +793,17 @@ function solveThumb(ctx, A, spec, obj, margin, diag, corr, label, seed = null) {
   const t = terms(best.x), Ff = fk(ctx.bones, restFromAngles(d, t.B));
   const base = seed ? 'the pose\'s thumb kept' : 'authored angles kept';
   const changes = THUMB_VARS.map((k, i) => (Math.abs(best.x[i] - x0[i]) >= 0.5 ? `${k} ${f1(x0[i])}->${f1(best.x[i])}` : null)).filter(Boolean);
-  movers.forEach((fn, i) => { if (Math.abs(best.x[NV + i] - 1) > 0.005) changes.push(`${fn} curl x${best.x[NV + i].toFixed(2)}`); });
+  // a mover's curl against the one the hand starts from: the library fit's where it has one (the fit's own curl is a
+  // property of the library on this mesh, said in the diagnostics), else 1 (the pose's)
+  const start = seed?.movers?.length === movers.length ? seed.movers : movers.map(() => 1), kept = [];
+  movers.forEach((fn, i) => {
+    const c = best.x[NV + i];
+    if (Math.abs(c - start[i]) > 0.005) changes.push(`${fn} curl x${c.toFixed(2)}${start[i] !== 1 ? ` (the library fit's x${start[i].toFixed(2)})` : ''}`);
+    else if (Math.abs(c - 1) > 0.005) kept.push(`${fn} curl x${c.toFixed(2)}`);
+  });
   const ang = spec.orientDeg ? `, ${spec.orientDeg(Ff)}` : '';
   const detail = `${changes.length ? changes.join(', ') : base}; contact error ${mm(t.err)} mm${ang}${how}`;
-  diag.push(`thumb solved for ${label}: ${detail}`);
+  diag.push(`thumb solved for ${label}: ${detail}${kept.length ? `; the library fit's ${kept.join(', ')} kept` : ''}`);
   if (changes.length) corr.push({ rule: 'hand-thumb', path: 'thumb', asked: label, used: 'solved', detail, error_m: t.err });
   const miss = spec.clearance ? 0 : (spec.miss ? spec.miss(Ff) : t.err), tol = CONTACT_TOLERANCE * s;
   if (miss > tol) {
@@ -824,19 +910,47 @@ function lastClearBelow(ctx, A, fn, margin) {
   return { c: lo, tip: sd(hi).distal <= 0 };
 }
 
+// the largest curl up to 1 at which the finger's distal phalanx clears the palm by the margin (null: none from 1 to 0),
+// and how deep its drawn middle phalanx then goes into the drawn palm (exact separating-axis depth, metres)
+function restOnDistal(ctx, A, fn, margin) {
+  const base = A[fn], b = FBASE[fn] + 2, k = ctx.caps[b];
+  const at = (c) => { const B = cloneA(A); B[fn] = curl(base, c); return fk(ctx.bones, restFromAngles(ctx.d, B)); };
+  const clear = (c) => { const F = at(c); return capPalm(ctx, { a: toWorld(F, b, k.a), b: toWorld(F, b, k.b), r: k.r }) - margin > 0; };
+  let hi = 1, lo = null;
+  for (let c = 1; c > -0.01; c -= 0.02) { const x = Math.max(0, c); if (clear(x)) { lo = x; break; } hi = x; }
+  if (lo === null) return null;
+  if (lo < 1) for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (clear(mid)) lo = mid; else hi = mid; }
+  const F = at(lo), cv = (bone) => convex(posedPieceVerts(ctx, F, bone), ctx.pieces[bone].tris);
+  return { c: lo, depth: Math.max(0, satDepth(cv(FBASE[fn] + 1), cv(0))) };
+}
+
 // fingers authored as folded (MCP >= 70 and PIP >= 85: the fist, the thumbs, the folded fingers of the gestures) close
 // until the fingertip rests on the palm. One whose joints all reach their limits first (a straight distal phalanx,
 // issue #81) is closed to its limits and said to have stopped there (hand-joint-limit), not to rest on the palm. One
 // already in the palm at its fold (a short, thick finger: a small child's little finger, issue #78) opens to the last
-// clear curl below its fold, where its tip meets the palm, not to the first contact from the open hand (limitFingers)
+// clear curl below its fold, where its tip meets the palm, not to the first contact from the open hand (limitFingers).
+// One with no such curl (its middle phalanx in the palm at every curl, issue #151) rests its distal phalanx on the
+// palm with its middle phalanx's overlap allowed up to FOLDED_OVERLAP_MAX, and said (hand-folded-overlap). Returns
+// those fingers, for limitFingers to leave, and the overlaps allowed, by pair of bones, for the exact check.
 function closeFolded(ctx, A, margin, diag, corr, skip) {
-  const out = [], stopped = [];
+  const out = [], stopped = [], kept = new Set(), overlaps = new Map();
   for (const fn of FINGERS) {
     if (skip.has(fn) || !(A[fn].mcp >= 70 && A[fn].pip >= 85)) continue;
-    const r = curlToContact(ctx, A, fn, null, ['mcp', 'pip', 'dip'], margin, 1, Math.max(1, limitCurl(A[fn])));
+    const r = curlToContact(ctx, A, fn, null, ['mcp', 'pip', 'dip'], margin, 1);
     if (r.start) {
       const back = lastClearBelow(ctx, A, fn, margin);
       if (back?.tip) { A[fn] = curl(A[fn], back.c); out.push(`${fn} x${back.c.toFixed(2)}`); corr.push({ rule: 'hand-folded', path: `fingers.${fn}`, asked: 1, used: +back.c.toFixed(3), detail: 'a folded finger in the palm at its fold opened until its tip rests on the palm' }); }
+      else {
+        const rest = restOnDistal(ctx, A, fn, margin);
+        if (rest && rest.depth <= FOLDED_OVERLAP_MAX * ctx.d.s) {
+          A[fn] = curl(A[fn], rest.c); kept.add(fn); overlaps.set(`${FBASE[fn] + 1}-0`, rest.depth);
+          out.push(`${fn} x${rest.c.toFixed(2)}`);
+          corr.push({ rule: 'hand-folded', path: `fingers.${fn}`, asked: 1, used: +rest.c.toFixed(3), detail: 'a folded finger in the palm at its fold opened until its tip rests on the palm' });
+          const detail = `a folded finger that cannot rest on the palm without it: its middle phalanx ${(rest.depth * 1000).toFixed(2)} mm into the palm, allowed up to ${(FOLDED_OVERLAP_MAX * ctx.d.s * 1000).toFixed(2)} mm`;
+          diag.push(`${fn}: ${detail}`);
+          corr.push({ rule: 'hand-folded-overlap', path: `fingers.${fn}`, asked: 0, used: +rest.depth.toPrecision(6), detail });
+        }
+      }
     } else if (r.by === 'limits') {
       const before = A[fn]; A[fn] = curl(before, r.c);
       const detail = `a folded finger closed to its joint limits before its tip reached the palm: x${r.c.toFixed(2)} (MCP ${f1(before.mcp)}->${f1(A[fn].mcp)}, PIP ${f1(before.pip)}->${f1(A[fn].pip)}, DIP ${f1(before.dip)}->${f1(A[fn].dip)})`;
@@ -846,6 +960,7 @@ function closeFolded(ctx, A, margin, diag, corr, skip) {
   }
   if (out.length) diag.push(`folded fingers closed onto the palm: ${out.join(', ')}`);
   if (stopped.length) diag.push(`folded fingers stopped on their joint limits before the palm: ${stopped.join(', ')}`);
+  return { kept, overlaps };
 }
 
 // fingers against the palm, then neighbouring fingers against each other
@@ -925,7 +1040,8 @@ function gripOf(d, pose, grip, diag, corr) {
     if (tiltAsked !== null) ignore('object.orientation_deg', `contact "${type}" holds no object`);
     if (Rasked !== null && type !== 'tripod') ignore('grip_radius_m', `contact "${type}" has no radius`);
     if (grip?.grip_strength !== undefined && grip?.grip_strength !== null && grip.grip_strength !== 0.5) ignore('grip_strength', `contact "${type}" wraps no object`);
-    return { type, g: null, tripodR: type === 'tripod' ? (Rasked ?? (ownData === null ? null : ownData * k)) : null };
+    return { type, g: null, tripodR: type === 'tripod' ? (Rasked ?? (ownData === null ? null : ownData * k)) : null,
+      ownObject: type !== 'tripod' || Rasked === null || Rasked === (ownData === null ? null : ownData * k) };
   }
   // the object's own size: the data's radius for the reference hand, scaled with the hand's length
   let own = ownData === null ? null : ownData * k;
@@ -945,7 +1061,9 @@ function gripOf(d, pose, grip, diag, corr) {
   if (g.object === 'plane' && Rasked !== null) ignore('grip_radius_m', 'a plane has no radius');
   g.tilt = tiltAsked ?? (g.object === 'hookbar' ? 0 : GRIP_OBJECTS.cylinderTiltDeg);
   if (tiltAsked !== null && (g.object === 'sphere' || g.object === 'plane')) ignore('object.orientation_deg', `a ${g.object} has no axis`);
-  return { type, g, R, own: g.object === 'plane' ? null : own, strength };
+  // the pose's own object: its shape, size and tilt as the pose has them (what the library's fit was measured on)
+  const ownObject = g.object === GRIP[type].object && R === own && g.tilt === (g.object === 'hookbar' ? 0 : GRIP_OBJECTS.cylinderTiltDeg);
+  return { type, g, R, own: g.object === 'plane' ? null : own, strength, ownObject };
 }
 
 function solvePose(ctx, pose, A, grip, diag, corr, fit = null) {
@@ -957,7 +1075,8 @@ function solvePose(ctx, pose, A, grip, diag, corr, fit = null) {
   const spec0 = contactSpec(ctx, type, G.tripodR ?? null);
   for (const b of (spec0?.touch ?? []).flatMap(digitBones)) for (const t of [1, 2, 3]) allow.add(`${t}-${b}`);
   if (spec0?.palmTouch) for (const t of [2, 3]) allow.add(`${t}-0`);
-  if (spec0?.fingers?.length === 2) allow.add('6-9');
+  // only the thumb's pairs: the tripod's index and middle tips (bones 6 and 9) are held to the exact check's 0.3 mm
+  // like any pair that is not a contact, here and on the drawn shells (index.js drawnOverlaps; issue #92)
   let contact = null, obj = null, thumb = null;
   for (let round = 0; round < 4; round++) {
     const margin = (0.0005 + 0.0012 * round) * d.s;
@@ -1009,8 +1128,8 @@ function solvePose(ctx, pose, A, grip, diag, corr, fit = null) {
           (c > r.c + 1e-9 ? pressed : held).push(fn);
         }
         B[fn] = curl(before, c, g.joints);
-        cs.push(`${fn} x${r.c.toFixed(2)}${r.by !== 'object' ? ` (stopped by ${r.by}${r.start ? ' at the start' : ''})` : ''}`);
-        if (r.by !== 'object') lcorr.push({ rule: 'hand-grip', path: `fingers.${fn}`, asked: 'contact', used: r.by, detail: `the finger stopped on the ${r.by} before touching the object` });
+        cs.push(`${fn} x${r.c.toFixed(2)}${r.by !== 'object' ? ` (stopped by ${r.by}${r.start ? ' at the start' : ''}${r.by === 'limits' ? ': every joint it curls at its limit, the object not reached' : ''})` : ''}`);
+        if (r.by !== 'object') lcorr.push({ rule: 'hand-grip', path: `fingers.${fn}`, asked: 'contact', used: r.by, detail: r.by === 'palm' ? 'the finger stopped on the palm before touching the object' : 'the finger curled until every joint it curls is at its limit and did not touch the object' });
       }
       const size = obj.type === 'box' ? `${mm(2 * obj.h[0])} x ${mm(2 * obj.h[1])} x ${mm(2 * obj.h[2])} mm box` : `${obj.type} of radius ${mm(G.R)} mm`;
       local.push(`grip solved on a ${size}${G.R !== G.own ? ` (the pose's own ${G.own === null ? 'none' : mm(G.own) + ' mm'})` : ''}, axis tilt ${f1(g.tilt)} deg: curl ${cs.join(', ')}${k !== 1 ? `; grip strength ${G.strength}: curl x${k.toFixed(3)} (a look, not a force${k > 1 ? `: ${pressed.length ? `${pressed.join(', ')} pressed into the object` : 'no finger pressed into the object'}${held.length ? `; ${held.join(', ')} held where the palm stops ${held.length > 1 ? 'them' : 'it'}` : ''}` : ': the fingers stand off the object'})` : ''}`);
@@ -1018,13 +1137,15 @@ function solvePose(ctx, pose, A, grip, diag, corr, fit = null) {
       contact = { type, shape: g.object === 'hookbar' ? 'cylinder' : g.object, object: obj, radius: obj.type === 'box' ? obj.h[2] : G.R, tilt_deg: g.tilt };
     }
     const gripped = new Set(g && g.object !== 'plane' ? g.fingers : []);
-    closeFolded(ctx, B, margin, local, lcorr, gripped);
-    limitFingers(ctx, B, margin, local, lcorr, gripped);
+    const folded = closeFolded(ctx, B, margin, local, lcorr, gripped);
+    limitFingers(ctx, B, margin, local, lcorr, new Set([...gripped, ...folded.kept]));
     let spec = spec0;
     if (g?.thumb && obj) spec = objectSpec(ctx, obj);
     let C = B;
     thumb = null;
-    const seed = fit ? { movers: fit.movers, miss_m: fit.miss_m, around: fit.around ?? [] } : null;
+    // the fit's miss was measured on the pose's own object: on another one (a radius, shape or tilt asked) the contact
+    // is held to the tolerance itself (issue #97)
+    const seed = fit ? { movers: fit.movers, miss_m: G.ownObject ? fit.miss_m : 0, around: fit.around ?? [] } : null;
     if (spec) { thumb = solveThumb(ctx, B, spec, obj, margin, local, lcorr, type, seed); C = thumb.B; }
     else {   // no target: only keep the thumb out of the fingers, the palm and the object
       const F = fk(ctx.bones, restFromAngles(d, B)), caps = posedCaps(ctx, F);
@@ -1038,12 +1159,14 @@ function solvePose(ctx, pose, A, grip, diag, corr, fit = null) {
       if (bad) { thumb = solveThumb(ctx, B, { error: () => 0, clearance: true }, obj, margin, local, lcorr, 'clearance (no contact target)', fit ? { movers: null, miss_m: 0 } : null); C = thumb.B; }
     }
     const F = fk(ctx.bones, restFromAngles(d, C));
-    // pairs meant to touch may overlap: the thumb's soft pads 2.2 mm on the reference hand, the tripod's index and
-    // middle tips (bones 6 and 9) only a touch (0.3 mm)
-    const pens = penetrations(ctx, F, allow, 0.0003 * d.s).filter((p) => !(p.contact && p.depth < (p.i === 6 && p.j === 9 ? 0.0003 : 0.0022) * d.s));
+    // pairs meant to touch (the thumb and what its contact meets) may overlap: its soft pads 2.2 mm on the reference
+    // hand; every other pair 0.3 mm
+    const pens = penetrations(ctx, F, allow, 0.0003 * d.s).filter((p) => !(p.contact && p.depth < 0.0022 * d.s));
+    // a folded finger's middle phalanx in the palm where closeFolded allowed it (issue #151), as deep as it allowed
+    for (let i = pens.length - 1; i >= 0; i--) { const a = folded.overlaps.get(`${pens[i].i}-${pens[i].j}`) ?? folded.overlaps.get(`${pens[i].j}-${pens[i].i}`); if (a !== undefined && pens[i].depth <= a + 1e-9) pens.splice(i, 1); }
     if (!pens.length || round === 3) {
       diag.push(...local); corr.push(...lcorr);
-      if (round > 0) { diag.push(`collision margin raised to ${mm(margin)} mm after the exact check`); corr.push({ rule: 'hand-collision-margin', path: 'pose', asked: mm(0.0005 * d.s), used: mm(margin), detail: 'the exact separating-axis check found an overlap; the pose was solved again with a larger clearance' }); }
+      if (round > 0) { diag.push(`collision margin raised to ${mm(margin)} mm after the exact check`); corr.push({ rule: 'hand-collision-margin', path: 'pose', asked: +(0.0005 * d.s).toPrecision(6), used: +margin.toPrecision(6), detail: `the exact separating-axis check found an overlap; the pose was solved again with a larger clearance (${mm(margin)} mm, from ${mm(0.0005 * d.s)} mm)` }); }
       for (const p of pens) { diag.push(`could not clear: ${p.a} and ${p.b} overlap by ${mm(p.depth)} mm`); corr.push({ rule: 'hand-collision', path: `${p.a}+${p.b}`, asked: 0, used: p.depth, detail: 'overlap left after the solver' }); }
       return { angles: C, contact, allow: [...allow], thumb };
     }
@@ -1161,6 +1284,8 @@ export function poseHash(pose) {
 // its own child weight, interpolated: { thumb, movers, miss_m (scaled to the reference hand's length, as
 // CONTACT_TOLERANCE is), changed, detail }.
 export function poseFit(pose, d) {
+  if (FIT.error) throw new Error(`hands/fit.js could not be loaded (${FIT.error.message.split('\n')[0]}): run node tools/fit_hand_poses.mjs to write it`);
+  const POSE_FIT = FIT.table;
   const f = pose && typeof pose.id === 'string' && Object.hasOwn(POSE_FIT, pose.id) ? POSE_FIT[pose.id] : null;
   if (!f || f.source !== poseHash(pose)) return null;
   const K = f.knots, w = d?.factors?.childWeight ?? 0;

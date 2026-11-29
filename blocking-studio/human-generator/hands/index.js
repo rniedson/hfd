@@ -8,7 +8,8 @@
 //
 // The wrist interface: the hand's base is the forearm's six-point wrist ring { w, f, b } at y = 0, exactly (see
 // wristRing); the pivot is the origin and never moves; the connector (levels 0 and 1) closes the joint for wrist
-// flexion -70..+70 and deviation -20..+30 degrees.
+// flexion -70..+70 and deviation -20..+30 degrees where it can: on a ring too deep for its narrower side level 0's
+// collar cannot hold the forearm's end, and buildHand says by how much ('hand-wrist-open', issue #93).
 //
 // Levels of detail and modes (HAND_LEVELS has the measured counts):
 //   level 0  'articulated' (mode A: 16 bones, the bind mesh plus rest rotations) or 'preset' (mode B: the same mesh
@@ -348,7 +349,8 @@ const DIGIT_OF_BONE = (b) => (b === 0 ? 'palm' : rig.DIGITS[Math.floor((b - 1) /
 const SHELL_DIGITS = { L1_Palm: ['palm'], L1_Thumb: ['thumb'], L1_Index: ['index'], L1_Middle: ['middle'], L1_Ring: ['ring'], L1_Pinky: ['pinky'],
   L2_Main: ['palm', 'index', 'middle', 'ring', 'pinky'], L2_Thumb: ['thumb'],
   L3_Main: ['palm', 'index', 'middle', 'ring', 'pinky'], L3_Thumb: ['thumb'] };
-function drawnOverlaps(solved, level, variant, d, positions, index, pieces) {
+// Exported for the tests, which hand it a moved shell and the solve's allow list as { allow } (issue #92).
+export function drawnOverlaps(solved, level, variant, d, positions, index, pieces) {
   if (!PALM_SHELL[level]) return [];
   let byLevel = DRAWN.get(solved);
   if (!byLevel) { byLevel = new Map(); DRAWN.set(solved, byLevel); }
@@ -491,7 +493,8 @@ export function buildHand(args = {}) {
   // what it was given changes nothing that a later build of the same solve returns (issue #91)
   const contact = ownCopy(L ? mirrorContact(solved.contact) : solved.contact);
   const wrist = { ring: wristRing(d.ring, side), pivot: [0, 0, 0], axes: { x: [L ? -1 : 1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] } };
-  const base = { ok: true, side, pose: poseObj.id, mode: ml.mode, level: ml.level, angles, contact, wrist, diagnostics, corrections: ownCopy(solved.corrections),
+  // what the dimensions cut to fit (a finger width the palm leaves no room for) is a correction too, before the solve's
+  const base = { ok: true, side, pose: poseObj.id, mode: ml.mode, level: ml.level, angles, contact, wrist, diagnostics, corrections: [...ownCopy(d.limits), ...ownCopy(solved.corrections)],
     dims: { length: d.L, palm_width: d.W, ring: { ...d.ring }, key: d.key } };
 
   if (ml.level === 4) return { ...base, positions: [], index: [], boneIndex: [], bones: [], pieces: [], triangles: 0, vertices: 0 };
@@ -508,6 +511,13 @@ export function buildHand(args = {}) {
       positions = mesh0.posePositions(m, bind, solved.rest); index = m.index.slice(); boneIndex = new Array(positions.length / 3).fill(0);
       bones = [{ name: 'Hand' + sfx, parent: null, parentIndex: -1, head: [0, 0, 0], bind: rig.quat.id(), rest: rig.quat.id() }];
       pieces = pieces.map((p) => ({ ...p, bone: 'Hand' + sfx }));
+    }
+    // the forearm's end ring leaving the collar somewhere in the wrist's range (mesh0.js, the connector): said, with
+    // how far, once the ring is out; a margin missed with the ring still inside is not (issue #93)
+    if (m.wrist.excess > 0) {
+      const r = d.ring, detail = `level 0: the forearm's end ring leaves the wrist connector by ${(m.wrist.excess * 1000).toFixed(2)} mm at flexion ${m.wrist.at.flexion} and deviation ${m.wrist.at.deviation} degrees; the ring (w/f/b ${[r.w, r.f, r.b].map((x) => (x * 1000).toFixed(1)).join('/')} mm) is too deep for its narrower side for the collar to hold it over flexion -70..70 and deviation -20..30 (the mesh is as fitted)`;
+      diagnostics.push(detail);
+      base.corrections.push({ rule: 'hand-wrist-open', path: 'wrist', asked: 0, used: +m.wrist.excess.toPrecision(6), detail });
     }
   } else {
     const mod = LOWER[ml.level].mod;

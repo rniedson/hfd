@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import * as gen from '../generator.js';
 import * as H from '../hands/index.js';
 import { getPose } from '../hands/poses.js';
+import { DEFAULT_HANDS, completeHands, handOptionsOf, handVariantError, HAND_VARIANTS } from '../editor_hands.js';
 
 const { generate, presetDNA, dnaFromId } = gen;
 const WOMAN = dnaFromId('F_H05_C04');
@@ -110,6 +111,76 @@ test('a mirror with both sides given keeps the source side and says, in notes, w
   assert.deepEqual(accepted(H.buildHands(spec, { level: 1 }), 'buildHands').notes, v.notes);
   const c = accepted(generate(WOMAN, { hands: spec }), 'generate()');
   assert.equal(c.hands.left.pose, 'HP07'); assert.ok(c.hands.notes.includes(v.notes[0]), JSON.stringify(c.hands.notes));
+});
+
+test('the editor completes a block it is handed: a mirror\'s copied side, a grip radius, mode, level and mirror (#96)', () => {
+  // index.html keeps the block __hg.setHands or &hands= gives it, and its controls read every field of it: a copied
+  // side left out threw in refreshSliders (hands.left.grip_radius_m), a side with only a pose showed "NaN mm", and a
+  // block with no mode or level sent no level 1 variant
+  const page = readFileSync(fileURLToPath(new URL('../index.html', import.meta.url)), 'utf8');
+  assert.match(page, /setHands: \(spec, variant\) => \{ const done = setHands\(\(\) => \{ hands = completeHands\(spec\);/, '__hg.setHands completes');
+  assert.match(page, /hands = completeHands\(\{ \.\.\.hands, \.\.\.JSON\.parse\(q\.get\('hands'\)\) \}\)/, '&hands= completes');
+  assert.match(page, /const handOptions = \(\) => handOptionsOf\(hands, handVariant\);/);
+  const blocks = {
+    'right_to_left, the left left out (the issue\'s)': { mode: null, level: null, mirror: 'right_to_left', right: { pose: 'HP05', grip_radius_m: null } },
+    'left_to_right, the right left out': { mirror: 'left_to_right', left: { pose: 'HP07', grip_radius_m: 0.02 } },
+    'only the poses': { left: { pose: 'HP05' }, right: { pose: 'HP05' } },
+    '&hands={"left":{"pose":"HP05"}} over the default block': { ...clone(DEFAULT_HANDS), left: { pose: 'HP05' } },
+    'a mode and controls, the copied side given': { mode: 'preset', mirror: 'right_to_left', left: { pose: 'HP02' }, right: { pose: 'HP06', grip_strength: 0.5, thumb: { flexion: 0.2 } } },
+  };
+  for (const [what, spec] of Object.entries(blocks)) {
+    const before = clone(spec), done = completeHands(spec);
+    assert.deepEqual(spec, before, `${what}: the block handed is not changed`);
+    for (const k of ['mode', 'level', 'mirror']) assert.ok(k in done, `${what}: ${k}`);
+    for (const side of ['left', 'right']) {
+      assert.equal(typeof done[side]?.pose, 'string', `${what}: ${side}.pose`);
+      assert.ok(done[side].grip_radius_m === null || Number.isFinite(done[side].grip_radius_m), `${what}: ${side}.grip_radius_m ${done[side].grip_radius_m}`);
+    }
+    for (const [k, v] of Object.entries(spec)) {   // what was given is kept as given; a side only gains a grip radius
+      if (k === 'left' || k === 'right') assert.deepEqual(done[k], { grip_radius_m: null, ...v }, `${what}: ${k}`);
+      else assert.deepEqual(done[k], v, `${what}: ${k}`);
+    }
+    // the same hands are built from the block given and from the completed one, and the variant asked is the one built
+    const a = accepted(generate(WOMAN, { hands: spec }), `${what}: given`), b = accepted(generate(WOMAN, { hands: done }), `${what}: completed`);
+    for (const k of ['level', 'mode', 'mirror']) assert.equal(b.hands[k], a.hands[k], `${what}: ${k}`);
+    for (const side of ['left', 'right']) {
+      for (const k of ['pose', 'triangles']) assert.equal(b.hands[side][k], a.hands[side][k], `${what}: ${side}.${k}`);
+      assert.deepEqual(b.hands[side].angles, a.hands[side].angles, `${what}: ${side} angles`);
+    }
+    if (b.hands.level === 1) for (const variant of ['budget', 'readable']) {
+      assert.equal(accepted(generate(WOMAN, handOptionsOf(done, variant)), `${what}: ${variant}`).hands.variant, variant, `${what}: the variant asked`);
+    }
+  }
+  // a copied side left out becomes a copy of the source side, not the source itself
+  const r = completeHands(blocks['right_to_left, the left left out (the issue\'s)']);
+  assert.deepEqual(r.left, r.right); assert.notEqual(r.left, r.right);
+  // nothing is repaired: a block the validator refuses comes back as given, and the generator still refuses it
+  for (const bad of [{ right: { pose: 'HP05' } }, { mirror: 'none', left: { pose: 'HP05' } }, { left: { pose: 'HP25' }, right: R() }]) {
+    assert.deepEqual(completeHands(bad), bad);
+    assert.equal(generate(WOMAN, { hands: completeHands(bad) }).ok, false, JSON.stringify(bad));
+  }
+});
+
+test('the editor keeps a level 1 variant only when it is one, at every level: ?hands={"level":0}&handVariant=foo (#97)', () => {
+  // the variant is sent only at level 1, so at level 0 the generator accepted "foo" (not sent) and the page kept it;
+  // every later change to level 1 or auto was then refused (ENUM handVariant), and the buttons that set a valid
+  // variant are disabled off level 1
+  const page = readFileSync(fileURLToPath(new URL('../index.html', import.meta.url)), 'utf8');
+  assert.match(page, /const bad = handVariantError\(handVariant\), c = bad \? \{ ok: false, errors: \[bad\] \} : gen\(dna\);/, 'setHands checks the variant');
+  assert.match(page, /if \(handVariantError\(handVariant\) \|\| !gen\(dna\)\.ok\) \{ hands = before; handVariant = variant; \}/, '&handVariant= is checked');
+  const level0 = completeHands({ ...clone(DEFAULT_HANDS), level: 0 });
+  assert.equal(generate(WOMAN, handOptionsOf(level0, 'foo')).ok, true, 'level 0 sends no variant: the generator alone cannot refuse it');
+  assert.deepEqual(HAND_VARIANTS, Object.keys(H.HAND_LEVELS.find((l) => l.level === 1).variants));
+  // the page's check and the generator's at level 1 agree, variant by variant
+  const level1 = completeHands({ ...clone(DEFAULT_HANDS), level: 1 });
+  for (const v of [...HAND_VARIANTS, null, 'foo', '', 'Budget', 1, 2n, {}, []]) {
+    const c = generate(WOMAN, handOptionsOf(level1, v)), e = handVariantError(v), shown = typeof v === 'bigint' ? `${v}n` : JSON.stringify(v);
+    assert.equal(e === null, c.ok, `${shown}: the page ${e ? 'refuses' : 'keeps'} it, the generator ${c.ok ? 'builds' : 'refuses'} it`);
+    if (e) {
+      const g = c.errors.find((x) => x.path === 'handVariant');
+      assert.deepEqual([e.code, e.path, e.message], [g.code, g.path, g.message], `${shown}: the generator's own error`);
+    }
+  }
 });
 
 test('NaN, Infinity and BigInt are named in the messages, never shown as null, and never throw', () => {
@@ -232,10 +303,15 @@ test('blendHands refuses two hands built on different bodies (BLEND_INCOMPATIBLE
   // a hand-level control changes the dimensions too
   const big = accepted(H.buildHand({ pose: 'HP06', level: 1, controls: { size: 0.9 } }), 'size 0.9');
   assert.deepEqual(H.blendHands(a, big, 0.5).errors.map((e) => `${e.code} ${e.path}`), ['BLEND_INCOMPATIBLE body']);
-  // one body: blended, and the wrist record is the base's
+  // one body: blended, every coordinate of the half-way frame the mean of the two hands' (84 of its 141 differ between
+  // the two poses on 2026-11-28), and the wrist record is the base's: its six ring points are the frame's first six
+  // vertices
   const c = accepted(H.buildHand({ pose: 'HP06', level: 1 }), 'HP06 reference');
   const m = accepted(H.blendHands(a, c, 0.5), 'one body');
-  for (let a3 = 0; a3 < 3; a3++) assert.ok(Math.abs(m.wrist.ring[0][a3] - m.positions[a3]) < 1e-12, 'the wrist record matches the base');
+  assert.equal(m.positions.length, a.positions.length);
+  let off = 0; m.positions.forEach((v, i) => { off = Math.max(off, Math.abs(v - (a.positions[i] + c.positions[i]) / 2)); });
+  assert.ok(off < 1e-12, `the half-way frame is ${off} m from the mean of the two hands`);
+  for (let k = 0; k < 6; k++) for (let a3 = 0; a3 < 3; a3++) assert.ok(Math.abs(m.wrist.ring[k][a3] - m.positions[3 * k + a3]) < 1e-12, `the wrist record's point ${k} matches vertex ${k}`);
   // something that is not a built hand is refused, not thrown
   assert.deepEqual(H.blendHands({ ok: true }, a, 0.5).errors.map((e) => e.code), ['TYPE']);
 });
@@ -362,9 +438,14 @@ test('buildHands names, in the errors of buildHand, paths that exist in the Hand
   // through buildHands: a body that cannot be a hand names the option it came from, for the side it was given
   assert.deepEqual(codes(H.buildHands(both(), { bodyRight: { length: 1e200 }, level: 3 })), ['hands RANGE opts.bodyRight.length']);
   assert.deepEqual(codes(H.buildHands(both(), { body: { length: '0.18' }, level: 3 })), ['hands TYPE opts.body.length', 'hands TYPE opts.body.length']);
-  // and every path of a refused block is one the block can have
+  // a block that validateHands refuses never reaches buildHand: buildHands returns validateHands' own errors, every
+  // one of them and unchanged, each at a path the block can have. So the pose, controls and grip branches of the
+  // mapping are not reached through buildHands (buildHand checks those fields after validateHands has): the table of
+  // handDnaPath above is what checks them; through buildHands only the body's branch is, by the two lines above
   const top = ['', 'mode', 'level', 'size', 'palm_width', 'finger_length', 'finger_thickness', 'dominant_hand', 'mirror', 'left', 'right'];
-  const r = H.buildHands({ size: 2, left: { pose: 'HP06', grip_radius_m: -1, fingers: { index: { curl: 3 } } }, right: { pose: 'HP99', object: { shape: 'cone' } } });
-  assert.equal(r.ok, false);
+  const block = { size: 2, left: { pose: 'HP06', grip_radius_m: -1, fingers: { index: { curl: 3 } } }, right: { pose: 'HP99', object: { shape: 'cone' } } };
+  const r = H.buildHands(block), v = H.validateHands(block);
+  assert.equal(r.ok, false); assert.equal(v.ok, false);
+  assert.deepEqual(r.errors.map((e) => `${e.code} ${e.path}`), v.errors.map((e) => `${e.code} ${e.path}`), 'the paths of validateHands, unchanged');
   for (const e of r.errors) assert.ok(top.includes(e.path.split('.')[0]) && !/(^|\.)(grip|controls)(\.|$)/.test(e.path), e.path);
 });
