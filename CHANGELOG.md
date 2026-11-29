@@ -36,9 +36,10 @@ All notable changes to this project are listed here. The format follows
   plugin beside a link (or a link beside the plugin), and an `hfd` marketplace added from somewhere else.
   `tools/check_repo.py` checks that both manifests carry the latest version in this file (tested in
   `tools/tests/test_plugin_manifests.py`).
-- Showcases (#70): a "Showcases" section in both READMEs, after "Why use it", and `docs/showcases/` with two cases
-  told from their records (the request, the steps and credits, what was learned, what changed in the skill): the kung
-  fu demo of 2026-11-26 and the price check measured in tokens on 2026-11-27.
+- Showcases (#70): a "Showcases" section in both READMEs, after "Why use it", and `docs/showcases/` with a case
+  told from its record (the request, the steps and credits, what was learned, what changed in the skill): the price
+  check measured in tokens on 2026-11-27. The kung fu case of 2026-11-26 was taken out before the release, on the
+  maintainer's decision; the demo itself stays in `docs/demo/`.
 - `tools/check_repo.py` checks the language line in the header of both READMEs (the first 40 lines): the current
   language in bold and without a link, and a link to each other README that exists (#68). A new language is one more
   entry in `READMES` and one more file. Tested in `tools/tests/test_readme_languages.py`.
@@ -70,9 +71,15 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
+- Blocking studio, hands (#76, the maintainer's decision): the README's limits say what the drawn-shell check cannot
+  see, a digit drawn under the palm's surface for most of its length, with the numbers measured on #76.
 - Blocking studio, hands (#141, the maintainer's decision on #52): level 1's default hand variant is `readable`
   (70 triangles a hand), not `budget` (40); the character at level of detail 1 has 532 triangles, not 472, and
   its topology version is 3. `handVariant: 'budget'` still gives the 40-triangle hand.
+- Blocking studio, hands (#142, the maintainer's decision on #52): hand level 3 has a thumb, level 2's tetrahedron,
+  so it has 16 triangles and 12 vertices, not 12 and 8, and the character with level 3 hands has 424 triangles. Its
+  drawn shells are checked against each other like levels 1 and 2. Its bounding box now stays within 0.167 of the
+  hand's length of level 0's, against 0.386 without the thumb.
 - Both READMEs are shorter (from about 780 lines to about 130): what the skill does, why, how to install it, what is
   in the repository, and the disclaimer. The rest moved, word for word, to where it belongs: the five examples to
   `docs/examples.md` (the site's Examples page now comes from there), the quality and security results to

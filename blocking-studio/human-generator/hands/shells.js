@@ -1,5 +1,5 @@
 // shells.js - the drawn shells of a lower level of detail checked against each other. The solver's exact test
-// (rig.penetrations) runs on level 0's convex pieces; levels 1 and 2 draw other shapes from the same skeleton (wedges,
+// (rig.penetrations) runs on level 0's convex pieces; levels 1 to 3 draw other shapes from the same skeleton (wedges,
 // tubes, one finger mass), which can go into each other where level 0's pieces do not. So these are checked on what is
 // drawn: every vertex of a shell and samples along its edges against every other shell, inside by the winding number,
 // the depth the distance to that shell's surface.

@@ -61,8 +61,9 @@ Uma luta de 10 s feita assim: quatro imagens para escolher o visual (0,48 crédi
 Requisitos: Claude Code e/ou Codex, Python 3.9+. Para gerar, uma conta no Higgsfield.
 
 **1. Instale a skill** onde for usar. O `install.sh` faz o link da `higgsfield-director/` na pasta de skills do
-agente, pergunta quando os dois agentes estão instalados, nunca sobrescreve e diz como tirar o link (`--dry-run`
-mostra o que ele faria).
+projeto (`.claude/skills/` ou `.agents/skills/`), e ela só carrega nesse projeto; todas as sessões só a recebem com
+`--scope user`. Ele pergunta quando os dois agentes estão instalados, nunca sobrescreve e diz como tirar o link
+(`--dry-run` mostra o que ele faria).
 
 ```bash
 git clone https://github.com/rniedson/hfd.git
@@ -71,10 +72,11 @@ cd /caminho/do/projeto
 "$H/install.sh"
 ```
 
-Ou como plugin (use o plugin ou o link, não os dois):
+Ou como plugin (use o plugin ou o link, não os dois). O do Claude Code, para este projeto; o do Codex carrega em
+todas as sessões do Codex:
 
 ```bash
-claude plugin marketplace add rniedson/hfd && claude plugin install higgsfield-director@hfd
+claude plugin marketplace add rniedson/hfd --scope project && claude plugin install higgsfield-director@hfd --scope project
 codex plugin marketplace add rniedson/hfd && codex plugin add higgsfield-director@hfd
 ```
 

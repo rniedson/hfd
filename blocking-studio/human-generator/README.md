@@ -264,7 +264,7 @@ The whole character at each hand level (measured, `CHARACTER_TRIANGLES`):
 | 1 'readable' (the default) | 70 | 532 |
 | 1 'budget' | 40 | 472 |
 | 2 | 20 | 432 |
-| 3 | 12 | 416 |
+| 3 | 16 | 424 |
 | 4 (no hand: each forearm closed by 4) | 0 | 400 |
 
 Until the hands, level 1 had 412: 20 triangles for two placeholder hands (a closed tube each). The body's other levels
@@ -286,7 +286,7 @@ is no hand). Nothing is stored per character: the same DNA and the same hands gi
 | 1 | B `preset`, variant `budget` | 1 | 40 | 32 | a palm and five rigid digits, baked from the same solved skeleton |
 | 1 | B `preset`, variant `readable` (default) | 1 | 70 | 47 | the same with bent fingers: tells the 24 poses apart (below) |
 | 2 | C `simplified` | 1 | 20 | 14 | the four fingers in one volume, the thumb apart |
-| 3 | C `simplified` | 1 | 12 | 8 | a mitten |
+| 3 | C `simplified` | 1 | 16 | 12 | a mitten, the thumb apart (level 2's thumb; the maintainer's decision on #52) |
 | 4 | none | 0 | 0 | 0 | no hand: the forearm's end is closed |
 
 - **One topology a level.** The index is the same for every pose, size, age, side and control; poses move vertices
@@ -445,6 +445,14 @@ shorter, thicker fingers, eased to the adult's by 14 years), and age is not frai
   `CONTACT_TOLERANCE`), the hand is built as close as the solver gets and says so: `hand-contact-missed`, with the
   distance. On the reference hand at level 0, 7 of the 24 poses miss: HP04, HP07, HP12, HP19, HP21, HP22 and HP24
   (2026-11-28). The test "a contact the mesh cannot meet is said ..." prints the misses on its four bodies.
+- **What the drawn-shell check cannot see.** Levels 1 to 3 draw a digit from inside the palm (or the finger mass), and
+  the check of their drawn shells (`hands/shells.js`) does not count a digit's base ring against the palm, nor what
+  stays inside it before the digit first leaves. So a digit that runs under the palm's surface for most of its length
+  and comes out near its end is not reported. Hands as built do this by design: measured at 4709b15 on 288 hands (the
+  24 poses on four bodies, level 1 'budget' and 'readable', level 2), a digit lies over 0.3 mm under the palm's
+  surface past half way along it in 283 pairs, up to 11.02 mm (level 2, HP16, the thumb under the palm for 0.85 of its
+  length). Collisions are kept out by level 0's pieces, which the solver tests exactly; the drawn shells are a second
+  look, not the guarantee. The maintainer's decision on #76.
 - **The cost**, as the CPU test of `tests/test_generator.mjs` prints it (100 characters of the adult grid; `node
   --expose-gc --test --test-name-pattern="performance" tests/test_generator.mjs`), in ms a character:
 
@@ -535,7 +543,7 @@ the adult grid of 200 and 14 invalid DNAs.
 | the A/B pairs | each pair differs only in the channel it names; what moves and what stays is checked piece by piece |
 | age | proportions of the age, no jump at a stage boundary or at 18, the gates for minors measured on the mesh, age without frailty, an infant resting on the floor |
 | nothing silent | the seed changes nothing; what is checked is what is built; every overlap and every value not used as given is a correction |
-| the hands (`test_hands.mjs`) | one topology a level; the wrist ring, the pivot and the connector; collisions by an exact separating-axis check; closed shells and no jump between levels; mirroring, blending, controls, grips; the Hand DNA and its refusals; the triangles, the forearms on the 52 cases, every pose at every level, the thigh, the infant's pose, mode A's bones and their axes, the corrections, the defaults, levels 1 to 3 built for each body, the library's fit, neighbouring thumbs, the contacts missed, the drawn shells of levels 1 and 2, the budget |
+| the hands (`test_hands.mjs`) | one topology a level; the wrist ring, the pivot and the connector; collisions by an exact separating-axis check; closed shells and no jump between levels; mirroring, blending, controls, grips; the Hand DNA and its refusals; the triangles, the forearms on the 52 cases, every pose at every level, the thigh, the infant's pose, mode A's bones and their axes, the corrections, the defaults, levels 1 to 3 built for each body, the library's fit, neighbouring thumbs, the contacts missed, the drawn shells of levels 1 to 3, the budget |
 
 **Not covered:** performance on the GPU (one draw call a character is by construction, not a measurement), export to
 GLB or FBX and reimport, compatibility between the body's levels of detail (only one exists), animation and inverse

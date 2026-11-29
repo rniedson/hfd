@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Higgsfield Director PRO: link the skill into Claude Code or Codex. Plain bash; nothing is installed or overwritten.
 #
-#   ./install.sh                     from a clone: detect the agent, pick the scope, link the skill
+#   ./install.sh                     from a clone: detect the agent, link the skill into this project
 #   curl -fsSL https://raw.githubusercontent.com/rniedson/hfd/main/install.sh | bash
 #                                    the same, cloning the repository first (into ~/hfd, or --dir)
 #
 # Options:
 #   --agent claude|codex   the agent, when both are installed or to skip the detection
-#   --scope project|user   Claude Code only: this project's .claude/skills/, or ~/.claude/skills/ for every session
-#   --project DIR          the project for --scope project (default: the current folder)
+#   --scope project|user   project (the default): .claude/skills/ (Claude Code) or .agents/skills/ (Codex) in the
+#                          project; user: the same folders in your home, loaded by every session, only when asked
+#   --project DIR          the project (default: the current folder; never your home folder)
 #   --dir DIR              where to clone when the script does not run from a clone (default: $HFD_HOME or ~/hfd)
 #   --plugin               install it as a plugin instead, with the agent's own command and the clone's manifests
 #   --yes                  ask nothing: take the defaults, and stop where a choice is needed
@@ -23,7 +24,7 @@ PLUGIN_ID="$NAME@$MARKET"
 AGENT="" SCOPE="" PROJECT="$PWD" CLONE_DIR="${HFD_HOME:-$HOME/hfd}" PLUGIN=0 YES=0 DRY=0
 
 die() { echo "install.sh: $*" >&2; exit 1; }
-usage() { sed -n '2,16p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,17p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -92,11 +93,34 @@ if [ -z "$AGENT" ]; then
   fi
 fi
 
-# 3. The scope, the link's place, and the agent's plugin manifest in the clone.
+# 3. The scope: this project, unless every session is asked for (--scope user, or u at the question). What is linked
+#    for every session loads in every session, so it is never the default.
+PROJECT="$(cd "$PROJECT" 2>/dev/null && pwd -P)" || die "no such project folder"
+NOT_PLUGIN_EVERYWHERE="a Codex plugin loads in every Codex session: say so with --scope user, or link the skill for this project without --plugin"
+if [ "$AGENT" = codex ] && [ "$PLUGIN" = 1 ] && [ "$SCOPE" != user ]; then
+  # Codex keeps its plugins in ~/.codex/config.toml: a plugin is there for every session or not at all.
+  [ -z "$SCOPE" ] || die "$NOT_PLUGIN_EVERYWHERE"
+  case "$(ask 'A Codex plugin loads in every Codex session. Install it for every session? [y/N]' n)" in
+    y|Y|yes) SCOPE=user ;;
+    *) die "$NOT_PLUGIN_EVERYWHERE" ;;
+  esac
+fi
+if [ -z "$SCOPE" ]; then
+  case "$(ask "Link the skill for this project only (p, $PROJECT) or for every session (u)? [p/u, default p]" project)" in
+    p|P|project) SCOPE=project ;;
+    u|U|user) SCOPE=user ;;
+    *) die "answer p (this project) or u (every session), or use --scope" ;;
+  esac
+fi
+# In the home folder, a project's skills folder is every session's skills folder.
+if [ "$SCOPE" = project ] && [ "$PROJECT" = "$(cd "$HOME" 2>/dev/null && pwd -P)" ]; then
+  die "$PROJECT is your home folder, where a project's skills load in every session: run this from the project's folder or name it with --project DIR (or use --scope user, if every session is what you want)"
+fi
+
+# 4. The link's place, and the agent's plugin manifest in the clone.
 if [ "$AGENT" = codex ]; then
-  [ -z "$SCOPE" ] || [ "$SCOPE" = user ] || die "Codex reads skills from ~/.agents/skills/ only: --scope user"
-  SCOPE=user
-  DEST="$HOME/.agents/skills/$NAME"
+  # Codex reads a project's skills from .agents/skills/, in the folder it starts in and up to the repository's root.
+  if [ "$SCOPE" = project ]; then DEST="$PROJECT/.agents/skills/$NAME"; else DEST="$HOME/.agents/skills/$NAME"; fi
   LABEL="Codex"
   CONNECT="codex mcp add higgsfield --url https://mcp.higgsfield.ai/mcp, then codex mcp login higgsfield"
   MANIFEST="$ROOT/.codex-plugin/plugin.json"
@@ -104,15 +128,6 @@ if [ "$AGENT" = codex ]; then
   REMOVE_PLUGIN="codex plugin remove $PLUGIN_ID, then codex plugin marketplace remove $MARKET"
   UPDATE_PLUGIN="git -C \"$ROOT\" pull, then codex plugin add $PLUGIN_ID again (Codex keeps a copy)"
 else
-  PROJECT="$(cd "$PROJECT" 2>/dev/null && pwd -P)" || die "no such project folder"
-  if [ -z "$SCOPE" ]; then
-    if [ -d "$PROJECT/.claude" ]; then default=project; else default=user; fi
-    case "$(ask "Link the skill for this project only (p, $PROJECT) or for every Claude Code session (u)? [p/u, default ${default:0:1}]" "$default")" in
-      p|project) SCOPE=project ;;
-      u|user) SCOPE=user ;;
-      *) die "answer p (this project) or u (every session), or use --scope" ;;
-    esac
-  fi
   if [ "$SCOPE" = project ]; then DEST="$PROJECT/.claude/skills/$NAME"; else DEST="$HOME/.claude/skills/$NAME"; fi
   LABEL="Claude Code"
   CONNECT="enable the Higgsfield connector on claude.ai, then open a new session"
@@ -148,7 +163,7 @@ $out"
 }
 
 if [ "$PLUGIN" = 1 ]; then
-  # 4. The plugin, through the agent's own command: never over a link that is already there.
+  # 5. The plugin, through the agent's own command: never over a link that is already there.
   has_manifest || die "$MANIFEST is missing: this clone predates the plugin manifests (git -C \"$ROOT\" pull), or install without --plugin"
   if [ -L "$DEST" ] || [ -e "$DEST" ]; then
     die "the skill is already linked at $DEST; a plugin too would load it twice (remove the link first: rm \"$DEST\")"
@@ -175,7 +190,7 @@ if [ "$PLUGIN" = 1 ]; then
     STATE="installed"
   fi
 else
-  # 4. The link: never over something that is already there, nor beside the plugin.
+  # 5. The link: never over something that is already there, nor beside the plugin.
   if plugin_installed; then
     die "$PLUGIN_ID is already installed as a plugin ($INSTALLED); a link too would load the skill twice (keep the plugin, or remove it first: $REMOVE_PLUGIN)"
   fi
@@ -193,7 +208,7 @@ else
   fi
 fi
 
-# 5. What was done, and how to undo it.
+# 6. What was done, and how to undo it.
 if [ "$SCOPE" = project ]; then where="project ($PROJECT)"; else where="user (every session)"; fi
 echo "Higgsfield Director PRO: install"
 echo
