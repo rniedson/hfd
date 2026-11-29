@@ -358,9 +358,12 @@ level 2); `handVariant` at a level other than 1, or a variant that does not exis
 - **The direct API** (`hands/index.js`) never throws on what it is handed: `buildHand` refuses an unknown argument or
   body key (`UNKNOWN_KEY`), a body outside `HAND_BODY_RANGE` (hand length 0.02..0.45 m, wrist-ring half-sizes
   0.0015..0.08 m: `RANGE` at `body.length`, `body.ring.w`, ...) and a malformed pose object (`INVALID_POSE`);
-  `blendHands` refuses two hands of different bodies or hand-level controls (`BLEND_INCOMPATIBLE`, path `body`);
-  `buildHands` names DNA paths (`size`, `right.grip_radius_m`; a body's: `opts.bodyRight.length`). `POSES`,
-  `HAND_MODES`, `MIRROR_MODES`, `OBJECT_SHAPES` and `HAND_POSE_LIBRARY` are frozen.
+  `blendHands` refuses two hands of different bodies or hand-level controls (`BLEND_INCOMPATIBLE`, path `body`), and
+  two whose vertices, bones or angles do not match (paths `positions`, `bones`, `angles`); `buildHands` names DNA
+  paths (`size`, `right.grip_radius_m`; a body's: `opts.bodyRight.length`). `buildHand` takes null or undefined as the
+  default for each of its own arguments and body keys, and at level 4 solves nothing (`angles` and `contact` null;
+  each control or grip value given, and a pose other than HP01, is `hand-control-ignored` with its value). `POSES`,
+  `HAND_MODES`, `MIRROR_MODES`, `OBJECT_SHAPES`, `HAND_LEVELS`, `BONE_NAMES` and `HAND_POSE_LIBRARY` are frozen.
 
 ### Controls and grips
 

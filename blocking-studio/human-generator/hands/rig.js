@@ -48,12 +48,13 @@ export const REF_LENGTH = 0.184;                              // the design's re
 export const REF_RING = { w: 0.021, f: 0.030, b: 0.030 };    // the design's reference wrist ring (a PROPOSAL, about the
                                                               // mean of the generator's adult presets: 22.2/31.2 and 19.2/27.2 mm)
 export const REFERENCE_BODY = { length: REF_LENGTH, ring: REF_RING, months: 360, fem: 0, fat: 0 };
-export const FINGERS = ['index', 'middle', 'ring', 'pinky'];
-export const DIGITS = ['thumb', ...FINGERS];
+// the names other modules check against (index.js validates finger keys with them): frozen
+export const FINGERS = Object.freeze(['index', 'middle', 'ring', 'pinky']);
+export const DIGITS = Object.freeze(['thumb', ...FINGERS]);
 const CAP = { thumb: 'Thumb', index: 'Index', middle: 'Middle', ring: 'Ring', pinky: 'Pinky' };
-export const BONE_NAMES = ['Hand', ...DIGITS.flatMap((f) => [1, 2, 3].map((k) => `${CAP[f]}_0${k}`))];
-export const BONE_PARENTS = BONE_NAMES.map((n, i) => (i === 0 ? -1 : (i - 1) % 3 === 0 ? 0 : i - 1));
-export const DIGIT_BONES = { thumb: [1, 2, 3], index: [4, 5, 6], middle: [7, 8, 9], ring: [10, 11, 12], pinky: [13, 14, 15] };
+export const BONE_NAMES = Object.freeze(['Hand', ...DIGITS.flatMap((f) => [1, 2, 3].map((k) => `${CAP[f]}_0${k}`))]);
+export const BONE_PARENTS = Object.freeze(BONE_NAMES.map((n, i) => (i === 0 ? -1 : (i - 1) % 3 === 0 ? 0 : i - 1)));
+export const DIGIT_BONES = Object.freeze(Object.fromEntries(Object.entries({ thumb: [1, 2, 3], index: [4, 5, 6], middle: [7, 8, 9], ring: [10, 11, 12], pinky: [13, 14, 15] }).map(([k, v]) => [k, Object.freeze(v)])));
 const FBASE = { index: 4, middle: 7, ring: 10, pinky: 13 };
 
 // Proportions, fractions of the hand length L (proposals chosen while designing this system, not measured).

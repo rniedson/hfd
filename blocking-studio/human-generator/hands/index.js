@@ -53,8 +53,9 @@ import * as mesh1 from './mesh1.js';
 import * as mesh2 from './mesh2.js';
 import * as mesh3 from './mesh3.js';
 
-// The lists the validator checks against are frozen copies, and the pose library is frozen in place (nothing in hands/
-// writes to it): no module of the process can change what is accepted or what a pose id builds.
+// The lists the validator checks against are frozen copies (the level table, its modes and variants, the finger and
+// bone names), and the pose library is frozen in place (nothing in hands/ writes to it): no module of the process can
+// change what is accepted or what a pose id builds.
 const deepFreeze = (o, seen = new WeakSet()) => {
   if (o === null || typeof o !== 'object' || seen.has(o)) return o;
   seen.add(o); Object.freeze(o);
@@ -69,30 +70,31 @@ export const OBJECT_SHAPES = Object.freeze(['cylinder', 'sphere', 'box', 'plane'
 export const POSES = Object.freeze([...POSE_IDS]);
 const CONTACTS = Object.freeze([...CONTACT_TYPES]);   // the contact types a pose object may name
 export { HAND_POSE_LIBRARY };
-export const BONE_NAMES = rig.BONE_NAMES;
+export const BONE_NAMES = Object.freeze([...rig.BONE_NAMES]);
+const FINGER_NAMES = Object.freeze([...rig.FINGERS]);
 
 // the modes a level accepts, and each mode's level when none is asked
-const LEVEL_MODES = { 0: ['articulated', 'preset'], 1: ['preset'], 2: ['simplified'], 3: ['simplified'], 4: [null] };
-const MODE_LEVEL = { articulated: 0, preset: 0, simplified: 2 };
-const LEVEL_MODE = { 0: 'articulated', 1: 'preset', 2: 'simplified', 3: 'simplified', 4: null };
+const LEVEL_MODES = deepFreeze({ 0: ['articulated', 'preset'], 1: ['preset'], 2: ['simplified'], 3: ['simplified'], 4: [null] });
+const MODE_LEVEL = Object.freeze({ articulated: 0, preset: 0, simplified: 2 });
+const LEVEL_MODE = Object.freeze({ 0: 'articulated', 1: 'preset', 2: 'simplified', 3: 'simplified', 4: null });
 
 // ------------------------------------------------------------------------------------------------ the lower levels
 // Imported like every other module: one that fails to load is an error, not a level reported as not built.
 const LOWER = { 1: { mod: mesh1 }, 2: { mod: mesh2 }, 3: { mod: mesh3 } };
 
-// The level table, with the measured counts of what is built.
-export const HAND_LEVELS = [
+// The level table, with the measured counts of what is built: a frozen copy (the modules' own counts are copied).
+export const HAND_LEVELS = deepFreeze([
   { level: 0, modes: ['articulated', 'preset'], bones: { articulated: 16, preset: 1 }, built: true, module: 'mesh0.js',
-    triangles: mesh0.TRIANGLES, vertices: mesh0.VERTICES, pieces: mesh0.PIECE_COUNTS,
+    triangles: mesh0.TRIANGLES, vertices: mesh0.VERTICES, pieces: structuredClone(mesh0.PIECE_COUNTS),
     mesh: 'full: faceted palm with thenar, three chamfered segments a finger, thumb metacarpal + 2, wrist connector' },
   ...[1, 2, 3].map((level) => {
     const L = LOWER[level], m = L.mod;
-    return { level, modes: LEVEL_MODES[level], bones: { [LEVEL_MODES[level][0]]: 1 }, built: !!m, module: `mesh${level}.js`,
-      triangles: m?.TRIANGLES ?? null, vertices: m?.VERTICES ?? null, variants: m?.VARIANTS ?? null, error: m ? null : L.error,
+    return { level, modes: [...LEVEL_MODES[level]], bones: { [LEVEL_MODES[level][0]]: 1 }, built: !!m, module: `mesh${level}.js`,
+      triangles: m?.TRIANGLES ?? null, vertices: m?.VERTICES ?? null, variants: m?.VARIANTS ? structuredClone(m.VARIANTS) : null, error: m ? null : L.error,
       mesh: level === 1 ? 'one rigid piece baked from the solved skeleton' : level === 2 ? 'the four fingers in one volume, the thumb apart, closed base' : 'a mitten, the thumb apart' };
   }),
   { level: 4, modes: [null], bones: {}, built: true, module: null, triangles: 0, vertices: 0, mesh: 'none: the forearm\'s end is closed by the body' },
-];
+]);
 
 // The wrist ring in the hand frame (canonical right hand), y = 0: the radial corner, palm radial, palm ulnar, the ulnar
 // corner, back ulnar, back radial. side 'left' mirrors it.
@@ -126,7 +128,7 @@ function show(v) {
 // The nesting of the Hand DNA: a key whose value is an object read in turn (LEAF: an object whose values are not).
 const LEAF = Object.freeze({});
 const KEEP = Symbol('keep');   // a value kept as it is, read once (buildHand's pose object)
-const FINGERS_NEST = Object.freeze(Object.fromEntries(rig.FINGERS.map((f) => [f, LEAF])));
+const FINGERS_NEST = Object.freeze(Object.fromEntries(FINGER_NAMES.map((f) => [f, LEAF])));
 const SIDE_NEST = Object.freeze({ fingers: FINGERS_NEST, thumb: LEAF, object: LEAF });
 const TOP_NEST = Object.freeze({ left: SIDE_NEST, right: SIDE_NEST });
 
@@ -193,8 +195,8 @@ export const MAX_GRIP_RADIUS_M = 0.5;
 function checkFingers(v, path, out, strict) {
   if (v === undefined || (v === null && !strict)) return;
   if (!isObj(v)) { out.push(err('TYPE', path, `must be an object { index, middle, ring, pinky }${strict ? '' : ' or null'} (got ${show(v)})`)); return; }
-  checkKeys(v, rig.FINGERS, path, out);
-  for (const f of rig.FINGERS) {
+  checkKeys(v, FINGER_NAMES, path, out);
+  for (const f of FINGER_NAMES) {
     const c = own(v, f), p = join(path, f);
     if (c === undefined || (c === null && !strict)) continue;
     if (!isObj(c)) { out.push(err('TYPE', p, `must be an object { ${FINGER_KEYS.join(', ')} } (got ${show(c)})`)); continue; }
@@ -373,23 +375,32 @@ const BODY_KEYS = ['length', 'ring', 'months', 'fem', 'fat'];
 // heaviest builds); the bounds leave a margin around that and refuse what cannot be a hand (1e200, 1e-9).
 export const HAND_BODY_RANGE = Object.freeze({ length: Object.freeze([0.02, 0.45]), ring: Object.freeze([0.0015, 0.08]) });
 
+// A body key given as null or undefined is the reference's, as one left out is (bodyOf drops it before the build).
 function checkBody(body, out) {
   if (body === undefined || body === null) return;   // the reference adult
   if (!isObj(body)) { out.push(err('TYPE', 'body', `must be an object { length, ring: { w, f, b }, months, fem, fat } (got ${show(body)})`)); return; }
   checkKeys(body, BODY_KEYS, 'body', out);
-  checkNumber(own(body, 'length'), 'body.length', ...HAND_BODY_RANGE.length, out, { nullable: false, unit: ' m' });
+  checkNumber(own(body, 'length'), 'body.length', ...HAND_BODY_RANGE.length, out, { unit: ' m' });
   const ring = own(body, 'ring');
-  if (ring !== undefined) {
+  if (ring !== undefined && ring !== null) {
     if (!isObj(ring)) out.push(err('TYPE', 'body.ring', `must be an object { w, f, b } (half-sizes in m; got ${show(ring)})`));
     else {
       checkKeys(ring, ['w', 'f', 'b'], 'body.ring', out);
-      for (const k of ['w', 'f', 'b']) checkNumber(own(ring, k), `body.ring.${k}`, ...HAND_BODY_RANGE.ring, out, { nullable: false, unit: ' m' });
+      for (const k of ['w', 'f', 'b']) checkNumber(own(ring, k), `body.ring.${k}`, ...HAND_BODY_RANGE.ring, out, { unit: ' m' });
     }
   }
   const months = own(body, 'months');
-  if (months !== undefined && !(isNum(months) && months >= 0)) out.push(err(isNum(months) ? 'RANGE' : 'TYPE', 'body.months', `must be a number of months >= 0 (got ${show(months)})`));
-  for (const k of ['fem', 'fat']) checkNumber(own(body, k), `body.${k}`, 0, 1, out, { nullable: false });
+  if (months !== undefined && months !== null && !(isNum(months) && months >= 0)) out.push(err(isNum(months) ? 'RANGE' : 'TYPE', 'body.months', `must be a number of months >= 0 or null (got ${show(months)})`));
+  for (const k of ['fem', 'fat']) checkNumber(own(body, k), `body.${k}`, 0, 1, out);
 }
+// The body handDimensions gets: the keys given as null or undefined left out, so that each takes the reference's.
+const given = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null));
+const bodyOf = (body) => {
+  if (!isObj(body)) return {};
+  const b = given(body);
+  if (isObj(b.ring)) b.ring = given(b.ring);
+  return b;
+};
 
 // A pose object (not an id), checked as rig.readPose reads it and as the solver's cache serializes it: what cannot be
 // built (a missing finger, an angle that is not finite, a negative radius, an unknown contact) is INVALID_POSE.
@@ -443,12 +454,13 @@ function checkPoseObject(given, out) {
 // not one of these is refused (UNKNOWN_KEY), as is a malformed pose object (INVALID_POSE).
 // Returns { ok: true, side, pose, mode, level, positions, index, boneIndex, bones, pieces, angles, contact, wrist,
 // diagnostics, corrections, triangles, vertices } or { ok: false, errors }. Everything returned is the caller's own: an
-// edit of it, the contact and the corrections included, changes nothing that a later build returns.
+// edit of it, the contact and the corrections included, changes nothing that a later build returns. At level 4 (no
+// hand) nothing is solved: angles and contact are null, and each control or grip value given is hand-control-ignored.
 export function buildHand(args = {}) {
   const read = [], errors = [], a = snapshot(args, BUILD_NEST, '', read);
   if (!isObj(a)) return { ok: false, errors: merge(read, [err('TYPE', '', `buildHand takes an object { ${BUILD_KEYS.join(', ')} } (got ${show(a)})`)]) };
   checkKeys(a, BUILD_KEYS, '', errors);
-  const arg = (k, dflt) => { const v = own(a, k); return v === undefined ? dflt : v; };
+  const arg = (k, dflt) => { const v = own(a, k); return v === undefined || v === null ? dflt : v; };   // null: the default
   let pose = arg('pose', 'HP01'), side = arg('side', 'right'), mode = arg('mode', null), level = arg('level', null);
   let body = arg('body', {}), controls = arg('controls', {}), grip = arg('grip', {}), variant = arg('variant', null);
   checkEnum(side, 'side', ['left', 'right'], errors);
@@ -482,22 +494,32 @@ export function buildHand(args = {}) {
     if (!names.includes(variant)) return { ok: false, errors: [err('ENUM', 'variant', names.length ? `level ${ml.level} has the variants ${names.map((n) => JSON.stringify(n)).join(', ')} (got ${show(variant)})` : `level ${ml.level} has no variants (got ${show(variant)})`)] };
   }
   let d;
-  try { d = rig.handDimensions(body ?? {}, c); }
+  try { d = rig.handDimensions(bodyOf(body), c); }
   catch (e) { return { ok: false, errors: [err('BODY', 'body', String(e.message))] }; }
+  const L = side === 'left', sfx = sideSuffix(side);
+  const wrist = { ring: wristRing(d.ring, side), pivot: [0, 0, 0], axes: { x: [L ? -1 : 1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] } };
+  const dims = { length: d.L, palm_width: d.W, ring: { ...d.ring }, key: d.key };
+  // level 4: no hand, so no pose is solved (as the generator does at hand level 4): each control and grip value given
+  // is said ignored, with the value asked, and so is a pose other than the default (HP01)
+  if (ml.level === 4) {
+    const ignored = [...[...HAND_KEYS, 'fingers', 'thumb'].map((k) => [k, own(c, k)]), ...['grip_radius_m', 'object', 'grip_strength'].map((k) => [k, own(g, k)]),
+      ...(poseObj.id !== 'HP01' ? [['pose', poseObj.id ?? 'a pose object']] : [])].filter(([, v]) => v !== undefined && v !== null);
+    const why = 'hand level 4 has no hand: the forearm\'s end is closed and no pose is solved';
+    return { ok: true, side, pose: poseObj.id, mode: ml.mode, level: 4, angles: null, contact: null, wrist, dims,
+      diagnostics: [`hand level 4: no hand; the forearm's end is closed (no pose is solved)${ignored.length ? `; ignored: ${ignored.map(([k]) => k).join(', ')}` : ''}`],
+      corrections: ignored.map(([path, v]) => ({ rule: 'hand-control-ignored', path, asked: ownCopy(v), used: null, detail: why })),
+      positions: [], index: [], boneIndex: [], bones: [], pieces: [], triangles: 0, vertices: 0 };
+  }
   // the kept solve is asked before any geometry: the rig and its pieces are built only for a hand not solved yet
   const solved = rig.solvedHand(d, poseObj, c, g) ?? rig.solveHand(context(d).ctx, poseObj, c, g);
-  const L = side === 'left', sfx = sideSuffix(side);
   const angles = rig.anglesOut(solved.angles);
   const diagnostics = [...d.notes, ...solved.diagnostics];
   // the solve is kept (rig.js, THE HAND CACHES): its contact and corrections are copied, so that a caller who edits
   // what it was given changes nothing that a later build of the same solve returns (issue #91)
   const contact = ownCopy(L ? mirrorContact(solved.contact) : solved.contact);
-  const wrist = { ring: wristRing(d.ring, side), pivot: [0, 0, 0], axes: { x: [L ? -1 : 1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] } };
   // what the dimensions cut to fit (a finger width the palm leaves no room for) is a correction too, before the solve's
   const base = { ok: true, side, pose: poseObj.id, mode: ml.mode, level: ml.level, angles, contact, wrist, diagnostics, corrections: [...ownCopy(d.limits), ...ownCopy(solved.corrections)],
-    dims: { length: d.L, palm_width: d.W, ring: { ...d.ring }, key: d.key } };
-
-  if (ml.level === 4) return { ...base, positions: [], index: [], boneIndex: [], bones: [], pieces: [], triangles: 0, vertices: 0 };
+    dims };
 
   let positions, index, boneIndex, bones, pieces;
   if (ml.level === 0) {
@@ -564,13 +586,19 @@ export function posed(hand) {
 // are refused. A blended frame is not collision-solved (said in its diagnostics).
 export function blendHands(a, b, t) {
   const no = (code, path, message) => ({ ok: false, errors: [err(code, path, message)] });
-  const built = (h) => h?.ok === true && Array.isArray(h.positions) && Array.isArray(h.index) && Array.isArray(h.bones);
-  if (!built(a) || !built(b)) return no('TYPE', '', 'blendHands needs two built hands (what buildHand returns)');
+  const built = (h) => h?.ok === true && Array.isArray(h.positions) && Array.isArray(h.index) && Array.isArray(h.bones) && isObj(h.angles);
+  if (!built(a) || !built(b)) return no('TYPE', '', 'blendHands needs two built hands (what buildHand returns, with its angles)');
   if (!isNum(t)) return no('TYPE', 't', `must be a number (got ${show(t)})`);
   if (t < 0 || t > 1) return no('RANGE', 't', `must be within 0..1 (got ${t})`);
   if (a.side !== b.side) return no('BLEND_INCOMPATIBLE', 'side', `a ${a.side} hand and a ${b.side} hand cannot be blended`);
   if (a.level !== b.level || a.mode !== b.mode) return no('BLEND_INCOMPATIBLE', 'level', `level ${a.level} ${a.mode} and level ${b.level} ${b.mode} cannot be blended (no silent switch)`);
   if (a.index.length !== b.index.length || a.index.some((v, i) => v !== b.index[i])) return no('BLEND_INCOMPATIBLE', 'index', 'the two hands do not share one topology');
+  // the same index can come with other vertices or bones (a hand edited by its caller): each is refused, not blended
+  // into NaN or thrown on
+  if (a.positions.length !== b.positions.length) return no('BLEND_INCOMPATIBLE', 'positions', `${a.positions.length / 3} and ${b.positions.length / 3} vertices cannot be blended`);
+  if (a.bones.length !== b.bones.length) return no('BLEND_INCOMPATIBLE', 'bones', `${a.bones.length} and ${b.bones.length} bones cannot be blended`);
+  const sameAngles = (x, y) => (isNum(x) ? isNum(y) : isObj(x) && isObj(y) && Object.keys(x).length === Object.keys(y).length && Object.keys(x).every((k) => hasOwn(y, k) && sameAngles(x[k], y[k])));
+  if (!sameAngles(a.angles, b.angles)) return no('BLEND_INCOMPATIBLE', 'angles', 'the two hands\' angles do not have the same joints');
   // the blend keeps a's wrist and dimensions: only hands of one body (and one set of hand-level controls) can share them
   // (a hand with no dims.key, as the generator's fitted levels: its length and wrist ring)
   const bodyOf = (h) => h.dims?.key ?? (h.dims ? `${h.dims.length}|${h.dims.ring?.w}|${h.dims.ring?.f}|${h.dims.ring?.b}` : null);

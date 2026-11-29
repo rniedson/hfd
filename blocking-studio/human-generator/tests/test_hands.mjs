@@ -491,6 +491,23 @@ test('mirroring: the left hand is the right hand reflected in x, its winding fli
   }
 });
 
+test('blending refuses two hands whose angles, vertices or bones do not match, and never throws (#97)', () => {
+  // the guard checked ok, positions, index and bones only: a hand with angles null threw in blendAngles ("Cannot
+  // convert undefined or null to object"), positions of unequal lengths under one index blended into NaN with ok
+  // true, and a shorter bones list threw
+  const a = build({ pose: 'HP01', body: REF_HAND, level: 0 }), b = build({ pose: 'HP02', body: REF_HAND, level: 0 });
+  for (const [what, x, y, code] of [['angles null', { ...a, angles: null }, b, 'TYPE'], ['angles null, second', a, { ...b, angles: null }, 'TYPE'],
+    ['one vertex fewer', { ...a, positions: a.positions.slice(3) }, b, 'BLEND_INCOMPATIBLE'], ['one bone fewer', a, { ...b, bones: b.bones.slice(1) }, 'BLEND_INCOMPATIBLE'],
+    ['a joint fewer', a, { ...b, angles: { ...b.angles, thumb: { ...b.angles.thumb, ip_flex_deg: undefined } } }, 'BLEND_INCOMPATIBLE'],
+    ['a finger fewer', { ...a, angles: { ...a.angles, fingers: { index: a.angles.fingers.index } } }, b, 'BLEND_INCOMPATIBLE']]) {
+    let r;
+    assert.doesNotThrow(() => { r = H.blendHands(x, y, 0.5); }, what);
+    assert.equal(r.ok, false, what); assert.equal(r.errors[0].code, code, `${what}: ${JSON.stringify(r.errors)}`);
+  }
+  const m = H.blendHands(a, b, 0.5);
+  assert.ok(m.ok && m.positions.every(Number.isFinite), 'two built hands still blend');
+});
+
 test('blending: hands of one topology blend and meet their ends; other pairs are refused, never switched', () => {
   const body = REF_HAND;
   for (const C of CONFIGS) {
@@ -731,7 +748,7 @@ test('a fist rests its little finger on the palm at every age, with no jump betw
   const ages = [0, 6, 12, 24, 30, 36, 72, 360], rows = [];
   let prev = null, step = 0;
   for (const m of ages) {
-    const h = build({ pose: 'HP04', body: bodyOf(presetDNA({ sex: 'male', age_months: m })), level: 4 });
+    const h = build({ pose: 'HP04', body: bodyOf(presetDNA({ sex: 'male', age_months: m })), level: 2 });
     const k = h.corrections.filter((x) => x.path === 'fingers.pinky' && x.rule === 'hand-folded');
     assert.equal(k.length, 1, `HP04 at ${m} months: the little finger is not said folded: ${JSON.stringify(h.corrections.filter((x) => x.path === 'fingers.pinky'))}`);
     if (prev !== null) step = Math.max(step, Math.abs(k[0].used - prev));
@@ -739,7 +756,7 @@ test('a fist rests its little finger on the palm at every age, with no jump betw
   }
   assert.ok(step <= 0.05, `the little finger's fold changes by x${step.toFixed(3)} between two ages sampled; bound 0.05`);
   for (const m of [72, 360]) {
-    const h = build({ pose: 'HP04', body: bodyOf(presetDNA({ sex: 'male', age_months: m })), level: 4, controls: { finger_length: 0 } });
+    const h = build({ pose: 'HP04', body: bodyOf(presetDNA({ sex: 'male', age_months: m })), level: 2, controls: { finger_length: 0 } });
     assert.deepEqual(h.corrections.filter((x) => x.rule === 'hand-folded').map((x) => x.path), rig.FINGERS.map((f) => `fingers.${f}`), `HP04 with finger_length 0 at ${m} months`);
   }
   t.diagnostic(`HP04, the little finger's fold by age in months: ${rows.join(', ')}; the largest change between two ages sampled x${step.toFixed(3)} (bound 0.05)`);
@@ -900,10 +917,10 @@ test('grip strength: 0 stands the fingers off the object, 1 presses them in, the
 // some fingers (3 and 6 mm), full strength on every pose that wraps an object leaves no overlap, raises no margin and
 // misses no contact that the neutral strength does not, and HP06 is more closed at full strength than at neutral.
 test('grip strength above 0.5 presses the fingers into the object, not into the palm: small objects, every pose that wraps one', (t) => {
-  const on = (pose, R, s) => build({ pose, body: REF_HAND, level: 4, grip: { ...G0, grip_radius_m: R, grip_strength: s } });
+  const on = (pose, R, s) => build({ pose, body: REF_HAND, level: 2, grip: { ...G0, grip_radius_m: R, grip_strength: s } });
   const of = (h, rule) => h.corrections.filter((k) => k.rule === rule);
   const flexion = (h) => Object.values(h.angles.fingers).reduce((s, a) => s + a.mcp_flex_deg + a.pip_flex_deg + a.dip_flex_deg, 0);
-  const wraps = POSES.filter((p) => { const h = build({ pose: p, body: REF_HAND, level: 4 }); return h.contact?.shape && h.contact.shape !== 'plane'; });
+  const wraps = POSES.filter((p) => { const h = build({ pose: p, body: REF_HAND, level: 2 }); return h.contact?.shape && h.contact.shape !== 'plane'; });
   assert.ok(wraps.length >= 7, `${wraps.length} poses wrap an object`);
   const rows = [];
   for (const pose of wraps) for (const R of [0.003, 0.006]) {
@@ -930,7 +947,7 @@ test('a gripping finger curls on until the palm, the object or its joint limits 
   const cases = [['HP03', 0.02, { index: 'palm', pinky: 'palm' }], ['HP03', 0.003, { index: 'palm', ring: 'palm', pinky: 'palm' }], ['HP15', 0.003, { middle: 'limits', ring: 'limits' }]];
   const rows = [];
   for (const [pose, R, want] of cases) {
-    const h = build({ pose, body: REF_HAND, level: 4, grip: { ...G0, grip_radius_m: R } }), where = `${pose} on ${R * 1000} mm`;
+    const h = build({ pose, body: REF_HAND, level: 2, grip: { ...G0, grip_radius_m: R } }), where = `${pose} on ${R * 1000} mm`;
     const said = Object.fromEntries(h.corrections.filter((k) => k.rule === 'hand-grip' && k.path.startsWith('fingers.')).map((k) => [k.path.slice(8), k.used]));
     assert.deepEqual(said, want, `${where}: what stopped each finger that did not touch the object`);
     const joints = rig.GRIP[getPose(pose).contact.type].joints ?? ['mcp', 'pip', 'dip'], authored = getPose(pose).fingers;
@@ -951,7 +968,7 @@ test('a gripping finger curls on until the palm, the object or its joint limits 
 // to 7e14 m at 90 degrees. On the reference hand the tilts that missed their contact by 3.9 to 30.8 mm meet it, and 90
 // and -90 (one cylinder, its axis reversed) give one thumb.
 test('a tilted cylinder or handle keeps the thumb\'s target within the hand at every tilt, and the thumb meets it', (t) => {
-  const on = (pose, deg) => build({ pose, level: 4, grip: { ...G0, object: { shape: null, orientation_deg: deg } } });
+  const on = (pose, deg) => build({ pose, level: 2, grip: { ...G0, object: { shape: null, orientation_deg: deg } } });
   const target = (h) => Number((h.diagnostics.find((x) => x.startsWith('thumb solved')) ?? '').match(/([\d.e+]+) mm from the front target/)?.[1]) * MM;
   let far = 0, at = '';
   for (const pose of ['HP06', 'HP08', 'HP09']) for (let deg = -90; deg <= 90; deg += 15) {
@@ -1301,6 +1318,20 @@ test('hand level 4: what is given for a hand that is not built is said, the bloc
   assert.deepEqual(make(WOMAN, { hands: { level: 4, ...both('HP01') } }).corrections.filter((k) => k.rule.startsWith('hand-')), []);
 });
 
+test('buildHand at level 4 solves nothing, and says each value given as ignored, with its value (#97)', () => {
+  // the pose was solved before the early return: a control came back as used (hand-control asked 0.5, used 0.5) on a
+  // hand with no vertices, while the generator at the same level solves nothing and says hand-control-ignored
+  rig.clearSolveCache();
+  const h = build({ pose: 'HP02', body: REF_HAND, level: 4, controls: { size: 0.7, fingers: { index: { curl: 0.5 } } }, grip: { ...G0, grip_radius_m: 0.02 } });
+  assert.equal(rig.solveCacheSize(), 0, 'a pose was solved');
+  assert.equal(h.vertices, 0); assert.equal(h.angles, null); assert.equal(h.contact, null);
+  assert.deepEqual(h.corrections.map((k) => [k.rule, k.path, k.asked, k.used]), [['hand-control-ignored', 'size', 0.7, null],
+    ['hand-control-ignored', 'fingers', { index: { curl: 0.5 } }, null], ['hand-control-ignored', 'grip_radius_m', 0.02, null], ['hand-control-ignored', 'pose', 'HP02', null]]);
+  assert.match(h.diagnostics.join(' '), /hand level 4: no hand; .*ignored: size, fingers, grip_radius_m, pose/);
+  assert.deepEqual(build({ pose: 'HP01', body: REF_HAND, level: 4 }).corrections, [], 'the default pose with nothing given: nothing to say');
+  assert.deepEqual(h.wrist.ring, H.wristRing(REF_HAND.ring), 'the forearm\'s end is still where the ring is');
+});
+
 test('the library\'s fit: hands/fit.js is what tools/fit_hand_poses.mjs writes for these poses on this mesh', (t) => {
   for (const id of POSES) assert.equal(POSE_FIT[id]?.source, rig.poseHash(getPose(id)), `${id}: the pose changed since the fit (run node tools/fit_hand_poses.mjs)`);
   const start = process.hrtime.bigint(), { ok, diff, written } = checkFit(fitLibrary()), sec = Number(process.hrtime.bigint() - start) / 1e9;
@@ -1436,6 +1467,38 @@ test('the Hand DNA: HP25 and a negative radius are refused with their codes', ()
     assert.equal(c.ok, false); assert.deepEqual(c.errors.map((e) => [e.stage, e.code, e.path]), [['hands', n.code, n.path]]);
     assert.ok(c.errors[0].message.length > 10);
   }
+});
+
+test('buildHand takes null, and undefined, as the default for each of its own arguments, as its comment says (#97)', () => {
+  // side, pose, body.ring, body.months and body.fat null were refused (TYPE), and a body key given as undefined passed
+  // the check, then replaced the reference value in handDimensions' spread: { length: undefined } was refused (BODY)
+  const ref = build({ body: REF_HAND, level: 2 });
+  for (const [what, args] of [['side', { side: null }], ['pose', { pose: null }], ['body.length undefined', { body: { ...REF_HAND, length: undefined } }],
+    ['body.length null', { body: { ...REF_HAND, length: null } }], ['body.ring', { body: { ...REF_HAND, ring: null } }], ['body.ring.w', { body: { ...REF_HAND, ring: { ...REF_HAND.ring, w: null } } }],
+    ['body.months', { body: { ...REF_HAND, months: null } }], ['body.fem', { body: { ...REF_HAND, fem: undefined } }], ['body.fat', { body: { ...REF_HAND, fat: null } }]]) {
+    const h = H.buildHand({ body: REF_HAND, level: 2, ...args });
+    assert.ok(h.ok, `${what}: ${JSON.stringify(h.errors)}`);
+    assert.deepEqual([h.side, h.pose, h.positions], [ref.side, ref.pose, ref.positions], what);
+  }
+  // the reference body's own months are 360, REF_HAND's 168: both adult, the same hand
+  assert.equal(H.buildHand({ level: 2, body: { months: null } }).dims.key, H.buildHand({ level: 2 }).dims.key);
+});
+
+test('the validator\'s lists are frozen: no module can widen what is accepted (#97)', () => {
+  // HAND_LEVELS was not frozen and held the validator's own mode lists by reference: after
+  // HAND_LEVELS[1].modes.push('articulated') a block with mode articulated at level 1 was accepted
+  const block = { mode: 'articulated', level: 1, ...both('HP01') };
+  assert.equal(H.validateHands(block).errors?.[0]?.code, 'MODE_LEVEL_MISMATCH');
+  const L1 = H.HAND_LEVELS.find((l) => l.level === 1);
+  for (const [what, list, value] of [['HAND_LEVELS', H.HAND_LEVELS, {}], ['level 1 modes', L1.modes, 'articulated'], ['rig.FINGERS', rig.FINGERS, 'extra'], ['BONE_NAMES', H.BONE_NAMES, 'X']]) {
+    let pushed = false;
+    try { list.push(value); pushed = true; } catch (e) { assert.ok(e instanceof TypeError, `${what}: ${e}`); }
+    if (pushed) list.pop();
+    assert.equal(pushed, false, `${what} took a value`);
+  }
+  assert.throws(() => { L1.variants.budget.triangles = 1; }, TypeError, 'a variant\'s counts');
+  assert.equal(H.validateHands(block).errors?.[0]?.code, 'MODE_LEVEL_MISMATCH');
+  assert.equal(H.validateHands({ ...both('HP01'), right: { pose: 'HP01', fingers: { extra: { curl: 1 } } } }).errors?.[0]?.code, 'UNKNOWN_KEY');
 });
 
 test('the Hand DNA: unknown keys, wrong types and out-of-range values are refused, nothing is repaired, the input is not touched', () => {
