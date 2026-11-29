@@ -107,6 +107,13 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Blocking studio, hands (#188): with the hand's controls at their ends (`size` 0, `palm_width` 1, `finger_length` 0,
+  `finger_thickness` 1) on a baby, level 1 'readable' drew its index into the palm in a fist, where level 0 is clear:
+  0.92 mm on HP04 at 6 months (a `hand-collision`, the character not solved), on HP05, HP14 and HP15 too (up to
+  1.34 mm), from the newborn to 24 months. The pad corner of the index tube's mitred joint ring (up to 1.5 times the
+  joint's depth on the inside of a bend) went through the palm's front. It now stops where the line from the joint
+  meets the palm (`hands/mesh1.js`, `padOutOfPalm`); no hand of the four test bodies moves. A test builds the 24 poses
+  at every level on a 6-month body with those controls.
 - Blocking studio, hands (#185): the levels sheet of `tools/hand_sheets.mjs` read levels 2 and 3's jump from level 0
   on level 0's wrist connector: "box 26.6 mm" in every pose, the connector's depth below the pivot, where levels 2 and
   3 draw nothing. The sheet now prints the test's measure (what is drawn above the wrist plane, without the connector;

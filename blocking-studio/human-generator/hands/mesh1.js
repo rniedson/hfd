@@ -14,7 +14,8 @@
 // 'readable' the thenar), so the palm does not jump between the levels; the digits start inside the palm at their
 // joints with level 0's start-cap size, and the knuckle corners are raised just enough (level0Palm) that no digit base
 // shows at any MCP flexion, spread or twist. One vertex is not level 0's as it is: the thenar is kept in from the palm
-// face's radial edge (thenarIn), so that the thumb's tube leaves this palm once.
+// face's radial edge (thenarIn), so that the thumb's tube leaves this palm once. And the index tube's mitred joint
+// ring keeps its pad corner out of the palm (padOutOfPalm), which only a small hand in a fist reaches.
 //
 // THE SHARED HELPERS (exported as _lod) are also used by mesh2.js and mesh3.js: the level-0 palm of a hand, a digit's
 // posed chain, a smooth "far end" of a curled digit, rings in a bone frame, and the topology builder.
@@ -191,15 +192,50 @@ function variantShells(spec) {
   shells.push({ name: 'Thumb', ...DIGIT_SHELL[spec.thumb] });
   return shells;
 }
-const TOPO = Object.fromEntries(Object.entries(SPECS).map(([k, s]) => [k, topology(variantShells(s))]));
+const TOPO = Object.fromEntries(Object.entries(SPECS).map(([k, s]) => [k, { ...topology(variantShells(s)), palmTris: variantShells(s)[0].tris }]));
 export const VARIANTS = Object.fromEntries(Object.entries(TOPO).map(([k, t]) => [k, {
   triangles: t.triangles, vertices: t.vertices, pieces: Object.fromEntries(t.shells.map((s) => [s.name, [s.triangles, s.vertices]])) }]));
 export const TRIANGLES = VARIANTS[DEFAULT_VARIANT].triangles;
 export const VERTICES = VARIANTS[DEFAULT_VARIANT].vertices;
 
 // ------------------------------------------------------------------------------------------------- the geometry
+// The winding number of a closed shell { V, T } around p (1 inside, 0 outside; van Oosterom and Strackee).
+function winding(p, S) {
+  let w = 0;
+  for (const [i, j, k] of S.T) {
+    const a = sub(S.V[i], p), b = sub(S.V[j], p), c = sub(S.V[k], p), la = len(a), lb = len(b), lc = len(c);
+    w += 2 * Math.atan2(dot(a, cross(b, c)), la * lb * lc + dot(a, b) * lc + dot(a, c) * lb + dot(b, c) * la);
+  }
+  return w / (4 * Math.PI);
+}
+// Where the segment p..q first crosses a triangle of S, as a share of the way (Moeller and Trumbore), or null.
+function firstCrossing(p, q, S) {
+  const dv = sub(q, p);
+  let first = null;
+  for (const [i, j, k] of S.T) {
+    const a = S.V[i], e1 = sub(S.V[j], a), e2 = sub(S.V[k], a), h = cross(dv, e2), det = dot(e1, h);
+    if (Math.abs(det) < 1e-30) continue;
+    const s = sub(p, a), u = dot(s, h) / det, qv = cross(s, e1), v = dot(dv, qv) / det, t = dot(e2, qv) / det;
+    if (u >= 0 && v >= 0 && u + v <= 1 && t >= 0 && t <= 1 && (first === null || t < first)) first = t;
+  }
+  return first;
+}
+// A tube's joint ring is mitred (mitreRing): on the inside of a tight bend its pad corner reaches out to 1.5 times the
+// joint's depth. In a fist that corner points at the palm, and with short, thick fingers on a small hand (the hand's
+// controls at their ends on a baby: issue #188) it went through the palm's front, the thenar facets raised by the
+// thenar vertex, where level 0's own pieces are clear: 0.92 mm on HP04 at 6 months, up to 1.34 mm on HP15. So when the
+// corner is inside the palm and the joint is not, the corner stops where the line from the joint to it first meets
+// the palm (a thousandth of the way short). A hand whose corner is outside the palm is drawn as before: nothing of the
+// four bodies of the tests' sweep moves (measured on their 109 hands on 2026-11-29).
+const PAD_STOP = 1e-3;
+function padOutOfPalm(c, corner, palm) {
+  if (Math.abs(winding(corner, palm)) <= 0.5 || Math.abs(winding(c, palm)) > 0.5) return corner;
+  const t = firstCrossing(c, corner, palm);
+  return t === null ? corner : add(c, scl(sub(corner, c), t * (1 - PAD_STOP)));
+}
 // A digit's vertices for its kind. g0 = [hw, ht] at the first joint (the start cap), sizes = [[hw, ht] at J1, at J2].
-export function digitVerts(kind, C, g0, sizes, d, inward = 0) {
+// palm: the palm's closed shell { V, T }, given for the fingers: a tube's mitred pad corner is kept out of it.
+export function digitVerts(kind, C, g0, sizes, d, inward = 0, palm = null) {
   const { J: Jc, ax } = C;
   // the first joint's ring may be moved in toward the palm's mid-plane (x = 0, z = 0): the thumb's CMC sits near the
   // palm's surface, and a ring moved in stays hidden in a palm with fewer faces than level 0's
@@ -207,6 +243,7 @@ export function digitVerts(kind, C, g0, sizes, d, inward = 0) {
   if (kind === 'tetra') return [...triRing(J[0], ringFrame(ax[0].x, ax[0].y), K0 * g0[0], K0 * g0[1]), farEnd([J[1], J[2], J[3]], J[0], d.L)];
   const j = blendedJoint(J, ax, sizes, d.L), uIn = sub(j.c, J[0]), uOut = sub(J[3], j.c);
   const ring = mitreRing(j.c, j.x, uIn, uOut, j.hw, j.ht);
+  if (kind === 'tube' && palm) ring[2] = padOutOfPalm(j.c, ring[2], palm);
   if (kind === 'tube') return [...triRing(J[0], ringFrame(ax[0].x, uIn), K0 * g0[0], K0 * g0[1]), ...ring, J[3]];
   // bent: the first joint's corners (pad pair, back) across the chord to the joint; the knuckle = the joint ring's back middle
   const F0 = ringFrame(ax[0].x, uIn), hw = K0 * g0[0], ht = K0 * g0[1];
@@ -256,8 +293,8 @@ export function build(input) {
   const spec = SPECS[name];
   if (!spec) throw new Error(`level 1 has no variant "${name}" (it has ${Object.keys(SPECS).join(', ')})`);
   const T = TOPO[name];
-  const verts = [...palmVerts(d, spec)];
-  for (const f of FINGERS) verts.push(...digitVerts(spec.fingers[f], chain(skel, f), ...fingerSizes(d.fingers[f].segs), d, INWARD.fingers));
+  const verts = [...palmVerts(d, spec)], palm = { V: verts.slice(), T: T.palmTris };
+  for (const f of FINGERS) verts.push(...digitVerts(spec.fingers[f], chain(skel, f), ...fingerSizes(d.fingers[f].segs), d, INWARD.fingers, palm));
   verts.push(...digitVerts(spec.thumb, chain(skel, 'thumb'), ...thumbSizes(d.thumb.segs), d, INWARD.thumb));
   if (verts.length !== T.vertices) throw new Error(`level 1 ${name}: ${verts.length} vertices built, ${T.vertices} in the topology`);
   const positions = new Array(3 * verts.length);
