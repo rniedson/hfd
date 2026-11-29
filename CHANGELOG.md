@@ -36,9 +36,10 @@ All notable changes to this project are listed here. The format follows
   plugin beside a link (or a link beside the plugin), and an `hfd` marketplace added from somewhere else.
   `tools/check_repo.py` checks that both manifests carry the latest version in this file (tested in
   `tools/tests/test_plugin_manifests.py`).
-- Showcases (#70): a "Showcases" section in both READMEs, after "Why use it", and `docs/showcases/` with two cases
-  told from their records (the request, the steps and credits, what was learned, what changed in the skill): the kung
-  fu demo of 2026-11-26 and the price check measured in tokens on 2026-11-27.
+- Showcases (#70): a "Showcases" section in both READMEs, after "Why use it", and `docs/showcases/` with a case
+  told from its record (the request, the steps and credits, what was learned, what changed in the skill): the price
+  check measured in tokens on 2026-11-27. The kung fu case of 2026-11-26 was taken out before the release, on the
+  maintainer's decision; the demo itself stays in `docs/demo/`.
 - `tools/check_repo.py` checks the language line in the header of both READMEs (the first 40 lines): the current
   language in bold and without a link, and a link to each other README that exists (#68). A new language is one more
   entry in `READMES` and one more file. Tested in `tools/tests/test_readme_languages.py`.
@@ -54,6 +55,31 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Blocking studio, hands (#95): `node tools/fit_hand_poses.mjs --check` and the fit test compare everything the tool
+  writes. A `hands/fit.js` whose knot weight, detail, `changed`, authored block, number of movers or keys differ from
+  the fresh fit was said to be up to date (largest difference 0), or gave `NaN` with a mover fewer; such a file is now
+  out of date (Infinity) whichever fit comes first. Only the thumb, the movers, `miss_m` and `error_m` are measured
+  against the bound 1e-4, and the file's text must be the one the tool writes for its own data.
+- Blocking studio, hands (#81): a folded finger whose joints all reach their limits before its tip meets the palm (a
+  pose object with a straight distal phalanx, the little finger spread away from the hand) was said to rest on the
+  palm (`hand-folded`, `used` 3: the search's bound). It is now closed to its limits and said as `hand-joint-limit`,
+  `used` the factor at which every joint it curls is at its limit (x1.29 for MCP 70 and PIP 85).
+- Blocking studio, hands (#78): a folded finger already in the palm at its fold (a fist's little finger on a body up to
+  about two years) was opened to the first contact from the open hand, x0.414 of its fold at birth, then jumped to
+  x1.007 at 36 months. It now opens to the last clear curl below its fold, where its tip rests on the palm: x0.976 at
+  birth to x1.007 at 36 months, said as `hand-folded`. `hands/fit.js` is refitted (HP23 at 12 and 0 months: the
+  thumb on that finger misses it by 5.9 and 6.9 mm on the reference hand's scale, not 29.4 and 34.3), and HP23's
+  thumb changes by at most 6.8 degrees between neighbouring ages, not 25.0.
+- Hands tests (#98): four checks of `tests/test_hands.mjs` that could not fail now do. Mirroring compares the left
+  hand with the right one reflected in x (`[-x, y, z]`, and `[q0, -q1, -q2, q3]` for each bone's rest and bind), not
+  with the mirror functions the library itself applies; the age and sex factors are asked to go the way the test's
+  name says, not only to match their tables; `rig.satDepth` is checked on two cubes of known overlap and gap; and the
+  half-way blend frame is the mean of the two hands to 1e-12 m, or in mode A each bone's rest half-way along the arc.
+- Blocking studio, hands (#92): on a tripod (HP12, or a pose object whose contact is `tripod`) the solve's list of
+  pairs allowed to touch had the index and middle tips (`'6-9'`), which the solver held to 0.3 mm anyway but which
+  gave level 1's drawn index and middle shells the thumb contacts' 2.2 mm: an overlap of the two between 0.3 and 2.2 mm
+  on the reference hand was not reported. The entry is gone; that pair is checked against 0.3 mm, the thumb's pairs
+  keep 2.2 mm, and the solver's result does not change.
 - `.github/workflows/static.yml`, the GitHub Pages deploy, never ran: `paths` and its list were indented under
   `branches`, so the file was not valid YAML and every push to `main` showed a failed run with no job. It now runs on
   pushes that change `website/` or the workflow, with the actions' current major versions (`checkout` v7, as in
@@ -67,6 +93,20 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
+- Blocking studio, hands (#165, the maintainer's decision): level 0's wrist collar stands out of the palm wherever the
+  forearm's end ring does, and the connector's header in `hands/mesh0.js` and the README's limits now say so, where
+  the header said its upper end was inside the palm. The mesh is unchanged. Measured on 2026-11-29: inside on the
+  tests' four bodies; on 12 of the 52 cases the upper ring's back edge stands out, by 0.06 to 4.27 mm (EXT_M_H01_C10,
+  0.029 of the hand's length), and on 4 of them its palm-side ulnar corner too, by up to 2.45 mm. A test holds it
+  under 0.030 of the hand's length (a regression bound) and those three vertices.
+- Blocking studio, hands (#76, the maintainer's decision): the README's limits say what the drawn-shell check cannot
+  see, a digit drawn under the palm's surface for most of its length, with the numbers measured on #76.
+- Hands tests (#106, and the fourth item of #100): the memory test of `tests/test_generator.mjs` reads the same inside
+  its file and alone. It empties the hand caches first, compiles the code on 20 bodies, ten times, before the first
+  reading, and reads the heap after six collections; its diagnostic says how much of the 8 MB the full hand caches
+  take. Without `--expose-gc` it is reported as skipped, not passed, and what it checked then is a test of its own,
+  which now also edits a hands record in place (contact, corrections, angles, body) and compares the next character's
+  with a copy. `CONTRIBUTING.md` and the generator's README say that the heap test is skipped without the flag.
 - Blocking studio, hands (#141, the maintainer's decision on #52): level 1's default hand variant is `readable`
   (70 triangles a hand), not `budget` (40); the character at level of detail 1 has 532 triangles, not 472, and
   its topology version is 3. `handVariant: 'budget'` still gives the 40-triangle hand.
@@ -74,6 +114,10 @@ All notable changes to this project are listed here. The format follows
   0.5 in size, so a shell whose triangles face inward still holds what goes into it; and the palm is read in each
   digit at its own vertices (a corner of the palm inside a digit's root was never seen). Hands as built report nothing
   new: no palm vertex is inside a digit on 468 hands of levels 1 and 2.
+- Blocking studio, hands (#142, the maintainer's decision on #52): hand level 3 has a thumb, level 2's tetrahedron,
+  so it has 16 triangles and 12 vertices, not 12 and 8, and the character with level 3 hands has 424 triangles. Its
+  drawn shells are checked against each other like levels 1 and 2. Its bounding box now stays within 0.167 of the
+  hand's length of level 0's, against 0.386 without the thumb.
 - Both READMEs are shorter (from about 780 lines to about 130): what the skill does, why, how to install it, what is
   in the repository, and the disclaimer. The rest moved, word for word, to where it belongs: the five examples to
   `docs/examples.md` (the site's Examples page now comes from there), the quality and security results to

@@ -8,14 +8,15 @@
 //
 // The wrist interface: the hand's base is the forearm's six-point wrist ring { w, f, b } at y = 0, exactly (see
 // wristRing); the pivot is the origin and never moves; the connector (levels 0 and 1) closes the joint for wrist
-// flexion -70..+70 and deviation -20..+30 degrees.
+// flexion -70..+70 and deviation -20..+30 degrees where it can: on a ring too deep for its narrower side level 0's
+// collar cannot hold the forearm's end, and buildHand says by how much ('hand-wrist-open', issue #93).
 //
 // Levels of detail and modes (HAND_LEVELS has the measured counts):
 //   level 0  'articulated' (mode A: 16 bones, the bind mesh plus rest rotations) or 'preset' (mode B: the same mesh
 //            posed and baked onto the hand bone)                                                    mesh0.js
 //   level 1  'preset'      one rigid piece baked from the same solved skeleton                     mesh1.js
 //   level 2  'simplified'  the four fingers as one volume, the thumb apart, closed base             mesh2.js
-//   level 3  'simplified'  a mitten                                                                mesh3.js
+//   level 3  'simplified'  a mitten, the thumb apart                                               mesh3.js
 //   level 4  none          no hand (the forearm's end is closed by the body)
 // Levels 1 to 3 draw from the same solved skeleton as level 0, solved on the hand's own body.
 //
@@ -88,7 +89,7 @@ export const HAND_LEVELS = [
     const L = LOWER[level], m = L.mod;
     return { level, modes: LEVEL_MODES[level], bones: { [LEVEL_MODES[level][0]]: 1 }, built: !!m, module: `mesh${level}.js`,
       triangles: m?.TRIANGLES ?? null, vertices: m?.VERTICES ?? null, variants: m?.VARIANTS ?? null, error: m ? null : L.error,
-      mesh: level === 1 ? 'one rigid piece baked from the solved skeleton' : level === 2 ? 'the four fingers in one volume, the thumb apart, closed base' : 'a mitten' };
+      mesh: level === 1 ? 'one rigid piece baked from the solved skeleton' : level === 2 ? 'the four fingers in one volume, the thumb apart, closed base' : 'a mitten, the thumb apart' };
   }),
   { level: 4, modes: [null], bones: {}, built: true, module: null, triangles: 0, vertices: 0, mesh: 'none: the forearm\'s end is closed by the body' },
 ];
@@ -338,16 +339,18 @@ const mirrorContact = (c) => (c ? { ...c, object: rig.mirrorObject(c.object) } :
 // a deep copy of plain data (objects and arrays): what buildHand hands out of a kept solve is the caller's own
 const ownCopy = (v) => (v === null || typeof v !== 'object' ? v : Array.isArray(v) ? v.map(ownCopy) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, ownCopy(x)])));
 
-// The drawn shells of levels 1 and 2 against each other (shells.js), canonical right hand, kept with the solve they
+// The drawn shells of levels 1 to 3 against each other (shells.js), canonical right hand, kept with the solve they
 // were built from (the same solve, level and variant draw the same shells). Pairs the solver lets touch (the thumb and
 // the fingers or the palm of its contact) may go in as far as level 0's contact allowance (2.2 mm on the reference
 // hand); every other pair as far as the exact check's tolerance (0.3 mm). Returns [{ a, b, depth, allowed }] beyond.
 const DRAWN = new WeakMap();
-const PALM_SHELL = { 1: 'L1_Palm', 2: 'L2_Main' };
+const PALM_SHELL = { 1: 'L1_Palm', 2: 'L2_Main', 3: 'L3_Main' };
 const DIGIT_OF_BONE = (b) => (b === 0 ? 'palm' : rig.DIGITS[Math.floor((b - 1) / 3)]);
 const SHELL_DIGITS = { L1_Palm: ['palm'], L1_Thumb: ['thumb'], L1_Index: ['index'], L1_Middle: ['middle'], L1_Ring: ['ring'], L1_Pinky: ['pinky'],
-  L2_Main: ['palm', 'index', 'middle', 'ring', 'pinky'], L2_Thumb: ['thumb'] };
-function drawnOverlaps(solved, level, variant, d, positions, index, pieces) {
+  L2_Main: ['palm', 'index', 'middle', 'ring', 'pinky'], L2_Thumb: ['thumb'],
+  L3_Main: ['palm', 'index', 'middle', 'ring', 'pinky'], L3_Thumb: ['thumb'] };
+// Exported for the tests, which hand it a moved shell and the solve's allow list as { allow } (issue #92).
+export function drawnOverlaps(solved, level, variant, d, positions, index, pieces) {
   if (!PALM_SHELL[level]) return [];
   let byLevel = DRAWN.get(solved);
   if (!byLevel) { byLevel = new Map(); DRAWN.set(solved, byLevel); }
@@ -507,6 +510,13 @@ export function buildHand(args = {}) {
       positions = mesh0.posePositions(m, bind, solved.rest); index = m.index.slice(); boneIndex = new Array(positions.length / 3).fill(0);
       bones = [{ name: 'Hand' + sfx, parent: null, parentIndex: -1, head: [0, 0, 0], bind: rig.quat.id(), rest: rig.quat.id() }];
       pieces = pieces.map((p) => ({ ...p, bone: 'Hand' + sfx }));
+    }
+    // the forearm's end ring leaving the collar somewhere in the wrist's range (mesh0.js, the connector): said, with
+    // how far, once the ring is out; a margin missed with the ring still inside is not (issue #93)
+    if (m.wrist.excess > 0) {
+      const r = d.ring, detail = `level 0: the forearm's end ring leaves the wrist connector by ${(m.wrist.excess * 1000).toFixed(2)} mm at flexion ${m.wrist.at.flexion} and deviation ${m.wrist.at.deviation} degrees; the ring (w/f/b ${[r.w, r.f, r.b].map((x) => (x * 1000).toFixed(1)).join('/')} mm) is too deep for its narrower side for the collar to hold it over flexion -70..70 and deviation -20..30 (the mesh is as fitted)`;
+      diagnostics.push(detail);
+      base.corrections.push({ rule: 'hand-wrist-open', path: 'wrist', asked: 0, used: +m.wrist.excess.toPrecision(6), detail });
     }
   } else {
     const mod = LOWER[ml.level].mod;
