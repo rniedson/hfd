@@ -453,6 +453,9 @@ shorter, thicker fingers, eased to the adult's by 14 years), and age is not frai
   surface past half way along it in 283 pairs, up to 11.02 mm (level 2, HP16, the thumb under the palm for 0.85 of its
   length). Collisions are kept out by level 0's pieces, which the solver tests exactly; the drawn shells are a second
   look, not the guarantee. The maintainer's decision on #76.
+  Nor does it report a digit's base vertex left outside the palm (a gap at the digit's root, not an overlap): measured
+  on 468 hands (the 24 poses on six bodies, both control sets, levels 1 'budget', 1 'readable' and 2), none is. The
+  maintainer's decision on #77.
 - **The cost**, as the CPU test of `tests/test_generator.mjs` prints it (100 characters of the adult grid; `node
   --expose-gc --test --test-name-pattern="performance" tests/test_generator.mjs`), in ms a character:
 

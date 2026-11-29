@@ -72,6 +72,8 @@ All notable changes to this project are listed here. The format follows
 
 - Blocking studio, hands (#76, the maintainer's decision): the README's limits say what the drawn-shell check cannot
   see, a digit drawn under the palm's surface for most of its length, with the numbers measured on #76.
+- Blocking studio, hands (#77, the maintainer's decision): the same limits say the check does not report a digit's
+  base vertex left outside the palm, which no hand of 468 measured has.
 - Blocking studio, hands (#141, the maintainer's decision on #52): level 1's default hand variant is `readable`
   (70 triangles a hand), not `budget` (40); the character at level of detail 1 has 532 triangles, not 472, and
   its topology version is 3. `handVariant: 'budget'` still gives the 40-triangle hand.
