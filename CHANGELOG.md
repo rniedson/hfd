@@ -7,6 +7,13 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Blocking studio, view modes (#197): NEUTRAL, IDENTITY, ANATOMY and HYBRID paint the same actors, pose and camera
+  four ways (the stage's look; each actor's SAIS colour; each vertex's SMRS segment colour; segments with the joints
+  in the actor's colour). Picked by the shot's `view` field, `render_shot.mjs --mode`, `?mode=` or the panel's
+  selector, on the stage and in the viewer; the legend follows the mode. `stage/modes.js` decides, `stage/paint.js`
+  applies. A headless-browser test, in CI, takes a round trip through the four modes and checks that no transform,
+  bone or camera value moved, that NEUTRAL wears back its very materials with byte-identical pixels, and that what a
+  mode made is disposed of. `stage/browser.mjs` is the Chrome driver `render_shot.mjs` and that test share.
 - Blocking studio, actors' identities (SAIS, #196): a shot's actor may carry an `id` (written once, never changed or
   reused), a `group`, `identity` markings (colour, symbol, number; the signature is unique in the shot) and an
   `anatomy`. `config/sais/identity_v1.json` holds the PDF's starting palette (six colours, six symbols).

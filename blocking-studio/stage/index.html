@@ -46,6 +46,7 @@
     <input type="range" id="scrub" min="0" max="1" step="0.001" value="0">
     <div class="row"><span id="time">t 0.00 s · frame 0</span></div>
     <div class="row"><label><input type="checkbox" id="free"> Free camera (orbit)</label></div>
+    <div class="row"><label>View mode <select id="mode" title="How the actors look; pose and camera stay"></select></label></div>
     <h2>Legend for the prompt</h2>
     <ol id="legend"></ol>
     <div class="row"><button id="btnLegend">Copy legend</button></div>
@@ -59,6 +60,8 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { validateShot, channelAt, lerp, lerpVec, legend, posedBones } from './shot.js';
 import { identify, validatePalette, removeActor as dropActor, Resources } from './actors.js';
 import { loadMap, segmentOfBone, resolveId } from '../config/smrs/smrs.js';
+import { MODES, pickMode } from './modes.js';
+import { Painter, remember } from './paint.js';
 
 // ?shot=<path> picks the shot file, relative to this page; ?render=1 is the mode render_shot.mjs drives: no panel, the
 // canvas at the shot's exact size, nothing drawn until it asks for a time.
@@ -103,9 +106,9 @@ function geometry(o) {
 const material = (color, fallback) => new THREE.MeshStandardMaterial({ color: color || fallback, roughness: 0.85 });
 // the SMRS map names each actor's parts; the SAIS palette gives an actor that has no identity in the file one in memory
 const readJson = async (url) => { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw new Error(`could not read ${url}: HTTP ${r.status}`); return r.json(); };
-let smrs = null, sais = null;
+let smrs = null, sais = null, painter = null, mode = 'NEUTRAL';
 async function maps() {
-  if (!smrs) smrs = loadMap(await readJson('../config/smrs/humanoid_v1.json'));
+  if (!smrs) { smrs = loadMap(await readJson('../config/smrs/humanoid_v1.json')); painter = new Painter(smrs); }
   if (!sais) {
     const p = await readJson('../config/sais/identity_v1.json'), errors = validatePalette(p);
     if (errors.length) throw new Error('config/sais/identity_v1.json: ' + errors.join('; '));
@@ -125,10 +128,14 @@ async function build(s) {
   for (const a of s.actors || []) {
     const gltf = await loadGlb(a.glb);
     const body = SkeletonUtils.clone(gltf.scene);
-    const bones = new Map(), rest = new Map();
+    const bones = new Map(), rest = new Map(), meshes = [];
     body.traverse((n) => {
       // the body's geometry is shared with the cached GLB: only the materials made here are the actor's to dispose
-      if (n.isMesh) { solid(n); n.material = resources.hold(a.id, material(a.color, '#a9adb2')); n.material.flatShading = true; }
+      if (n.isMesh) {
+        const glbName = n.material && n.material.name;   // "gray" or "joint": the view modes need it
+        solid(n); n.material = resources.hold(a.id, material(a.color, '#a9adb2')); n.material.flatShading = true;
+        meshes.push(remember(n, glbName));
+      }
       if (n.isBone) { bones.set(n.name, n); rest.set(n.name, n.quaternion.clone()); n.userData = { actorId: a.id, partId: segmentOfBone(smrs, n.name) ?? null }; }
     });
     // feet on the floor and centred, as the viewer does, so "at" is the point between the feet
@@ -148,7 +155,7 @@ async function build(s) {
       const rot = new THREE.Quaternion().setFromEuler(new THREE.Euler(...(p.rot || [0, 0, 0]).map(D2R)));
       return { p, mesh, bone, restQ: q, rot, offset: new THREE.Vector3(...(p.offset || [0, 0, 0])) };
     });
-    actors.push({ a, group, bones, rest, tracks, props });
+    actors.push({ a, group, bones, rest, tracks, props, meshes });
   }
   return { root, set, actors, resources };
 }
@@ -212,14 +219,32 @@ function getPart(id, partId) {
   });
   return { actorId: id, partId: seg, bones };
 }
+// ---- the view modes (#197): materials only; no transform, bone or camera changes ----
+function setViewMode(m) {
+  const next = pickMode(m, shot);
+  painter.paint(built.actors.map((x) => ({ id: x.a.id, identityColor: x.a.identity.color, meshes: x.meshes })), next);
+  mode = next; stage.mode = next; stage.legend = legend(shot, next);
+  if (!RENDER && $('mode')) { $('mode').value = next; describeLegend(); }
+  return next;
+}
+// Everything a view mode must not touch, as numbers: set objects, actors, every bone, props, the camera.
+function snapshot() {
+  const t = (o) => [...o.position.toArray(), ...o.quaternion.toArray(), ...o.scale.toArray()];
+  return { set: built.set.map(({ mesh }) => t(mesh)),
+    actors: built.actors.map((x) => ({ id: x.a.id, group: t(x.group), bones: [...x.bones.values()].map(t), meshes: x.meshes.map(t), props: x.props.map((p) => t(p.mesh)) })),
+    camera: [...t(shotCam), shotCam.fov, shotCam.getFocalLength(), shotCam.aspect] };
+}
+// In NEUTRAL, every mesh wears the very material object it was built with.
+function neutralIntact() { return built.actors.every((x) => x.meshes.every((n) => n.material === n.userData.base)); }
+
 // Takes an actor off the stage and disposes of what was made for it; the others keep their ids and markings.
 function removeActor(id) {
   const i = built.actors.findIndex((x) => x.a.id === id);
   if (i < 0) return false;
   const [act] = built.actors.splice(i, 1);
   built.root.remove(act.group);
-  const freed = built.resources.release(id);
-  shot = dropActor(shot, id); stage.shot = shot; stage.legend = legend(shot);
+  const freed = built.resources.release(id) + painter.release(id);
+  shot = dropActor(shot, id); stage.shot = shot; stage.legend = legend(shot, mode);
   return freed;
 }
 
@@ -244,11 +269,15 @@ async function load(keepTime) {
   const s = identify(file, sais);
   // an id given here, not in the file, lasts only until the next load: identify.mjs --write keeps it
   const unsaved = (file.actors || []).filter((a) => !a.id).map((a) => a.name);
+  // the URL's mode, else the shot's view, on the first load; a reload keeps the mode on screen
+  const want = built ? mode : pickMode(params.get('mode'), s);
   const next = await build(s);
-  if (built) { scene.remove(built.root); built.resources.releaseAll(); }
+  if (built) { painter.dispose(); scene.remove(built.root); built.resources.releaseAll(); }
   shot = s; built = next; scene.add(built.root);
-  Object.assign(stage, { shot, duration: s.duration, fps: s.fps || 24, size: s.size, legend: legend(s), renderAt, frame,
-    unsavedIds: unsaved, getActor, getPart, removeActor, resources: () => built.resources.count() });
+  Object.assign(stage, { shot, duration: s.duration, fps: s.fps || 24, size: s.size, renderAt, frame,
+    unsavedIds: unsaved, getActor, getPart, removeActor, resources: () => built.resources.count() + painter.count(),
+    modes: MODES, setViewMode, snapshot, neutralIntact });
+  setViewMode(want);
   return keepTime ? Math.min(current, s.duration) : 0;
 }
 
@@ -274,9 +303,10 @@ function describe() {
   const n = (shot.set || []).length, a = (shot.actors || []).length;
   $('info').textContent = `${shotUrl}\n${shot.name || ''}\n${shot.duration} s · ${shot.fps || 24} fps · ${shot.size.join('×')}\n${n} set objects · ${a} actor(s) · ${shot.camera.length} camera keys`;
   if (stage.unsavedIds.length) $('info').textContent += `\nno id in the file for: ${stage.unsavedIds.join(', ')} (identify.mjs --write keeps them)`;
-  $('legend').replaceChildren(...stage.legend.map((l) => Object.assign(document.createElement('li'), { textContent: l })));
+  describeLegend();
   $('errors').textContent = '';
 }
+function describeLegend() { $('legend').replaceChildren(...stage.legend.map((l) => Object.assign(document.createElement('li'), { textContent: l }))); }
 async function reload(keepTime) {
   try { const t = await load(keepTime); describe(); fit(); show(t); }
   catch (e) { $('errors').textContent = String(e.message || e); console.error(e); }
@@ -300,6 +330,8 @@ if (RENDER) {
     playFrom = current >= shot.duration - 1e-3 ? 0 : current; playStart = performance.now();
   };
   $('btnReload').onclick = () => reload(true);
+  $('mode').replaceChildren(...MODES.map((m) => Object.assign(document.createElement('option'), { value: m, textContent: m })));
+  $('mode').onchange = () => { setViewMode($('mode').value); show(current); };
   $('btnFrame').onclick = () => {
     const a = document.createElement('a'); a.href = frame(current);
     a.download = `${(shot.name || 'shot').replace(/[^\w-]+/g, '-')}_f${String(Math.round(current * (shot.fps || 24))).padStart(4, '0')}.png`; a.click();

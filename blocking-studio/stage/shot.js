@@ -10,11 +10,13 @@
 //   actors    mannequins: { name, glb, color, means, keys, props, and their identity: id, group, identity, anatomy
 //             (actors.js) }
 //   camera    keys: { t, at, look, lens, ease, cut }
+//   view      the view mode it renders in by default: NEUTRAL, IDENTITY, ANATOMY or HYBRID (modes.js)
 // A key holds a time t and any of the channels it changes: at [x, y, z], rot [x, y, z] in degrees, yaw in degrees,
 // pose { bone: [x, y, z] degrees }, look, lens (mm). A channel a key leaves out keeps its course from the keys around.
 // Units are metres; y is up; a mannequin faces +z at yaw 0, and +x is its left.
 
 import { validateIdentities } from './actors.js';
+import { MODES } from './modes.js';
 
 export const FORMAT = 'blocking-shot/1';
 export const SHAPES = ['box', 'cylinder', 'sphere'];
@@ -87,6 +89,7 @@ export function validateShot(shot) {
     });
   });
   errors.push(...validateIdentities(shot));
+  if (shot.view !== undefined && !MODES.includes(shot.view)) err('view', `one of ${MODES.join(', ')}`);
   if (!Array.isArray(shot.camera) || !shot.camera.length) err('camera', 'at least one key');
   else {
     keys('camera', shot.camera, ['at', 'look', 'lens']);
@@ -162,10 +165,18 @@ const SHAPE_WORD = { box: 'box', cylinder: 'cylinder', sphere: 'ball' };
 
 // The legend of the shot: one line per object that says what it stands for. A prompt quotes it, so the model reads
 // each coloured block as the real thing and never copies the block.
-export function legend(shot) {
+// In a view mode other than NEUTRAL the actors' lines say the colours that mode paints.
+export function legend(shot, mode = 'NEUTRAL') {
   const lines = [];
+  const actorWords = (a) => {
+    const id = a.id ? ` (${a.id})` : '', own = a.identity ? colorName(a.identity.color) : null;
+    if (mode === 'IDENTITY' && own) return `${own} mannequin "${a.name}"${id}`;
+    if (mode === 'ANATOMY') return `mannequin "${a.name}"${id} coloured by body segment, warm on its right, cool on its left`;
+    if (mode === 'HYBRID') return `mannequin "${a.name}"${id} coloured by body segment${own ? `, with ${own} joints` : ''}`;
+    return `${a.color ? colorName(a.color) + ' ' : ''}mannequin "${a.name}"`;
+  };
   for (const a of shot.actors || []) {
-    if (a.means) lines.push(`${a.color ? colorName(a.color) + ' ' : ''}mannequin "${a.name}" = ${a.means}`);
+    if (a.means) lines.push(`${actorWords(a)} = ${a.means}`);
     for (const p of a.props || []) if (p.means) lines.push(`${p.color ? colorName(p.color) + ' ' : ''}${SHAPE_WORD[p.shape]} on ${a.name}'s ${p.bone} = ${p.means}`);
   }
   for (const o of shot.set || []) if (o.means) lines.push(`${o.color ? colorName(o.color) + ' ' : ''}${SHAPE_WORD[o.shape]} "${o.name}" = ${o.means}`);
