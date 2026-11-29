@@ -360,6 +360,19 @@ test('level 1 \'readable\': the drawn thumb leaves the palm once: no re-entry (h
 // of pieces that are not joined (parent and child) may overlap by 0.3 mm on the reference hand at most.
 const THUMB_CONTACTS = new Set(['thumb_over_fingers', 'thumb_ring', 'thumb_index_tips', 'tripod', 'thumb_middle_ring', 'thumb_pinky', 'thumb_palm', 'thin_plane']);
 test('collisions: no finger through the palm or another finger (exact separating-axis check), 24 poses, four sizes and ages, the controls at their ends', (t) => {
+  // the measure itself, on known answers: two 20 mm cubes that overlap by 2 mm read 2 mm, two 3 mm apart read -3 mm
+  // (a lower bound of the gap, here exact); the sweep below measures with the same rig.convex and rig.satDepth
+  const cube = (lo, e) => {
+    const V = Array.from({ length: 8 }, (_, i) => [lo[0] + (i & 1 ? e : 0), lo[1] + (i & 2 ? e : 0), lo[2] + (i & 4 ? e : 0)]);
+    const T = [[0, 2, 6, 4], [1, 5, 7, 3], [0, 4, 5, 1], [2, 3, 7, 6], [0, 1, 3, 2], [4, 6, 7, 5]].flatMap(([a, b, c, d]) => [[a, c, b], [a, d, c]]);
+    assert.deepEqual(shellIssues([{ name: 'cube', V, T }], 0), [], 'the cube is a closed, outward shell');
+    return rig.convex(V, T);
+  };
+  const e = 20 * MM, known = [[18 * MM, 2 * MM], [23 * MM, -3 * MM]];
+  for (const [dx, want] of known) for (const dir of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
+    const got = rig.satDepth(cube([0, 0, 0], e), cube(scl(dir, dx), e));
+    assert.ok(Math.abs(got - want) < 1e-12, `two 20 mm cubes ${(dx / MM).toFixed(0)} mm apart along [${dir}]: satDepth ${(got / MM).toFixed(4)} mm, ${(want / MM).toFixed(0)} mm expected`);
+  }
   let pairs = 0, worstFree = 0, worstFreeAt = '', worstContact = 0, worstContactAt = '';
   const reported = [];
   for (const it of sweep()) {
@@ -419,12 +432,26 @@ test('no jump: levels 1 to 3 stay within their tolerance of level 0 for every po
 // ---------------------------------------------------------------- mirroring, blending, controls, grips
 
 test('mirroring: the left hand is the right hand reflected in x, its winding flipped, its bones mirrored', () => {
+  // Compared with the data itself, not with the library's mirror functions (rig.mirrorMesh, rig.mirrorPoint,
+  // rig.quat.mirrorX, which buildHand itself applies): a point [x, y, z] of the right hand is [-x, y, z] on the left,
+  // a rotation [q0, q1, q2, q3] is [q0, -q1, -q2, q3] (M R M with M = diag(-1, 1, 1)), and the winding is reversed().
+  const reflect = (v) => [-v[0], v[1], v[2]], reflectQ = (q) => [q[0], -q[1], -q[2], q[3]];
+  const qdiff = (a, b) => Math.max(...a.map((v, k) => Math.abs(v - b[k])));
   for (const it of sweep()) for (const C of CONFIGS) {
-    const r = it.hands[`${C.key}|right`], l = it.hands[`${C.key}|left`];
-    const m = rig.mirrorMesh(r.positions, r.index);
-    assert.equal(maxDiff(l.positions, m.positions), 0, `${C.key} ${it.pose}`);
-    assert.deepEqual(Array.from(l.index), Array.from(m.index));
-    r.bones.forEach((b, i) => { assert.deepEqual(l.bones[i].head, rig.mirrorPoint(b.head)); assert.deepEqual(l.bones[i].rest, rig.quat.mirrorX(b.rest)); assert.equal(l.bones[i].name, b.name.replace(/_R$/, '_L')); });
+    const r = it.hands[`${C.key}|right`], l = it.hands[`${C.key}|left`], what = `${C.key} ${it.bodyName} ${it.pose}`;
+    assert.equal(l.positions.length, r.positions.length, what);
+    let worst = 0;
+    for (let v = 0; v < r.positions.length / 3; v++) worst = Math.max(worst, len(sub(V3(l.positions, v), reflect(V3(r.positions, v)))));
+    assert.equal(worst, 0, `${what}: a left vertex is ${worst} m from [-x, y, z] of the right one`);
+    assert.deepEqual(Array.from(l.index), reversed(r.index), `${what}: the winding`);
+    assert.equal(l.bones.length, r.bones.length, what);
+    r.bones.forEach((b, i) => {
+      const lb = l.bones[i];
+      assert.equal(len(sub(lb.head, reflect(b.head))), 0, `${what} ${lb.name}: head`);
+      assert.equal(qdiff(lb.rest, reflectQ(b.rest)), 0, `${what} ${lb.name}: rest`);
+      assert.equal(qdiff(lb.bind, reflectQ(b.bind)), 0, `${what} ${lb.name}: bind`);
+      assert.equal(lb.name, b.name.replace(/_R$/, '_L'));
+    });
     assert.deepEqual(l.angles, r.angles, 'the same pose on both sides');
   }
 });
@@ -438,6 +465,18 @@ test('blending: hands of one topology blend and meet their ends; other pairs are
     assert.ok(maxDiff(p0, H.posed(a)) < 1e-12 && maxDiff(p1, H.posed(b)) < 1e-12, `${C.key}: t = 0 and t = 1 are the two hands`);
     let between = 0; for (let i = 0; i < ph.length; i++) between = Math.max(between, Math.abs(ph[i] - (p0[i] + p1[i]) / 2));
     assert.ok(ph.every(Number.isFinite) && between < 0.5 * a.dims.length, `${C.key}: the half-way frame lies between them`);
+    if (C.mode !== 'articulated') {
+      // the vertices are blended: the half-way frame is the mean of the two hands, coordinate for coordinate
+      assert.ok(between < 1e-12, `${C.key}: the half-way frame is ${between} m from the mean of the two hands`);
+    } else {
+      // mode A poses the bind mesh with its bones' rest rotations: each one half-way, in angle, along the arc between
+      // the two hands' (angle(q, r): the rotation from q to r, read by atan2, exact near 0)
+      const angle = (q, r) => { const d = qmul(rig.quat.conj(q), r); return 2 * Math.atan2(Math.hypot(d[0], d[1], d[2]), Math.abs(d[3])) * 180 / Math.PI; };
+      at(0.5).bones.forEach((bn, i) => {
+        const qa = a.bones[i].rest, qb = b.bones[i].rest, da = angle(qa, bn.rest), db = angle(bn.rest, qb), ab = angle(qa, qb);
+        assert.ok(Math.abs(da - db) < 1e-9 && Math.abs(da + db - ab) < 1e-9, `${C.key} ${bn.name}: the half-way rest is ${da} degrees from the first hand's and ${db} from the second's, which are ${ab} apart`);
+      });
+    }
     assert.match(at(0.5).diagnostics.join(' '), /not collision-solved/);
     assert.equal(at(0.5).corrections.length, 0);
   }
@@ -541,6 +580,15 @@ test('a child\'s hand is not an adult\'s scaled down, and the female preset\'s i
   const at = (months, fem = 0) => build({ pose: 'HP01', level: 0, mode: 'articulated', body: { length: L, ring, months, fem, fat: 0 } });
   near(span(at(0)) / span(at(360)), A.palmWidth, 'the newborn\'s knuckles');
   near(span(at(360, 1)) / span(at(360)), S.palmWidth, 'the woman\'s knuckles');
+  // the claim itself, apart from the tables it is built from: at one hand length the newborn's palm is wider and its
+  // middle finger shorter than the adult's, the female preset's palm narrower than the male's, and neither hand is the
+  // other vertex for vertex (measured 2026-11-28: x1.12, x0.919, x0.96; 9.6 mm and 1.9 mm in the farthest coordinate)
+  const ratio = (x, y) => x / y, middle = (d) => sum(d.fingers.middle.len);
+  assert.ok(ratio(baby.W, adult.W) > 1.05, `the newborn's palm is ${ratio(baby.W, adult.W).toFixed(3)} of the adult's width`);
+  assert.ok(ratio(middle(baby), middle(adult)) < 0.97, `the newborn's middle finger is ${ratio(middle(baby), middle(adult)).toFixed(3)} of the adult's length`);
+  assert.ok(ratio(woman.W, adult.W) < 0.99, `the female preset's palm is ${ratio(woman.W, adult.W).toFixed(3)} of the male's width`);
+  assert.ok(maxDiff(at(0).positions, at(360).positions) > 1 * MM, 'the newborn\'s hand is not the adult\'s');
+  assert.ok(maxDiff(at(360, 1).positions, at(360).positions) > 0.5 * MM, 'the female preset\'s hand is not the male\'s');
   // through the generator: a newborn's hand says so
   assert.match(make(presetDNA({ sex: 'female', age_months: 0 })).hands.right.diagnostics.join(' '), /child factors at weight 1\.00/);
 });
