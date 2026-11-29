@@ -38,6 +38,15 @@ generation does. The operator sees the render before the quote, and the render g
 reference: the video as a video reference, a frame as an image reference. The skill states the same rule for its
 users in [`SKILL.md`](higgsfield-director/SKILL.md#non-negotiable-rules).
 
+## Validate cheap first
+
+The maintainer's rule (2026-11-29). Before anything is generated for this project, the agent asks whether to make it
+first on a cheaper model or at a lower resolution, and shows the options that exist, by model and resolution, with the
+day's credits. The principle is to spend nothing, or little, to validate: the blocking costs nothing, a cheap draft
+costs little, and the expensive model or resolution comes only after the cheap result is approved. Going straight to
+the expensive option is the operator's choice, said in the conversation. The skill states the same rule for its users
+in [`SKILL.md`](higgsfield-director/SKILL.md#non-negotiable-rules).
+
 ## Also
 
 - Everything in the repository is in English, file names included

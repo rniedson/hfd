@@ -82,7 +82,8 @@ video stays with the skill that owns it.
    project.json --text` joins only the fields you filled and returns the `parameters` ready for the connector; leave
    empty the fields the request does not give.
 6. **Cost and ok** — quote each step of the preview below in the connector (free), fill in `test_cost`/`final_cost`,
-   run `hfd.py budget` and **stop**: show what each step generates, its cost, the total and what was already spent
+   run `hfd.py budget` and **stop**: show what each step generates, its cost, the cheaper options for it by model and
+   resolution (non-negotiable rules), the total and what was already spent
    in this session. Go on only with an explicit "ok", or within the ceiling in `ceiling` mode.
 7. **Preview before spending more** — climb one step at a time, and let the operator change the goal on each one,
    while a change is still cheap:
@@ -118,6 +119,12 @@ video stays with the skill that owns it.
 - **Every credit in view.** After each generation, say what it cost and the session's total against what was
   approved or the ceiling ("17 of 75 spent"). A refund, a retry or a charge that differs from the quote goes into the
   total as it happened; check the connector's balance or transactions when in doubt.
+- **Offer the cheaper way before generating.** Before each generation, ask whether to make it first on a cheaper
+  model or at a lower resolution, and show the options that exist for that request, by model and resolution, with
+  their credits: the day's table (`hfd.py prices`) or the connector's quote for the exact request, both free.
+  Validation spends nothing or little; the expensive model or resolution comes after the cheap result is approved.
+  Going straight to the expensive option is the operator's choice, said in the conversation. (The maintainer's rule,
+  2026-11-29.)
 - **Block the scene before generating it.** Before an image or a video of a scene is generated (the sketch
   storyboard included), block it in the repository's `blocking-studio/`, beside this folder in its clone: gray
   mannequins and blocks, the camera and the timing, written as a shot file, played and rendered on the machine with
