@@ -85,18 +85,42 @@ class PriceHistory(unittest.TestCase):
         self.assertIn("| `kling` | std | 5 s | — | — | 1000 | new |", page)
         self.assertIn("Since 2026-11-23: 1 of 3 rows changed price, 1 new.", page)
 
-    def test_the_last_week_is_drawn_side_by_side_at_1080p(self):
-        week = _table("2026-11-23", _row("cs4", "1080p", 3000), _row("wan", "1080p", 1000), _row("wan", "480p", 0),
-                      _row("kling", "4k", 9000), _row("seed", "1080p", 2000, audio=False),
-                      {**_row("seed", "1080p", 2000), "duration": 10})
-        text = ap.page([week])
-        self.assertIn("```mermaid\nxychart-beta horizontal\n", text)
-        self.assertIn('title "Credits for a 5 s video at 1080p, 2026-11-23"', text)
-        self.assertIn('x-axis ["wan", "seed", "cs4"]', text)          # cheapest first; 4k, 480p and 10 s left out
-        self.assertIn("bar [1000, 2000, 3000]", text)
-        self.assertIn('y-axis "credits" 0 --> 3300', text)
-        one = ap.page([_table("2026-11-23", _row("cs4", "1080p", 3000), _row("cs4", "480p", 1000))])
-        self.assertNotIn("bar [", one)                                  # one model is no comparison
+    def test_the_chart_puts_each_models_resolutions_side_by_side(self):
+        week = _table("2026-11-23", _row("cs4", "1080p", 3000), _row("cs4", "480p", 1000), _row("wan", "1080p", 1000),
+                      _row("wan", "720p", 0), _row("seed", "4K", 9000), _row("seed", "1080p", 2000, audio=False),
+                      _row("seed", "1080p", 2500), _row("kling", "std", 1000), {**_row("cs4", "720p", 2000),
+                                                                                "duration": 10})
+        svg = ap.chart(week)
+        self.assertTrue(svg.startswith("<svg ") and svg.rstrip().endswith("</svg>"))
+        self.assertIn("<title", svg)
+        models = [m for m in ("wan", "seed", "cs4") if f">{m}</text>" in svg]
+        self.assertEqual(sorted(models, key=svg.index), ["wan", "seed", "cs4"])   # cheapest at 1080p first
+        self.assertNotIn(">kling<", svg)                                          # std is not a resolution
+        self.assertIn("seed 1080p: 2000 credits", svg)                            # the cheapest of the two rows
+        self.assertIn("seed 4k: 9000 credits", svg)                               # 4K and 4k are one tier
+        self.assertNotIn("cs4 720p", svg)                                         # a 10 s clip is not compared
+        self.assertIn(">480p</text>", svg)                                        # the legend: resolutions used
+        self.assertNotIn(">360p</text>", svg)
+        self.assertIn("&amp;", ap.chart(_table("2026-11-23", _row("a&b", "1080p", 1000), _row("c", "1080p", 0))))
+        self.assertIsNone(ap.chart(_table("2026-11-23", _row("cs4", "1080p", 3000), _row("cs4", "480p", 1000))))
+        self.assertIn("](chart.svg)", ap.page([week]))
+        self.assertNotIn("chart.svg", ap.page([_table("2026-11-23", _row("cs4", "1080p", 3000))]))
+
+    def test_the_chart_is_written_with_the_page_and_checked(self):
+        self._add(_table("2026-11-23", _row("cs4", "1080p", 3000), _row("wan", "1080p", 1000)))
+        f = self.root / ap.FOLDER / ap.CHART
+        self.assertTrue(f.exists())
+        problems = []
+        ap.check(problems, self.root)
+        self.assertEqual(problems, [])                                            # the chart is not a record
+        f.write_text("<svg/>\n", encoding="utf-8")
+        ap.check(problems, self.root)
+        self.assertTrue(any("chart is out of date" in p for p in problems))
+        ap.write(self.root)
+        f.unlink()
+        problems = []
+        ap.check(problems, self.root)
+        self.assertTrue(any("chart is out of date" in p for p in problems))
 
     def test_a_stale_page_or_a_misnamed_record_fails_the_check(self):
         self._add(_table("2026-11-23", _row("cs4", "480p", 1000)))
