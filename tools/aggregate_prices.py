@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Keeps the weekly price record (price-history/YYYY-MM-DD.json) and its page, price-history/README.md.
+"""Keeps the weekly price record (price-history/YYYY-MM-DD.json), its page (price-history/README.md) and the page's
+chart of the last week (price-history/chart.svg).
 
 Usage: python3 tools/aggregate_prices.py --add <prices.json>   # adds that day's table and updates the page
        python3 tools/aggregate_prices.py --write               # updates price-history/README.md between the markers
@@ -20,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FOLDER = "price-history"
 START, END = "<!-- prices:start -->", "<!-- prices:end -->"
+CHART = "chart.svg"
 NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})\.json$")
 KEY = ("type", "model", "tier_parameter", "tier", "duration", "audio")
 WEEKS_SHOWN = 8
@@ -87,7 +89,7 @@ def load(root=ROOT):
     records, problems, weeks = [], [], {}
     for p in sorted(x for x in published_files(root) if x.startswith(FOLDER + "/")):
         name = p[len(FOLDER) + 1:]
-        if name == "README.md":
+        if name in ("README.md", CHART):
             continue
         m = NAME.match(name)
         if not m or "/" in name:
@@ -127,34 +129,96 @@ def _index(records):
     return out
 
 
-BAR_TIER, BAR_SECONDS = "1080p", 5
+CHART_SECONDS = 5
+# Resolutions in order, and their colours: one blue, darker as the resolution grows, so the order reads without the
+# legend and does not depend on telling hues apart. A tier that is not a resolution (std, pro, basic) is left out.
+RESOLUTIONS = (("360p", "#c6dbef"), ("480p", "#9ecae1"), ("720p", "#6baed6"), ("1080p", "#3182bd"),
+               ("4k", "#08519c"))
 
 
-def _bar(last):
-    """The last record's 5 s videos at 1080p, cheapest first, one bar per model: the same request side by side."""
-    cheapest = {}
+def _esc(text):
+    return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def _ladders(last):
+    """{model: {resolution: credits}} for the last record's 5 s videos, the cheapest row of each pair."""
+    order = [name for name, _ in RESOLUTIONS]
+    out = {}
     for r in last["rows"]:
-        if r["type"] == "video" and str(r["tier"]).lower() == BAR_TIER and r["duration"] == BAR_SECONDS:
-            if r["model"] not in cheapest or r["credits"] < cheapest[r["model"]]:
-                cheapest[r["model"]] = r["credits"]
-    if len(cheapest) < 2:
-        return []
-    bars = sorted(cheapest.items(), key=lambda kv: (kv[1], kv[0]))
-    # 10% of headroom, rounded first: 3000 * 1.1 is 3300.0000000000005, whose ceiling is 3301
-    top = math.ceil(round(max(v for _, v in bars) * 1.1, 6)) or 1
-    return [
-        "```mermaid",
-        "xychart-beta horizontal",   # the models' names are long: on the vertical axis they do not overlap
-        f'    title "Credits for a {BAR_SECONDS} s video at {BAR_TIER}, {last["date"]}"',
-        "    x-axis [" + ", ".join(f'"{m}"' for m, _ in bars) + "]",
-        f'    y-axis "credits" 0 --> {top}',
-        "    bar [" + ", ".join(f"{v:g}" for _, v in bars) + "]",
-        "```",
-        "",
-        f"The same request on every model that quotes it in the last record: a {BAR_SECONDS}-second video at "
-        f"{BAR_TIER}, cheapest first. A model without a {BAR_TIER} tier is in the table only.",
-        "",
-    ]
+        tier = str(r["tier"]).lower()
+        if r["type"] == "video" and r["duration"] == CHART_SECONDS and tier in order:
+            cell = out.setdefault(r["model"], {})
+            if tier not in cell or r["credits"] < cell[tier]:
+                cell[tier] = r["credits"]
+    return out
+
+
+def _nice(top):
+    """A round axis end at or above top, and its step: 140 -> (150, 25)."""
+    for step in (1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000):
+        if top / step <= 8:
+            return math.ceil(round(top / step, 6)) * step, step
+    step = 10 ** math.ceil(math.log10(top / 8))
+    return math.ceil(round(top / step, 6)) * step, step
+
+
+def chart(last):
+    """The SVG of the last record: per model, one bar per resolution from zero, the value at its end; None when
+    fewer than two models have a resolution to compare."""
+    ladders = _ladders(last)
+    if len(ladders) < 2:
+        return None
+    colours = dict(RESOLUTIONS)
+    used = [name for name, _ in RESOLUTIONS if any(name in tiers for tiers in ladders.values())]
+    models = sorted(ladders, key=lambda m: (ladders[m].get("1080p", math.inf), min(ladders[m].values()), m))
+    top, step = _nice(max(v for tiers in ladders.values() for v in tiers.values()) or 1)
+    width, left, right, bar, gap, group_gap = 860, 240, 70, 13, 3, 16
+    plot = width - left - right
+    head = 92
+    rows = sum(len(ladders[m]) for m in models)
+    height = head + rows * (bar + gap) + len(models) * group_gap + 44
+    x = lambda v: left + plot * v / top  # noqa: E731
+    title = f"Credits for a {CHART_SECONDS} s video, by model and resolution"
+    desc = "; ".join(f"{m}: " + ", ".join(f"{t} {_fmt(ladders[m][t])}" for t in used if t in ladders[m])
+                     for m in models)
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+           f'viewBox="0 0 {width} {height}" role="img" aria-labelledby="t d">',
+           f'<title id="t">{_esc(title)}, quoted on {last["date"]}</title>',
+           f'<desc id="d">{_esc(desc)}.</desc>',
+           '<style>text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:#24292f}'
+           '.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}'
+           '.v{font-size:11px}.s{font-size:12px;fill:#57606a}.a{font-size:11px;fill:#57606a}</style>',
+           f'<rect width="{width}" height="{height}" rx="8" fill="#ffffff" stroke="#d0d7de"/>',
+           f'<text x="20" y="30" font-size="16" font-weight="600">{_esc(title)}</text>',
+           f'<text class="s" x="20" y="50">Quoted by the Higgsfield connector on {last["date"]}, in credits. '
+           f'Cheapest at 1080p first.</text>']
+    lx = 20
+    for name in used:
+        out.append(f'<rect x="{lx}" y="62" width="12" height="12" rx="2" fill="{colours[name]}"/>'
+                   f'<text class="s" x="{lx + 17}" y="72">{name}</text>')
+        lx += 72
+    y0, y1 = head - 6, height - 34
+    tick = 0
+    while tick <= top + 1e-9:
+        tx = x(tick)
+        out.append(f'<line x1="{tx:.1f}" y1="{y0}" x2="{tx:.1f}" y2="{y1}" stroke="#eaeef2"/>'
+                   f'<text class="a" x="{tx:.1f}" y="{y1 + 16}" text-anchor="middle">{_fmt(tick)}</text>')
+        tick = round(tick + step, 6)
+    y = head
+    for m in models:
+        tiers = [t for t in used if t in ladders[m]]
+        size = len(tiers) * (bar + gap) - gap
+        out.append(f'<text class="m" x="{left - 12}" y="{y + size / 2 + 4:.1f}" text-anchor="end">{_esc(m)}</text>')
+        for t in tiers:
+            v = ladders[m][t]
+            w = max(x(v) - left, 1)
+            out.append(f'<rect x="{left}" y="{y}" width="{w:.1f}" height="{bar}" rx="2" fill="{colours[t]}">'
+                       f'<title>{_esc(m)} {t}: {_fmt(v)} credits</title></rect>'
+                       f'<text class="v" x="{left + w + 5:.1f}" y="{y + bar - 2}">{_fmt(v)}</text>')
+            y += bar + gap
+        y += group_gap
+    out.append("</svg>")
+    return "\n".join(out) + "\n"
 
 
 def page(records):
@@ -184,7 +248,10 @@ def page(records):
         f"{first['date']}: 100 means no change, 110 means 10% more on average.",
         "",
     ]
-    lines += _bar(last)
+    if chart(last):
+        lines += [f"![Credits for a {CHART_SECONDS} s video on {last['date']}, by model and resolution]({CHART})", "",
+                  f"The last record side by side: for each model, one bar per resolution, each from zero. A tier that "
+                  f"is not a resolution (std, pro, basic) or a clip of another length is in the table only.", ""]
     if len(records) > 1:
         prev = {_key(r): r["credits"] for r in records[-2]["rows"]}
         changed = sum(1 for r in last["rows"] if _key(r) in prev and prev[_key(r)] != r["credits"])
@@ -245,6 +312,11 @@ def check(problems, root=ROOT):
         problems.append(f"{FOLDER}/README.md: the markers {START} and {END} are missing, in this order")
     elif new != current:
         problems.append(f"{FOLDER}/README.md: the price page is out of date; run tools/aggregate_prices.py --write")
+    want = chart(records[-1]) if records else None
+    f = Path(root) / FOLDER / CHART
+    have = f.read_text(encoding="utf-8") if f.exists() else None
+    if want != have:
+        problems.append(f"{FOLDER}/{CHART}: the chart is out of date; run tools/aggregate_prices.py --write")
     return records
 
 
@@ -257,6 +329,11 @@ def write(root=ROOT):
         raise ValueError(f"{FOLDER}/README.md: the markers {START} and {END} are missing")
     if new != current:
         (Path(root) / FOLDER / "README.md").write_text(new, encoding="utf-8")
+    svg, f = (chart(records[-1]) if records else None), Path(root) / FOLDER / CHART
+    if svg is None:
+        f.unlink(missing_ok=True)
+    elif not f.exists() or f.read_text(encoding="utf-8") != svg:
+        f.write_text(svg, encoding="utf-8")
     return records
 
 
