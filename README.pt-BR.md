@@ -14,6 +14,7 @@
 ![Dependências](https://img.shields.io/badge/depend%C3%AAncias-nenhuma-2ea44f)
 [![Testes](https://github.com/rniedson/hfd/actions/workflows/tests.yml/badge.svg)](https://github.com/rniedson/hfd/actions/workflows/tests.yml)
 ![Último commit](https://img.shields.io/github/last-commit/rniedson/hfd?label=%C3%BAltimo%20commit)
+![Tamanho](https://img.shields.io/github/repo-size/rniedson/hfd?label=tamanho)
 ![Licença](https://img.shields.io/badge/c%C3%B3digo-MIT-blue)
 ![Não oficial](https://img.shields.io/badge/n%C3%A3o%20oficial-sem%20v%C3%ADnculo%20com%20o%20Higgsfield-b45309)
 
