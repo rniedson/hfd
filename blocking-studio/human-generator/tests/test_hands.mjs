@@ -413,6 +413,22 @@ test('level 1 \'readable\': the drawn thumb leaves the palm once: no re-entry (h
   t.diagnostic(`level 1 'readable', ${n} hands: the thumb's deepest re-entry into the palm ${(worst / MM).toFixed(2)} mm on the reference hand${at ? ` (${at})` : ''}; bound ${(L1_REENTRY / MM).toFixed(1)} mm`);
 });
 
+// The whole hand's controls at their ends on a baby (issue #188). The sweep runs the control sets on the reference hand
+// only. On a 6-month body, control set 0 (size 0, palm_width 1, finger_length 0, finger_thickness 1: short, thick
+// fingers on a wide palm) drew level 1 'readable''s index into its palm in a fist, where level 0 is clear: 0.92 mm on
+// HP04, and on HP05, HP14 and HP15 too, from the newborn to 24 months. The pad corner of the index tube's mitred joint
+// ring went through the palm's front (hands/mesh1.js, padOutOfPalm).
+const SIX_MONTHS = presetDNA({ sex: 'male', age_months: 6 });
+test('the whole hand\'s controls at their ends on a 6-month baby: no drawn overlap at any level, 24 poses (#188)', (t) => {
+  const body = bodyOf(SIX_MONTHS);
+  let n = 0;
+  for (const pose of POSES) for (const C of CONFIGS) {
+    const h = build({ pose, side: 'right', level: C.level, mode: C.mode, variant: C.variant, body, controls: CONTROL_SETS[0] }); n++;
+    assert.deepEqual(h.corrections.filter((k) => k.rule === 'hand-collision').map((k) => k.detail), [], `level ${C.key} ${pose}`);
+  }
+  t.diagnostic(`${n} hands of the 6-month body with control set 0: no 'hand-collision'`);
+});
+
 // ---------------------------------------------------------------- collisions
 
 // The thumb's contacts: the poses whose contact puts the thumb against a finger or the palm. The library's solver
