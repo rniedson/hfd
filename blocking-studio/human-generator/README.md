@@ -358,9 +358,12 @@ level 2); `handVariant` at a level other than 1, or a variant that does not exis
 - **The direct API** (`hands/index.js`) never throws on what it is handed: `buildHand` refuses an unknown argument or
   body key (`UNKNOWN_KEY`), a body outside `HAND_BODY_RANGE` (hand length 0.02..0.45 m, wrist-ring half-sizes
   0.0015..0.08 m: `RANGE` at `body.length`, `body.ring.w`, ...) and a malformed pose object (`INVALID_POSE`);
-  `blendHands` refuses two hands of different bodies or hand-level controls (`BLEND_INCOMPATIBLE`, path `body`);
-  `buildHands` names DNA paths (`size`, `right.grip_radius_m`; a body's: `opts.bodyRight.length`). `POSES`,
-  `HAND_MODES`, `MIRROR_MODES`, `OBJECT_SHAPES` and `HAND_POSE_LIBRARY` are frozen.
+  `blendHands` refuses two hands of different bodies or hand-level controls (`BLEND_INCOMPATIBLE`, path `body`), and
+  two whose vertices, bones or angles do not match (paths `positions`, `bones`, `angles`); `buildHands` names DNA
+  paths (`size`, `right.grip_radius_m`; a body's: `opts.bodyRight.length`). `buildHand` takes null or undefined as the
+  default for each of its own arguments and body keys, and at level 4 solves nothing (`angles` and `contact` null;
+  each control or grip value given, and a pose other than HP01, is `hand-control-ignored` with its value). `POSES`,
+  `HAND_MODES`, `MIRROR_MODES`, `OBJECT_SHAPES`, `HAND_LEVELS`, `BONE_NAMES` and `HAND_POSE_LIBRARY` are frozen.
 
 ### Controls and grips
 
@@ -423,19 +426,18 @@ palm.
 
 The hands' corrections join `corrections` with rules named `hand-*` and the channel `hands.left.<path>` or
 `hands.right.<path>`: `hand-thumb`, `hand-folded`, `hand-palm-clearance`, `hand-finger-spread`, `hand-grip`,
-`hand-grip-ignored`, `hand-control`, `hand-control-ignored`, `hand-joint-limit`, `hand-folded-overlap` (#151, below),
-`hand-collision-margin` (the solver moved or stopped something, or did not use what was given, and says what; the
-margin's `asked` and `used` in metres), `hand-finger-width` (a finger's width cut to the room the palm leaves it,
-channel `hands.<side>.fingers.<finger>.thickness`, `asked` and `used` the widths in metres), `hand-contact-missed` (a
-contact the mesh cannot meet, below), `hand-wrist-open` (level 0: the forearm's end ring leaves the wrist connector
-somewhere in the wrist's range, channel `hands.<side>.wrist`, `used` how far in metres; see the wrist interface;
-`solved` stays as it is: a gap, not an overlap), and `hand-collision`: an overlap inside a hand that the hand's solver
-could not clear, which makes `solved` false. A joint limit is not a failure. `hand-folded` is said only for a folded
-finger whose tip rests on the palm: closed onto it, or, when the finger is already in the palm at its fold (a small
-child's little finger), opened to the last curl clear of it below the fold (`used` under 1). One whose joints all reach
-their limits first is closed to them and said as `hand-joint-limit`, with the factor in `used`. Where the library's fit
-moves a pose's thumb (HP01's, for one), that is said in the side's `diagnostics`, not as a correction: a default
-character has no `hand-*` correction.
+`hand-grip-ignored`, `hand-control`, `hand-control-ignored`, `hand-joint-limit`, `hand-collision-margin` (the solver
+moved or stopped something, or did not use what was given, and says what; the margin's `asked` and `used` in metres),
+`hand-finger-width` (a finger's width cut to the room the palm leaves it, channel
+`hands.<side>.fingers.<finger>.thickness`, `asked` and `used` the widths in metres), `hand-contact-missed` (a contact
+the mesh cannot meet, below), `hand-wrist-open` (level 0: the forearm's end ring leaves the wrist connector somewhere in
+the wrist's range, channel `hands.<side>.wrist`, `used` how far in metres; see the wrist interface; `solved` stays as it
+is: a gap, not an overlap), and `hand-collision`: an overlap inside a hand that the hand's solver could not clear, which
+makes `solved` false. A joint limit is not a failure. `hand-folded` is said only for a folded finger whose tip rests on
+the palm: closed onto it, or, when the finger is already in the palm at its fold (a small child's little finger), opened
+to the last curl clear of it below the fold (`used` under 1). One whose joints all reach their limits first is closed to
+them and said as `hand-joint-limit`, with the factor in `used`. Where the library's fit moves a pose's thumb (HP01's,
+for one), that is said in the side's `diagnostics`, not as a correction: a default character has no `hand-*` correction.
 
 ### How the hands are built on a body
 

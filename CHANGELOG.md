@@ -57,6 +57,15 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Blocking studio, hands (part of #97): the direct API (`hands/index.js`). `HAND_LEVELS` was not frozen and held the
+  validator's mode lists by reference, so `HAND_LEVELS[1].modes.push('articulated')` widened what `validateHands`
+  accepts; it is now a frozen copy, as are `BONE_NAMES`, the finger names the validator checks and `rig.FINGERS`.
+  `blendHands` threw on a hand with `angles: null` and blended positions of unequal lengths into `NaN`; such pairs
+  are refused. `buildHand` at level 4 solved the pose and returned its controls as used on a hand with no vertices (the
+  audit measured 499 ms of CPU for HP22, once); it now solves nothing and says each value given as `hand-control-ignored`, with its
+  value. Its own arguments take null as the default everywhere, as its comment says (`side`, `pose`, `body.ring`,
+  `body.months`, `body.fat` null were refused), and a body key given as `undefined` is the reference's, not a `BODY`
+  error.
 - Blocking studio, hands (part of #97): the rig. A finger width cut to the room the palm leaves was said only in the
   diagnostics; it is now a `hand-finger-width` correction too (`fingers.<finger>.thickness`, widths in metres: 19.0 to
   18.9 mm for the index at `finger_thickness` 1). The thumb's correction compared the curls of the fingers a tip

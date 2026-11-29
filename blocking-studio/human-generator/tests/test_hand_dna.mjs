@@ -273,7 +273,7 @@ test('a hand returned is the caller\'s own: an edit of its corrections or its co
     h.corrections.push({ rule: 'mine' }); if (h.corrections[0]) { h.corrections[0].detail = 'edited'; h.corrections[0].used = -1; }
     h.contact.radius = 9; h.contact.object.p[0] = 9; h.contact.object.R = 9; h.contact.type = 'edited';
   };
-  for (const side of ['right', 'left']) for (const level of [0, 1, 2, 3, 4]) {
+  for (const side of ['right', 'left']) for (const level of [0, 1, 2, 3]) {   // level 4 solves nothing: no contact (#97)
     H.clearHandCaches();
     const clean = H.buildHand(ask(side, level));
     assert.ok(clean.ok && clean.contact && clean.corrections.length, `${side} ${level}`);
