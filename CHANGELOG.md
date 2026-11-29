@@ -96,6 +96,13 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Blocking studio, hands (#185): the levels sheet of `tools/hand_sheets.mjs` read levels 2 and 3's jump from level 0
+  on level 0's wrist connector: "box 26.6 mm" in every pose, the connector's depth below the pivot, where levels 2 and
+  3 draw nothing. The sheet now prints the test's measure (what is drawn above the wrist plane, without the connector;
+  `levelJump`, which `tests/test_hands.mjs` imports), with the face that moved most: 5.1 to 20.4 mm for level 2 on its
+  six poses. The test already measured so; its bounds (`CONFIGS.jump`) are now regression bounds from the sweep,
+  rounded up to the next 0.01 L: level 2 0.19 / 0.11 to 0.16 / 0.08 L (box / centroid), level 3 0.19 / 0.16 to
+  0.16 / 0.14, level 1 budget 0.13 / 0.07 to 0.12 / 0.06, readable 0.10 / 0.05 to 0.08 / 0.04.
 - Blocking studio, hands (#151, after #178): the thumb's search of the whole range replaced the fit's answer on a tie of
   rank when it was more than 0.5 mm nearer its contact (scaled to the hand); on HP04 on a 12-month hand with
   `finger_length` 0 it took a thumb 1.3 mm off against the fit's 1.6 mm, which drew level 1's thumb 0.45 mm into its
