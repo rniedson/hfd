@@ -66,7 +66,8 @@ video stays with the skill that owns it.
 1. **Brief** — goal, destination and aspect ratio, duration, subject and invariants, references, audio, budget
    (`references/workflow.md` §1).
 2. **Cheap pre-production** — in studio mode, or when the idea is not mature yet: idea → script draft as a table →
-   block sketch storyboard (single sheet, then separate frames) → refinement → official script locked by the
+   blocking in `blocking-studio/` (rendered on the machine, no credit) → block sketch storyboard (single sheet, then
+   separate frames) → refinement → official script locked by the
    operator → ask where to generate the audio (`references/preproduction.md`). It costs tokens and fractions of a
    credit, not video.
 3. **Model** — choose by need (`references/models.md`) and confirm the limits in the live catalog
@@ -117,6 +118,14 @@ video stays with the skill that owns it.
 - **Every credit in view.** After each generation, say what it cost and the session's total against what was
   approved or the ceiling ("17 of 75 spent"). A refund, a retry or a charge that differs from the quote goes into the
   total as it happened; check the connector's balance or transactions when in doubt.
+- **Block the scene before generating it.** Before an image or a video of a scene is generated (the sketch
+  storyboard included), block it in the repository's `blocking-studio/`, beside this folder in its clone: gray
+  mannequins and blocks, the camera and the timing, written as a shot file, played and rendered on the machine with
+  Three.js (no credit). Put the render on the review page for the operator before the quote, and send it with the
+  generation as its reference: the video as a video reference, a frame as an image reference, with the legend of what
+  each block stands for. An edit of the operator's own footage, an upscale or a Soul's training has its own source
+  and needs no blocking. Without the studio (the skill installed without its clone), say so and ask before
+  generating without one. (The maintainer's rule, 2026-11-29.)
 - **Model capabilities only from the catalog** (live, or the `data/models.json` snapshot with its date stated). Never
   from memory; unknown is unknown.
 - **The prompt is the request as asked** (step 5). A long action is given in timed beats up to the clip's end, and
