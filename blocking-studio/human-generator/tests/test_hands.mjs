@@ -323,6 +323,40 @@ test('the wrist: level 0 says when the forearm\'s end ring leaves its collar (ha
   t.diagnostic(`hand-wrist-open: ${rows.join('; ')}`);
 });
 
+// Issue #165, accepted by the maintainer: the collar's upper end is fitted to the forearm's ring, not to the palm, and
+// stands out of the palm wherever that ring does (hands/mesh0.js, the connector). Measured on 2026-11-29 by the
+// palm's face planes: the upper ring inside the palm on the tests' four bodies (by 0.51 mm at least); on 12 of the 52
+// cases its back edge (vertices 4 and 5) out, by 0.06 to 4.27 mm, and on 4 of them its palm-side ulnar corner
+// (vertex 2) too, by up to 2.45 mm; the largest is EXT_M_H01_C10's vertex 4 (0.0289 of the hand's length). The
+// bound, 0.030 L, is that largest rounded up: a regression bound, not a target.
+const COLLAR_CORNER_OUT_L = 0.030, COLLAR_VERTICES_OUT = [2, 4, 5];
+const collarUpperOut = (body) => {
+  const d = rig.handDimensions(body, {}), P = mesh0.pieces(d, rig.skeleton(d)), palm = rig.planesOf(P.bones[0].verts, P.bones[0].tris);
+  return { d, out: P.connector.verts.slice(12).map((v) => rig.sdPlanes(palm, v)) };
+};
+test('the wrist: level 0\'s collar stands out of the palm only at its upper back edge and palm-side ulnar corner, within the bound measured on the 52 cases', (t) => {
+  for (const B of BODIES()) {
+    const { out } = collarUpperOut(B.body);
+    assert.ok(Math.max(...out) < 0, `${B.name}: the collar's upper ring ${(Math.max(...out) / MM).toFixed(2)} mm out of the palm`);
+  }
+  const perVertex = [0, 0, 0, 0, 0, 0];
+  let worst = { L: -Infinity };
+  for (const dna of CASES) {
+    const c = make(dna, { hands: { level: 4, ...both('HP01') } });   // the forearm's ring is the same at every hand level
+    for (const side of ['left', 'right']) {
+      const { d, out } = collarUpperOut(c.hands[side].body);
+      out.forEach((s, k) => {
+        if (s <= 0) return;
+        assert.ok(COLLAR_VERTICES_OUT.includes(k), `${dna.id} ${side}: vertex ${k} of the collar's upper ring ${(s / MM).toFixed(2)} mm out of the palm`);
+        if (side === 'right') perVertex[k]++;
+        if (s / d.L > worst.L) worst = { L: s / d.L, mm: s / MM, at: `${dna.id} ${side}, vertex ${k}` };
+      });
+    }
+  }
+  t.diagnostic(`level 0's collar, the cases with each upper vertex out of the palm: ${perVertex.join(', ')} (vertices 0 to 5); the largest ${worst.mm.toFixed(2)} mm (${worst.L.toFixed(4)} L), ${worst.at}`);
+  assert.ok(worst.L <= COLLAR_CORNER_OUT_L, `${worst.at}: ${worst.L.toFixed(4)} L, bound ${COLLAR_CORNER_OUT_L} L`);
+});
+
 // the bounds on level 1's wrist gap, in hand lengths (measured for issue #54 on these bodies, 2026-11-28: 0.0465 L
 // for 'budget', the reference hand, and 0.0049 L for 'readable', the newborn)
 const L1_GAP = { budget: 0.047, readable: 0.006 };
@@ -1338,6 +1372,46 @@ test('the drawn-shell check reports a digit that leaves the palm and comes back 
   t.diagnostic(`a digit's edges from its base come back into the palm ${(deepest / MM).toFixed(2)} mm deep (1000 points an edge); read ${(read / MM).toFixed(2)} mm`);
   assert.ok(deepest > 0.0003, `the re-entry is ${(deepest / MM).toFixed(2)} mm deep`);
   assert.ok(read >= deepest - 0.0001, `a re-entry ${(deepest / MM).toFixed(2)} mm deep, read ${(read / MM).toFixed(2)} mm: ${JSON.stringify(got)}`);
+});
+
+// The allowance of the drawn shells on a tripod (issue #92): HP12's solve lets the thumb touch the index and the
+// middle finger, and nothing else. hands/index.js drawnOverlaps, handed level 1's shells with one of them moved toward
+// its neighbour (every vertex but its base ring, toward the neighbour's centre): the index in the middle by more than
+// 0.3 mm on the reference hand is reported (before the fix the tripod's entry '6-9' gave the pair the thumb's 2.2 mm,
+// and 0.8 of the way was not reported); the thumb in the index keeps the contact's 2.2 mm.
+test('a tripod\'s drawn index and middle shells get 0.3 mm, the thumb and the fingers of its contact 2.2 mm', (t) => {
+  const pose = 'HP12', h = build({ pose, body: REF_HAND, level: 1, variant: 'readable' }), d = rig.handDimensions(REF_HAND, {}), s = d.L / rig.REF_LENGTH;
+  assert.equal(getPose(pose).contact.type, 'tripod');
+  const { allow } = rig.solvedHand(d, getPose(pose), {}, G0);
+  const piece = (n) => h.pieces.find((p) => p.name === n);
+  const centre = (p) => [0, 1, 2].map((k) => { let c = 0; for (let v = p.firstVertex; v < p.firstVertex + p.vertices; v++) c += h.positions[3 * v + k] / p.vertices; return c; });
+  const moved = (name, into, f) => {
+    const p = piece(name), w = sub(centre(piece(into)), centre(p)), P = h.positions.slice();
+    for (let v = p.firstVertex + 3; v < p.firstVertex + p.vertices; v++) for (let k = 0; k < 3; k++) P[3 * v + k] += f * w[k];
+    return P;
+  };
+  const said = (P) => H.drawnOverlaps({ allow }, 1, 'readable', d, P, h.index, h.pieces);   // a new solve object: nothing kept
+  const raw = (P, a, b) => Math.max(0, ...SHELLS.overlaps(P, h.index, h.pieces, { palm: 'L1_Palm' }).filter((o) => [o.a, o.b].includes(a) && [o.a, o.b].includes(b)).map((o) => o.depth));
+  const pair = (a, b) => (o) => [o.a, o.b].includes(a) && [o.a, o.b].includes(b);
+  assert.deepEqual(said(h.positions), [], `${pose} as built`);
+  // the index moved 0.8 of the way into the middle: deeper than 0.3 mm, and reported against 0.3 mm
+  const P = moved('L1_Index', 'L1_Middle', 0.8), deep = raw(P, 'L1_Index', 'L1_Middle'), hit = said(P).filter(pair('L1_Index', 'L1_Middle'));
+  assert.ok(deep > 0.0003 * s, `the index moved into the middle overlaps by ${(deep / MM).toFixed(2)} mm only`);
+  assert.ok(hit.length > 0, `the index ${(deep / MM).toFixed(2)} mm into the middle on a tripod is not reported`);
+  for (const o of hit) assert.ok(Math.abs(o.allowed - 0.0003 * s) < 1e-12, `${o.a} in ${o.b}: allowed ${(o.allowed / MM).toFixed(2)} mm, not 0.3`);
+  // the thumb moved toward the index, its contact's finger: an overlap between 0.3 and 2.2 mm is not reported, a deeper
+  // one is, against 2.2 mm
+  let f = 0, mid = null, past = null;
+  for (; f <= 1.5 && past === null; f += 0.02) {
+    const Q = moved('L1_Thumb', 'L1_Index', f), x = raw(Q, 'L1_Thumb', 'L1_Index');
+    if (mid === null && x > 0.0003 * s && x < 0.0022 * s) mid = { f, x, Q };
+    if (x > 0.0025 * s) past = { f, x, Q };
+  }
+  assert.ok(mid && past, 'the thumb moved toward the index never overlaps it between 0.3 and 2.2 mm, then deeper');
+  assert.deepEqual(said(mid.Q).filter(pair('L1_Thumb', 'L1_Index')), [], `the thumb ${(mid.x / MM).toFixed(2)} mm into the index on a tripod is reported`);
+  const thumb = said(past.Q).filter(pair('L1_Thumb', 'L1_Index'));
+  assert.ok(thumb.length > 0 && thumb.every((o) => Math.abs(o.allowed - 0.0022 * s) < 1e-12), `the thumb ${(past.x / MM).toFixed(2)} mm into the index: ${JSON.stringify(thumb)}`);
+  t.diagnostic(`HP12 level 1: the index ${(deep / MM).toFixed(2)} mm into the middle reported against ${(hit[0].allowed / MM).toFixed(2)} mm; the thumb ${(mid.x / MM).toFixed(2)} mm into the index not reported, ${(past.x / MM).toFixed(2)} mm reported against ${(thumb[0].allowed / MM).toFixed(2)} mm`);
 });
 
 test('finger bones on the character: each one\'s axes are in the body\'s frame, and turning about its flexion axis curls the finger toward the palm', () => {
