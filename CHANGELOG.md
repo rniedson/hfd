@@ -52,14 +52,6 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
-- Blocking studio, hands (#79): the thumb's search reuses what it already worked out (a point already costed, the
-  posed piece of a bone the step did not move, the exact check of the same two posed pieces); the separating-axis test
-  makes no array an axis and the angles are copied without JSON text. Every solve is the same to the last bit (232
-  solves compared: the 24 poses on the four test bodies and three presets, the control sets, four grip blocks) and the
-  fit is unchanged. A first solve costs 0.56 to 0.80 times what it did; HP12 on the reference hand 0.30 s, not
-  0.43 s. The comment above `HAND_LEVEL` said a new body costs about 15 ms a pose: that is the default pose, and the
-  README now gives the first solve of each of the 24 poses (up to 0.3 s on the bodies measured: the contacts the mesh
-  cannot quite meet).
 - Blocking studio, hands (#81): a folded finger whose joints all reach their limits before its tip meets the palm (a
   pose object with a straight distal phalanx, the little finger spread away from the hand) was said to rest on the
   palm (`hand-folded`, `used` 3: the search's bound). It is now closed to its limits and said as `hand-joint-limit`,
@@ -75,6 +67,14 @@ All notable changes to this project are listed here. The format follows
   `tests.yml`; `configure-pages` v6; `upload-pages-artifact` v5; `deploy-pages` v5).
 - `tools/check_repo.py` rejected `website/index.html` as an unreviewed top-level directory, which failed the "skill
   format and links" job on `main`: `website/` is now a reviewed top-level directory, and both READMEs list it.
+- Blocking studio, hands (#79): the thumb's search reuses what it already worked out (a point already costed, the
+  posed piece of a bone the step did not move, the exact check of the same two posed pieces); the separating-axis test
+  makes no array an axis and the angles are copied without JSON text. Every solve is the same to the last bit (232
+  solves compared: the 24 poses on the four test bodies and three presets, the control sets, four grip blocks) and the
+  fit is unchanged. A first solve costs 0.56 to 0.80 times what it did; HP12 on the reference hand 0.30 s, not
+  0.43 s. The comment above `HAND_LEVEL` said a new body costs about 15 ms a pose: that is the default pose, and the
+  README now gives the first solve of each of the 24 poses (up to 0.3 s on the bodies measured: the contacts the mesh
+  cannot quite meet).
 
 ### Changed
 
