@@ -7,11 +7,14 @@
 //   duration  seconds
 //   size      [width, height] of the render, in pixels
 //   set       objects of the scene: { name, shape, size, at, rot, color, means, keys }
-//   actors    mannequins: { name, glb, color, means, keys, props }
+//   actors    mannequins: { name, glb, color, means, keys, props, and their identity: id, group, identity, anatomy
+//             (actors.js) }
 //   camera    keys: { t, at, look, lens, ease, cut }
 // A key holds a time t and any of the channels it changes: at [x, y, z], rot [x, y, z] in degrees, yaw in degrees,
 // pose { bone: [x, y, z] degrees }, look, lens (mm). A channel a key leaves out keeps its course from the keys around.
 // Units are metres; y is up; a mannequin faces +z at yaw 0, and +x is its left.
+
+import { validateIdentities } from './actors.js';
 
 export const FORMAT = 'blocking-shot/1';
 export const SHAPES = ['box', 'cylinder', 'sphere'];
@@ -83,6 +86,7 @@ export function validateShot(shot) {
       if (typeof p.bone !== 'string' || !p.bone) err(wp, 'bone is the name of the bone it follows');
     });
   });
+  errors.push(...validateIdentities(shot));
   if (!Array.isArray(shot.camera) || !shot.camera.length) err('camera', 'at least one key');
   else {
     keys('camera', shot.camera, ['at', 'look', 'lens']);

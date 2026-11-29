@@ -89,5 +89,7 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Shot file tests (no dependencies)
         run: node --test blocking-studio/stage/tests/test_shot.mjs
+      - name: SAIS actor identity tests (no dependencies)
+        run: node --test blocking-studio/stage/tests/test_actors.mjs
       - name: SMRS anatomy map tests (no dependencies)
         run: node --test blocking-studio/config/smrs/tests/test_smrs.mjs

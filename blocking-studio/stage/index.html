@@ -57,6 +57,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { validateShot, channelAt, lerp, lerpVec, legend, posedBones } from './shot.js';
+import { identify, validatePalette, removeActor as dropActor, Resources } from './actors.js';
+import { loadMap, segmentOfBone, resolveId } from '../config/smrs/smrs.js';
 
 // ?shot=<path> picks the shot file, relative to this page; ?render=1 is the mode render_shot.mjs drives: no panel, the
 // canvas at the shot's exact size, nothing drawn until it asks for a time.
@@ -99,12 +101,23 @@ function geometry(o) {
   return new THREE.BoxGeometry(x, y, z);
 }
 const material = (color, fallback) => new THREE.MeshStandardMaterial({ color: color || fallback, roughness: 0.85 });
+// the SMRS map names each actor's parts; the SAIS palette gives an actor that has no identity in the file one in memory
+const readJson = async (url) => { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw new Error(`could not read ${url}: HTTP ${r.status}`); return r.json(); };
+let smrs = null, sais = null;
+async function maps() {
+  if (!smrs) smrs = loadMap(await readJson('../config/smrs/humanoid_v1.json'));
+  if (!sais) {
+    const p = await readJson('../config/sais/identity_v1.json'), errors = validatePalette(p);
+    if (errors.length) throw new Error('config/sais/identity_v1.json: ' + errors.join('; '));
+    sais = p;
+  }
+}
 const solid = (mesh) => { mesh.castShadow = true; mesh.receiveShadow = true; return mesh; };
 
 async function build(s) {
-  const root = new THREE.Group();
+  const root = new THREE.Group(), resources = new Resources();
   const set = (s.set || []).map((o) => {
-    const mesh = solid(new THREE.Mesh(geometry(o), material(o.color, '#b9bdc2')));
+    const mesh = solid(new THREE.Mesh(resources.hold('', geometry(o)), resources.hold('', material(o.color, '#b9bdc2'))));
     mesh.name = o.name; root.add(mesh);
     return { o, mesh };
   });
@@ -114,13 +127,14 @@ async function build(s) {
     const body = SkeletonUtils.clone(gltf.scene);
     const bones = new Map(), rest = new Map();
     body.traverse((n) => {
-      if (n.isMesh) { solid(n); n.material = material(a.color, '#a9adb2'); n.material.flatShading = true; }
-      if (n.isBone) { bones.set(n.name, n); rest.set(n.name, n.quaternion.clone()); }
+      // the body's geometry is shared with the cached GLB: only the materials made here are the actor's to dispose
+      if (n.isMesh) { solid(n); n.material = resources.hold(a.id, material(a.color, '#a9adb2')); n.material.flatShading = true; }
+      if (n.isBone) { bones.set(n.name, n); rest.set(n.name, n.quaternion.clone()); n.userData = { actorId: a.id, partId: segmentOfBone(smrs, n.name) ?? null }; }
     });
     // feet on the floor and centred, as the viewer does, so "at" is the point between the feet
     const box = new THREE.Box3().setFromObject(body);
     body.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
-    const group = new THREE.Group(); group.name = a.name; group.add(body); root.add(group);
+    const group = new THREE.Group(); group.name = a.name; group.userData = { actorId: a.id, groupId: a.group }; group.add(body); root.add(group);
     group.updateMatrixWorld(true);
     const tracks = Object.fromEntries(posedBones(a.keys).map((b) => [b, a.keys.filter((k) => k.pose && k.pose[b])
       .map((k) => ({ t: k.t, ease: k.ease, cut: k.cut, v: k.pose[b] }))]));
@@ -129,14 +143,14 @@ async function build(s) {
     const props = (a.props || []).map((p) => {
       const bone = bones.get(p.bone);
       if (!bone) throw new Error(`${a.name}.${p.name}: no bone named ${p.bone}`);
-      const mesh = solid(new THREE.Mesh(geometry(p), material(p.color, '#f1c40f'))); mesh.name = p.name; group.add(mesh);
+      const mesh = solid(new THREE.Mesh(resources.hold(a.id, geometry(p)), resources.hold(a.id, material(p.color, '#f1c40f')))); mesh.name = p.name; group.add(mesh);
       const q = new THREE.Quaternion(); bone.getWorldQuaternion(q);   // the group is still at the origin: actor space
       const rot = new THREE.Quaternion().setFromEuler(new THREE.Euler(...(p.rot || [0, 0, 0]).map(D2R)));
       return { p, mesh, bone, restQ: q, rot, offset: new THREE.Vector3(...(p.offset || [0, 0, 0])) };
     });
     actors.push({ a, group, bones, rest, tracks, props });
   }
-  return { root, set, actors };
+  return { root, set, actors, resources };
 }
 
 const euler = (v) => new THREE.Quaternion().setFromEuler(new THREE.Euler(D2R(v[0]), D2R(v[1]), D2R(v[2]), 'XYZ'));
@@ -177,6 +191,38 @@ function draw(cam) {
 }
 function renderAt(t) { pose(t); draw(shotCam); }
 
+// ---- the actors by identity (SAIS): never by Object3D.uuid, which changes on every load ----
+const plain = (v) => v.toArray().map((x) => +x.toFixed(5));
+function getActor(id) {
+  const act = built.actors.find((x) => x.a.id === id);
+  if (!act) return null;
+  const p = new THREE.Vector3(), q = new THREE.Quaternion();
+  act.group.getWorldPosition(p); act.group.getWorldQuaternion(q);
+  return { id, name: act.a.name, group: act.a.group, identity: act.a.identity, anatomy: act.a.anatomy,
+    world: { position: plain(p), quaternion: plain(q) }, resources: built.resources.count(id) };
+}
+// A part is an SMRS segment (or an alias, SHOULDER_R → UPPER_ARM_R): the bones that move it, local and world.
+function getPart(id, partId) {
+  const act = built.actors.find((x) => x.a.id === id), seg = resolveId(smrs, partId);
+  if (!act || !seg) return null;
+  const bones = [...act.bones.values()].filter((b) => b.userData.partId === seg).map((b) => {
+    const p = new THREE.Vector3(), q = new THREE.Quaternion();
+    b.getWorldPosition(p); b.getWorldQuaternion(q);
+    return { name: b.name, local: { position: plain(b.position), quaternion: plain(b.quaternion) }, world: { position: plain(p), quaternion: plain(q) } };
+  });
+  return { actorId: id, partId: seg, bones };
+}
+// Takes an actor off the stage and disposes of what was made for it; the others keep their ids and markings.
+function removeActor(id) {
+  const i = built.actors.findIndex((x) => x.a.id === id);
+  if (i < 0) return false;
+  const [act] = built.actors.splice(i, 1);
+  built.root.remove(act.group);
+  const freed = built.resources.release(id);
+  shot = dropActor(shot, id); stage.shot = shot; stage.legend = legend(shot);
+  return freed;
+}
+
 // one frame at the shot's own size, whatever the window's size: what render_shot.mjs and the PNG button save
 function frame(t) {
   const [w, h] = shot.size, keep = new THREE.Vector2(), ratio = renderer.getPixelRatio();
@@ -191,13 +237,18 @@ function frame(t) {
 async function load(keepTime) {
   const res = await fetch(shotUrl, { cache: 'no-store' });
   if (!res.ok) throw new Error(`could not read ${shotUrl}: HTTP ${res.status}`);
-  const s = await res.json();
-  const errors = validateShot(s);
+  const file = await res.json();
+  const errors = validateShot(file);
   if (errors.length) throw new Error(`${shotUrl} has ${errors.length} problem(s):\n` + errors.join('\n'));
+  await maps();
+  const s = identify(file, sais);
+  // an id given here, not in the file, lasts only until the next load: identify.mjs --write keeps it
+  const unsaved = (file.actors || []).filter((a) => !a.id).map((a) => a.name);
   const next = await build(s);
-  if (built) scene.remove(built.root);
+  if (built) { scene.remove(built.root); built.resources.releaseAll(); }
   shot = s; built = next; scene.add(built.root);
-  Object.assign(stage, { shot, duration: s.duration, fps: s.fps || 24, size: s.size, legend: legend(s), renderAt, frame });
+  Object.assign(stage, { shot, duration: s.duration, fps: s.fps || 24, size: s.size, legend: legend(s), renderAt, frame,
+    unsavedIds: unsaved, getActor, getPart, removeActor, resources: () => built.resources.count() });
   return keepTime ? Math.min(current, s.duration) : 0;
 }
 
@@ -222,6 +273,7 @@ function show(t) {
 function describe() {
   const n = (shot.set || []).length, a = (shot.actors || []).length;
   $('info').textContent = `${shotUrl}\n${shot.name || ''}\n${shot.duration} s · ${shot.fps || 24} fps · ${shot.size.join('×')}\n${n} set objects · ${a} actor(s) · ${shot.camera.length} camera keys`;
+  if (stage.unsavedIds.length) $('info').textContent += `\nno id in the file for: ${stage.unsavedIds.join(', ')} (identify.mjs --write keeps them)`;
   $('legend').replaceChildren(...stage.legend.map((l) => Object.assign(document.createElement('li'), { textContent: l })));
   $('errors').textContent = '';
 }

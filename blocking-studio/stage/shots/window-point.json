@@ -24,6 +24,8 @@
   "actors": [
     {
       "name": "woman",
+      "id": "ACTOR_01", "group": "GROUP_A", "anatomy": "HUMANOID_V1",
+      "identity": { "color": "#EFC52E", "symbol": "circle", "number": "01" },
       "glb": "../assets/characters/mannequin-female/mannequin-female.glb",
       "color": "#c0392b",
       "means": "a woman in her thirties, the only person in the shot",
