@@ -349,7 +349,8 @@ const DIGIT_OF_BONE = (b) => (b === 0 ? 'palm' : rig.DIGITS[Math.floor((b - 1) /
 const SHELL_DIGITS = { L1_Palm: ['palm'], L1_Thumb: ['thumb'], L1_Index: ['index'], L1_Middle: ['middle'], L1_Ring: ['ring'], L1_Pinky: ['pinky'],
   L2_Main: ['palm', 'index', 'middle', 'ring', 'pinky'], L2_Thumb: ['thumb'],
   L3_Main: ['palm', 'index', 'middle', 'ring', 'pinky'], L3_Thumb: ['thumb'] };
-function drawnOverlaps(solved, level, variant, d, positions, index, pieces) {
+// Exported for the tests, which hand it a moved shell and the solve's allow list as { allow } (issue #92).
+export function drawnOverlaps(solved, level, variant, d, positions, index, pieces) {
   if (!PALM_SHELL[level]) return [];
   let byLevel = DRAWN.get(solved);
   if (!byLevel) { byLevel = new Map(); DRAWN.set(solved, byLevel); }
