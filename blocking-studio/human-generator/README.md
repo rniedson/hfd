@@ -390,8 +390,7 @@ level 2); `handVariant` at a level other than 1, or a variant that does not exis
   on 2026-11-29: never on the 52 cases (their largest w/f is 0.759) or the tests' four bodies; on adults with the fat
   all on the arms at `body_fat` 1, on 66 of 162 female and 35 of 162 male bodies, by 0.01 to 0.22 mm (5 female and
   no male bodies at 0.9, none at 0.8); on rings given to `buildHand`, 1.21 mm on 30/30/30 and 2.52 mm on 21/30/15
-  (w/f/b in mm, the reference hand's length). The collar itself stands out of the palm on broad builds (the limits
-  below, #165). 'readable' to within 0.006 of the hand's
+  (w/f/b in mm, the reference hand's length). 'readable' to within 0.006 of the hand's
   length. 'budget' leaves a gap at the ends of the range, which its one vertex under the ring cannot close: the tests
   hold it under 0.047 of the hand's length and under 0.29 of the ring's half-size toward the thumb (`f`), nothing at
   the neutral wrist. Measured on 2026-11-28 on the tests' four bodies: 0.279 to 0.285 `f`, at the full ulnar deviation
