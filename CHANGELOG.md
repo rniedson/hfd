@@ -52,6 +52,11 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Blocking studio, hands (#95): `node tools/fit_hand_poses.mjs --check` and the fit test compare everything the tool
+  writes. A `hands/fit.js` whose knot weight, detail, `changed`, authored block, number of movers or keys differ from
+  the fresh fit was said to be up to date (largest difference 0), or gave `NaN` with a mover fewer; such a file is now
+  out of date (Infinity) whichever fit comes first. Only the thumb, the movers, `miss_m` and `error_m` are measured
+  against the bound 1e-4, and the file's text must be the one the tool writes for its own data.
 - Blocking studio, hands (#81): a folded finger whose joints all reach their limits before its tip meets the palm (a
   pose object with a straight distal phalanx, the little finger spread away from the hand) was said to rest on the
   palm (`hand-folded`, `used` 3: the search's bound). It is now closed to its limits and said as `hand-joint-limit`,
@@ -61,6 +66,11 @@ All notable changes to this project are listed here. The format follows
   with the mirror functions the library itself applies; the age and sex factors are asked to go the way the test's
   name says, not only to match their tables; `rig.satDepth` is checked on two cubes of known overlap and gap; and the
   half-way blend frame is the mean of the two hands to 1e-12 m, or in mode A each bone's rest half-way along the arc.
+- Hands (#94): the `ages` sheet of `tools/hand_sheets.mjs` was never written. Its bodies carried two keys the library
+  refuses (`source`, `height`), so no hand was built and the sheet threw; their fat was the arms' fat level, 8 to 14
+  times the share the generator gives the hand (0.487 to 0.647 against 0.047 to 0.080). Each hand of the sheet is now
+  built on `character.hands.right.body`, the body `generate()` gave it, and the comments of `hands/rig.js` say what
+  `body.fat` is.
 - `.github/workflows/static.yml`, the GitHub Pages deploy, never ran: `paths` and its list were indented under
   `branches`, so the file was not valid YAML and every push to `main` showed a failed run with no job. It now runs on
   pushes that change `website/` or the workflow, with the actions' current major versions (`checkout` v7, as in
@@ -76,8 +86,20 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
+- Blocking studio, hands (#165, the maintainer's decision): level 0's wrist collar stands out of the palm wherever the
+  forearm's end ring does, and the connector's header in `hands/mesh0.js` and the README's limits now say so, where
+  the header said its upper end was inside the palm. The mesh is unchanged. Measured on 2026-11-29: inside on the
+  tests' four bodies; on 12 of the 52 cases the upper ring's back edge stands out, by 0.06 to 4.27 mm (EXT_M_H01_C10,
+  0.029 of the hand's length), and on 4 of them its palm-side ulnar corner too, by up to 2.45 mm. A test holds it
+  under 0.030 of the hand's length (a regression bound) and those three vertices.
 - Blocking studio, hands (#76, the maintainer's decision): the README's limits say what the drawn-shell check cannot
   see, a digit drawn under the palm's surface for most of its length, with the numbers measured on #76.
+- Hands tests (#106, and the fourth item of #100): the memory test of `tests/test_generator.mjs` reads the same inside
+  its file and alone. It empties the hand caches first, compiles the code on 20 bodies, ten times, before the first
+  reading, and reads the heap after six collections; its diagnostic says how much of the 8 MB the full hand caches
+  take. Without `--expose-gc` it is reported as skipped, not passed, and what it checked then is a test of its own,
+  which now also edits a hands record in place (contact, corrections, angles, body) and compares the next character's
+  with a copy. `CONTRIBUTING.md` and the generator's README say that the heap test is skipped without the flag.
 - Blocking studio, hands (#141, the maintainer's decision on #52): level 1's default hand variant is `readable`
   (70 triangles a hand), not `budget` (40); the character at level of detail 1 has 532 triangles, not 472, and
   its topology version is 3. `handVariant: 'budget'` still gives the 40-triangle hand.

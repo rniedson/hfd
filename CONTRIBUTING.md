@@ -62,7 +62,7 @@ node tools/fit_hand_poses.mjs --check                              # hands/fit.j
 CI runs them on every pull request and on every push to `main`, with PyYAML installed so that the frontmatter is read
 as real YAML (`check_repo.py --require-yaml`). Without PyYAML, the local check reads it by pattern and says so. The
 last five lines need Node and only matter for a change under `blocking-studio/human-generator/`. `--expose-gc` is not
-optional there: without it the memory test of `test_generator.mjs` passes without measuring the heap.
+optional there: without it the heap test of `test_generator.mjs` does not run and is reported as skipped.
 
 ## Rules for changes
 

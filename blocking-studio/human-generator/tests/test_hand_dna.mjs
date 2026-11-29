@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import * as gen from '../generator.js';
 import * as H from '../hands/index.js';
 import { getPose } from '../hands/poses.js';
+import { DEFAULT_HANDS, completeHands, handOptionsOf } from '../editor_hands.js';
 
 const { generate, presetDNA, dnaFromId } = gen;
 const WOMAN = dnaFromId('F_H05_C04');
@@ -110,6 +111,54 @@ test('a mirror with both sides given keeps the source side and says, in notes, w
   assert.deepEqual(accepted(H.buildHands(spec, { level: 1 }), 'buildHands').notes, v.notes);
   const c = accepted(generate(WOMAN, { hands: spec }), 'generate()');
   assert.equal(c.hands.left.pose, 'HP07'); assert.ok(c.hands.notes.includes(v.notes[0]), JSON.stringify(c.hands.notes));
+});
+
+test('the editor completes a block it is handed: a mirror\'s copied side, a grip radius, mode, level and mirror (#96)', () => {
+  // index.html keeps the block __hg.setHands or &hands= gives it, and its controls read every field of it: a copied
+  // side left out threw in refreshSliders (hands.left.grip_radius_m), a side with only a pose showed "NaN mm", and a
+  // block with no mode or level sent no level 1 variant
+  const page = readFileSync(fileURLToPath(new URL('../index.html', import.meta.url)), 'utf8');
+  assert.match(page, /setHands: \(spec, variant\) => \{ const done = setHands\(\(\) => \{ hands = completeHands\(spec\);/, '__hg.setHands completes');
+  assert.match(page, /hands = completeHands\(\{ \.\.\.hands, \.\.\.JSON\.parse\(q\.get\('hands'\)\) \}\)/, '&hands= completes');
+  assert.match(page, /const handOptions = \(\) => handOptionsOf\(hands, handVariant\);/);
+  const blocks = {
+    'right_to_left, the left left out (the issue\'s)': { mode: null, level: null, mirror: 'right_to_left', right: { pose: 'HP05', grip_radius_m: null } },
+    'left_to_right, the right left out': { mirror: 'left_to_right', left: { pose: 'HP07', grip_radius_m: 0.02 } },
+    'only the poses': { left: { pose: 'HP05' }, right: { pose: 'HP05' } },
+    '&hands={"left":{"pose":"HP05"}} over the default block': { ...clone(DEFAULT_HANDS), left: { pose: 'HP05' } },
+    'a mode and controls, the copied side given': { mode: 'preset', mirror: 'right_to_left', left: { pose: 'HP02' }, right: { pose: 'HP06', grip_strength: 0.5, thumb: { flexion: 0.2 } } },
+  };
+  for (const [what, spec] of Object.entries(blocks)) {
+    const before = clone(spec), done = completeHands(spec);
+    assert.deepEqual(spec, before, `${what}: the block handed is not changed`);
+    for (const k of ['mode', 'level', 'mirror']) assert.ok(k in done, `${what}: ${k}`);
+    for (const side of ['left', 'right']) {
+      assert.equal(typeof done[side]?.pose, 'string', `${what}: ${side}.pose`);
+      assert.ok(done[side].grip_radius_m === null || Number.isFinite(done[side].grip_radius_m), `${what}: ${side}.grip_radius_m ${done[side].grip_radius_m}`);
+    }
+    for (const [k, v] of Object.entries(spec)) {   // what was given is kept as given; a side only gains a grip radius
+      if (k === 'left' || k === 'right') assert.deepEqual(done[k], { grip_radius_m: null, ...v }, `${what}: ${k}`);
+      else assert.deepEqual(done[k], v, `${what}: ${k}`);
+    }
+    // the same hands are built from the block given and from the completed one, and the variant asked is the one built
+    const a = accepted(generate(WOMAN, { hands: spec }), `${what}: given`), b = accepted(generate(WOMAN, { hands: done }), `${what}: completed`);
+    for (const k of ['level', 'mode', 'mirror']) assert.equal(b.hands[k], a.hands[k], `${what}: ${k}`);
+    for (const side of ['left', 'right']) {
+      for (const k of ['pose', 'triangles']) assert.equal(b.hands[side][k], a.hands[side][k], `${what}: ${side}.${k}`);
+      assert.deepEqual(b.hands[side].angles, a.hands[side].angles, `${what}: ${side} angles`);
+    }
+    if (b.hands.level === 1) for (const variant of ['budget', 'readable']) {
+      assert.equal(accepted(generate(WOMAN, handOptionsOf(done, variant)), `${what}: ${variant}`).hands.variant, variant, `${what}: the variant asked`);
+    }
+  }
+  // a copied side left out becomes a copy of the source side, not the source itself
+  const r = completeHands(blocks['right_to_left, the left left out (the issue\'s)']);
+  assert.deepEqual(r.left, r.right); assert.notEqual(r.left, r.right);
+  // nothing is repaired: a block the validator refuses comes back as given, and the generator still refuses it
+  for (const bad of [{ right: { pose: 'HP05' } }, { mirror: 'none', left: { pose: 'HP05' } }, { left: { pose: 'HP25' }, right: R() }]) {
+    assert.deepEqual(completeHands(bad), bad);
+    assert.equal(generate(WOMAN, { hands: completeHands(bad) }).ok, false, JSON.stringify(bad));
+  }
 });
 
 test('NaN, Infinity and BigInt are named in the messages, never shown as null, and never throw', () => {
