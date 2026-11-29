@@ -1138,20 +1138,27 @@ test('every start cap of a digit piece, at the fit\'s own scale, stays inside it
   t.diagnostic(`${n} corners of start caps (x${a}) inside their parents; the lowest winding number ${worst.toFixed(3)} (${at})`);
 });
 
-// the contacts whose error is a distance between a point on the thumb's distal piece and a point on another piece:
-// the separation of the two pieces (the separating-axis test's, a lower bound of their distance) is at most the error
+// the contacts whose miss is a distance from the thumb's distal piece to another piece (between a point on each, or,
+// for the thumb on a folded finger, the pieces' separation itself): the separation of the two pieces (the
+// separating-axis test's, a lower bound of their distance) is at most the miss
 const TIP_CONTACTS = { thumb_index_tips: 'Index_03', thumb_ring: 'Ring_02', thumb_pinky: 'Pinky_02' };
-// What a contact is missed by, as hands/rig.js solveThumb takes it, and where a hand's diagnostics give it. The eight
-// contacts of hands/rig.js contactSpec (the six of the thumb on the hand itself, the tripod, the card): their contact
-// error. A grip with the thumb on an object (hands/rig.js objectSpec): the thumb pad's distance to the object's
-// surface, "pad X mm from the surface"; there the contact error also counts the distance to a target on that surface,
-// and is not what is said to be missed. The other contacts (none, cradle, hook, plane) give the thumb nothing to touch
+// What a contact is missed by, as hands/rig.js solveThumb takes it, and where a hand's diagnostics give it. Five
+// contacts of hands/rig.js contactSpec (the thumb on the index's tip, over the folded fingers, on the palm, the tripod,
+// the card): their contact error. The thumb on a folded finger (thumb_ring, thumb_middle_ring, thumb_pinky): the
+// separation of the thumb's distal piece from the middle phalanges it holds, "the thumb X mm from ..." (issue #53);
+// there the contact error also counts the pad's distance to a marked point, and is not what is said to be missed. A grip
+// with the thumb on an object (hands/rig.js objectSpec): the thumb pad's distance to the object's surface, "pad X mm
+// from the surface"; there the contact error also counts the distance to a target on that surface. The other contacts
+// (none, cradle, hook, plane) give the thumb nothing to touch
 const MISSED_BY = {
-  error: ['thumb_index_tips', 'thumb_ring', 'thumb_middle_ring', 'thumb_pinky', 'thumb_over_fingers', 'thumb_palm', 'tripod', 'thin_plane'],
+  error: ['thumb_index_tips', 'thumb_over_fingers', 'thumb_palm', 'tripod', 'thin_plane'],
+  touch: ['thumb_ring', 'thumb_middle_ring', 'thumb_pinky'],
   pad: ['cylinder', 'handle', 'sphere', 'box'],
 };
+const MISSED_TEXT = { error: /contact error ([\d.]+) mm/, touch: /the thumb ([\d.]+) mm from /, pad: /pad (-?[\d.]+) mm from the surface/ };
+const MISSED_WHAT = { error: 'a contact error', touch: 'the thumb\'s distal piece', pad: 'the thumb pad' };
 test('a contact the mesh cannot meet is said: within the tolerance, or a hand-contact-missed correction that names it', (t) => {
-  const rows = [], seen = Object.fromEntries(Object.values(MISSED_BY).flat().map((c) => [c, 0])), beyond = { error: 0, pad: 0 };
+  const rows = [], seen = Object.fromEntries(Object.values(MISSED_BY).flat().map((c) => [c, 0])), beyond = { error: 0, touch: 0, pad: 0 };
   let checked = 0;
   for (const it of sweep()) {
     if (it.controlSet !== null) continue;
@@ -1162,9 +1169,9 @@ test('a contact the mesh cannot meet is said: within the tolerance, or a hand-co
     // that is said gives that distance
     const solved = h.diagnostics.find((x) => x.startsWith(`thumb solved for ${type}: `)), kind = Object.keys(MISSED_BY).find((k) => MISSED_BY[k].includes(type));
     if (kind) {
-      const given = solved?.match(kind === 'error' ? /contact error ([\d.]+) mm/ : /pad (-?[\d.]+) mm from the surface/);
-      assert.ok(given, `${where}: the diagnostics give no ${kind === 'error' ? 'contact error' : 'distance from the thumb pad to the object'}`); seen[type]++;
-      const miss = Math.abs(Number(given[1])) * MM, what = kind === 'error' ? `a contact error of ${given[1]} mm` : `the thumb pad ${given[1]} mm from the object`;
+      const given = solved?.match(MISSED_TEXT[kind]);
+      assert.ok(given, `${where}: the diagnostics give no distance for ${MISSED_WHAT[kind]}`); seen[type]++;
+      const miss = Math.abs(Number(given[1])) * MM, what = `${MISSED_WHAT[kind]} at ${given[1]} mm`;
       if (miss > tol + 0.05 * MM) { beyond[kind]++; assert.ok(missed.length, `${where}: ${what}, not said`); }
       if (missed.length) assert.ok(Math.abs(missed[0].used - miss) <= 0.051 * MM, `${where}: ${what}, said as ${(missed[0].used / MM).toFixed(2)} mm`);
     } else {
@@ -1180,8 +1187,29 @@ test('a contact the mesh cannot meet is said: within the tolerance, or a hand-co
   }
   for (const [c, n] of Object.entries(seen)) assert.ok(n > 0, `no pose of the sweep has the contact ${c}`);
   const hands = (k) => MISSED_BY[k].reduce((a, c) => a + seen[c], 0), types = (k) => MISSED_BY[k].map((c) => `${c} ${seen[c]}`).join(', ');
-  t.diagnostic(`the thumb's miss compared with the tolerance on ${hands('error') + hands('pad')} hands: the contact error on ${hands('error')} (${types('error')}), ${beyond.error} beyond it; the thumb pad's distance to the object held on ${hands('pad')} (${types('pad')}), ${beyond.pad} beyond it; each one beyond it is said, and every miss said gives that distance`);
+  t.diagnostic(`the thumb's miss compared with the tolerance on ${hands('error') + hands('touch') + hands('pad')} hands: the contact error on ${hands('error')} (${types('error')}), ${beyond.error} beyond it; the thumb's separation from the folded finger it holds on ${hands('touch')} (${types('touch')}), ${beyond.touch} beyond it; the thumb pad's distance to the object held on ${hands('pad')} (${types('pad')}), ${beyond.pad} beyond it; each one beyond it is said, and every miss said gives that distance`);
   t.diagnostic(`${checked} tip contacts checked against their pieces' separation; missed (on the reference hand's scale): ${rows.join(', ') || 'none'}`);
+});
+
+// The thumb on a folded finger is met when its distal piece touches the middle phalanx of each finger it holds (issue
+// #53, the maintainer's decision): before, the pad's marked point had to meet a marked point on the phalanx's back, and
+// HP07, HP22 and HP23 were said to miss by 2.3 to 7.7 mm on hands whose thumb lay on the finger (0 to 2.0 mm into it)
+const ON_FOLDED = { HP07: ['Ring_02'], HP22: ['Middle_02', 'Ring_02'], HP23: ['Pinky_02'] };
+test('a thumb on a folded finger is met when it touches the finger: missed only by the separation of the pieces (#53)', (t) => {
+  const rows = [];
+  for (const it of sweep()) {
+    if (it.controlSet !== null || !ON_FOLDED[it.pose]) continue;
+    const h = it.hands['0 A|right'], s = h.dims.length / rig.REF_LENGTH, tol = rig.CONTACT_TOLERANCE * s, sh = shells(h);
+    const hull = (n) => { const x = sh.find((p) => p.name === n); return rig.convex(x.V, x.T); };
+    const gap = Math.max(0, ...ON_FOLDED[it.pose].map((n) => -rig.satDepth(hull('Thumb_03'), hull(n))));
+    const missed = h.corrections.find((k) => k.rule === 'hand-contact-missed');
+    const where = `${it.bodyName} ${it.pose}: the thumb ${(gap / s / MM).toFixed(2)} mm from ${ON_FOLDED[it.pose].join(' and ')}`;
+    if (gap <= tol) assert.ok(!missed, `${where}, and said to miss by ${((missed?.used ?? 0) / s / MM).toFixed(2)} mm`);
+    else assert.ok(missed && Math.abs(missed.used - gap) <= 0.01 * MM * s, `${where}, said ${missed ? (missed.used / s / MM).toFixed(2) : 'not at all'}`);
+    rows.push(`${it.bodyName} ${it.pose} ${(gap / s / MM).toFixed(2)}`);
+  }
+  assert.equal(rows.length, 12, 'three poses on the four bodies');
+  t.diagnostic(`the thumb's separation from the folded finger it holds (mm, the reference hand's scale): ${rows.join(', ')}`);
 });
 
 test('the thumb is a correction only where it moves from the library fit: the fit\'s own curl of a finger it meets is not (#97)', () => {

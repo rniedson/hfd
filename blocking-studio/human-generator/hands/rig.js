@@ -825,6 +825,21 @@ function contactSpec(ctx, type, R) {
   const padN = (F, b) => Q.rot(F.R[b], ctx.padNormalLocal(b));
   const T3 = 3, face = (a, b) => 1 + dot(a, b);   // 0 when the two normals are opposite
   const dorsal = (F, b) => toWorld(F, b, ctx.dorsalLocal(b)), dorsalN = (F, b) => Q.rot(F.R[b], [0, 0, -1]);
+  // The thumb on a folded finger (the peace sign's ring, the rock sign's middle and ring, the three's little finger) is
+  // met when the thumb's distal piece touches the middle phalanx of each finger it holds: the miss is their exact
+  // separation (separating-axis, 0 when they touch or overlap), not the distance from the pad's marked point to a marked
+  // point on the phalanx's back, which the pieces' shape keeps 2 to 8 mm apart while they touch (issue #53, the
+  // maintainer's decision). The search still draws the pad toward that point as before (with a weaker pull, 0.1 or 0.5,
+  // the thumb jumped 11 to 17 degrees between neighbouring bodies in tools/hand_continuity.mjs, measured 2026-11-29).
+  const onFolded = (touch, bs) => {
+    const cv = (F, b) => convex(posedPieceVerts(ctx, F, b), ctx.pieces[b].tris);
+    const sep = (F) => { const t = cv(F, T3); return bs.reduce((m, b) => Math.max(m, -satDepth(t, cv(F, b))), 0); };
+    const target = (F) => scl(bs.reduce((a, b) => add(a, dorsal(F, b)), [0, 0, 0]), 1 / bs.length);
+    const names = bs.map((b) => BONE_NAMES[b]).join(' and ');
+    return { touch, error: (F) => Math.hypot(sep(F), len(sub(pad(F, T3), target(F)))), miss: sep,
+      orient: (F) => face(padN(F, T3), nrm(bs.reduce((a, b) => add(a, dorsalN(F, b)), [0, 0, 0]))),
+      orientDeg: (F) => `the thumb ${mm(sep(F))} mm from ${names}, the pad ${mm(len(sub(pad(F, T3), target(F))))} mm from the marked point` };
+  };
   switch (type) {
     case 'thumb_index_tips': return { fingers: ['index'], touch: ['index'], error: (F) => len(sub(tip(F, T3), tip(F, 6))), orient: (F) => meet(F, T3, 6), orientDeg: meetDeg };
     case 'tripod': {
@@ -840,9 +855,9 @@ function contactSpec(ctx, type, R) {
       return { fingers: ['index'], touch: ['index'], error: (F) => Math.abs(len(sub(pad(F, T3), toWorld(F, 6, edge))) - gap), orient: (F) => face(padN(F, T3), nrm(Q.rot(F.R[6], [1, 0, 1]))) };
     }
     case 'thumb_over_fingers': return { touch: ['index', 'middle'], error: (F) => len(sub(pad(F, T3), scl(add(dorsal(F, 5), dorsal(F, 8)), 0.5))), orient: (F) => face(padN(F, T3), nrm(add(dorsalN(F, 5), dorsalN(F, 8)))) };
-    case 'thumb_ring': return { touch: ['middle', 'ring'], error: (F) => len(sub(pad(F, T3), dorsal(F, 11))), orient: (F) => face(padN(F, T3), dorsalN(F, 11)) };
-    case 'thumb_middle_ring': return { touch: ['middle', 'ring'], error: (F) => len(sub(pad(F, T3), scl(add(dorsal(F, 8), dorsal(F, 11)), 0.5))), orient: (F) => face(padN(F, T3), nrm(add(dorsalN(F, 8), dorsalN(F, 11)))) };
-    case 'thumb_pinky': return { touch: ['ring', 'pinky'], error: (F) => len(sub(pad(F, T3), dorsal(F, 14))), orient: (F) => face(padN(F, T3), dorsalN(F, 14)) };
+    case 'thumb_ring': return onFolded(['middle', 'ring'], [11]);
+    case 'thumb_middle_ring': return onFolded(['middle', 'ring'], [8, 11]);
+    case 'thumb_pinky': return onFolded(['ring', 'pinky'], [14]);
     case 'thumb_palm': {
       const d = ctx.d, x = d.fingers.ring.x, y = 0.8 * d.fingers.ring.y;
       const target = [x, y, palmFrontZ(ctx, x, y)];
