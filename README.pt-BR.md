@@ -108,7 +108,7 @@ Gerei no Kling uma moça andando e os pés deslizam no chão. Como corrijo o pro
 | [Manual ilustrado](docs/manual/README.md) | 11 partes e 185 imagens esquemáticas sobre câmera, lentes, luz, estilos, som e continuidade |
 | [Exemplos](docs/examples.md) | execuções reais dos modelos de projeto: uma tomada compilada, um orçamento, um erro de continuidade, câmera, óptica |
 | [Casos](docs/showcases/README.md) | o que a skill fez em pedidos reais, com os créditos gastos |
-| [`blocking-studio/`](blocking-studio/README.md) | storyboards 3D animados com manequins cinza, para planejar uma tomada antes de gastar créditos |
+| [`blocking-studio/`](blocking-studio/README.md) | storyboards 3D animados com manequins cinza, com mãos procedurais que fazem poses, para planejar uma tomada antes de gastar créditos |
 | [Qualidade](docs/quality.md) | testes, testes de roteamento e propriedades de segurança, com os resultados |
 | [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md) · [SECURITY](SECURITY.md) | mudanças, como contribuir, como relatar um problema |
 

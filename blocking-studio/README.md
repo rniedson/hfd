@@ -24,7 +24,7 @@ reference a video model follows for the camera and the timing. This folder is no
 |---|---|
 | `assets/characters/mannequin/` | the articulated mannequin, its rig data, its cut heights, the design sheets and the raw source model ([README](assets/characters/mannequin/README.md)) |
 | `assets/characters/mannequin-female/` | the articulated female mannequin, on the same skeleton: its cut heights, the design sheet and the raw source model ([README](assets/characters/mannequin-female/README.md)) |
-| `human-generator/` | a procedural generator: from a character's DNA (sex, age, height, build, proportions) to an articulated low-poly mannequin on the same bones, with an editor and tests ([README](human-generator/README.md)) |
+| `human-generator/` | a procedural generator: from a character's DNA (sex, age, height, build, proportions) to an articulated low-poly mannequin on the same bones, with procedural hands (24 poses, grips, four levels of detail), an editor and tests ([README](human-generator/README.md)) |
 | `stage/` | the stage: a shot file's set, actors and camera keys, played in the browser and rendered to frames and an MP4 with the colour legend for the prompt ([README](stage/README.md)) |
 | `tools/blender/` | Blender scripts, run headless, that build and check the assets |
 | `config/sais/` | the actors' identity palette (SAIS): the colour, its name and the symbol each new actor takes, in order, and the [check](stage/README.md#actors-and-their-identity) that keeps the colours apart; the stage's [identities](stage/README.md#actors-and-their-identity) use it |

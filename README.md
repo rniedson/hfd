@@ -107,7 +107,7 @@ I made a woman walking in Kling and her feet slide on the floor. How do I fix th
 | [Illustrated manual](docs/manual/README.md) | 11 parts and 185 schematic images on camera, lenses, light, styles, sound and continuity |
 | [Examples](docs/examples.md) | real runs of the templates: a compiled shot, a budget, a continuity error, camera checks, optics |
 | [Showcases](docs/showcases/README.md) | what the skill did on real requests, with the credits spent |
-| [`blocking-studio/`](blocking-studio/README.md) | animated 3D storyboards with gray mannequins, to plan a shot before spending credits |
+| [`blocking-studio/`](blocking-studio/README.md) | animated 3D storyboards with gray mannequins, with posable procedural hands, to plan a shot before spending credits |
 | [Quality](docs/quality.md) | tests, routing checks and security properties, with their results |
 | [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md) · [SECURITY](SECURITY.md) | changes, how to contribute, how to report a problem |
 
