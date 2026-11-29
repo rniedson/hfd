@@ -608,6 +608,30 @@ test('folded fingers close until the fingertip rests on the palm, and say so (ha
   t.diagnostic(`folded fingertips: the farthest ${(worst / MM).toFixed(2)} mm from the palm on the reference hand (${at}); bound 1.5 mm (a regression bound: measured on the sweep's four bodies)`);
 });
 
+// A folded finger whose joints all reach their limits before its tip meets the palm (issue #81): HP01 with the little
+// finger, or the index, authored at MCP 70, PIP 85 and a straight distal phalanx, spread to its limit away from the
+// hand. It is closed to its limits and said to have stopped there (hand-joint-limit, with the factor at which every
+// joint it curls is at its limit), never said to rest on the palm (hand-folded, x3.00 before the fix). How far its
+// distal piece is from the palm is printed, not bound: the solver's capsules stop short of the palm there.
+test('a folded finger stopped by its joint limits before the palm is said to stop there, not to rest on the palm', (t) => {
+  const rows = [];
+  for (const [fn, spread] of [['pinky', -20], ['index', 20]]) {
+    const pose = clone(getPose('HP01')); pose.id = `HP01 ${fn} folded straight`;
+    Object.assign(pose.fingers[fn], { mcp_flex_deg: 70, pip_flex_deg: 85, dip_flex_deg: 0, spread_deg: spread });
+    const h = build({ pose, body: REF_HAND, level: 0, mode: 'articulated' }), a = h.angles.fingers[fn], where = `${fn} at 70/85/0, spread ${spread}`;
+    const of = (rule) => h.corrections.filter((k) => k.rule === rule && k.path === `fingers.${fn}`);
+    assert.deepEqual(of('hand-folded'), [], `${where}: said to rest on the palm`);
+    const lim = of('hand-joint-limit');
+    assert.equal(lim.length, 1, `${where}: the stop on the joint limits is not said: ${JSON.stringify(h.corrections)}`);
+    assert.deepEqual([a.mcp_flex_deg, a.pip_flex_deg, a.dip_flex_deg], [rig.LIMITS.mcp[1], rig.LIMITS.pip[1], 0], `${where}: not at its limits`);
+    assert.ok(Math.abs(lim[0].used - Math.max(rig.LIMITS.mcp[1] / 70, rig.LIMITS.pip[1] / 85)) < 1e-3, `${where}: used ${lim[0].used} is not the factor at which every joint it curls is at its limit`);
+    const sh = shells(h), palm = sh.find((x) => x.name === 'Hand'), tip = sh.find((x) => x.name === `${fn[0].toUpperCase()}${fn.slice(1)}_03`);
+    const gap = Math.min(...tip.V.map((v) => meshDist(v, palm.V, palm.T)));
+    rows.push(`${where}: x${lim[0].used}, MCP ${a.mcp_flex_deg} PIP ${a.pip_flex_deg}, the distal piece ${(gap / MM).toFixed(2)} mm from the palm`);
+  }
+  t.diagnostic(rows.join('; '));
+});
+
 test('a pose\'s own grip radius scales with the hand; a radius given is absolute', () => {
   for (const B of BODIES()) for (const pose of ['HP06', 'HP09', 'HP20']) {
     const own = getPose(pose).contact.radius_m, h = build({ pose, body: B.body, level: 2 });

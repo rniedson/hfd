@@ -36,9 +36,10 @@ All notable changes to this project are listed here. The format follows
   plugin beside a link (or a link beside the plugin), and an `hfd` marketplace added from somewhere else.
   `tools/check_repo.py` checks that both manifests carry the latest version in this file (tested in
   `tools/tests/test_plugin_manifests.py`).
-- Showcases (#70): a "Showcases" section in both READMEs, after "Why use it", and `docs/showcases/` with two cases
-  told from their records (the request, the steps and credits, what was learned, what changed in the skill): the kung
-  fu demo of 2026-11-26 and the price check measured in tokens on 2026-11-27.
+- Showcases (#70): a "Showcases" section in both READMEs, after "Why use it", and `docs/showcases/` with a case
+  told from its record (the request, the steps and credits, what was learned, what changed in the skill): the price
+  check measured in tokens on 2026-11-27. The kung fu case of 2026-11-26 was taken out before the release, on the
+  maintainer's decision; the demo itself stays in `docs/demo/`.
 - `tools/check_repo.py` checks the language line in the header of both READMEs (the first 40 lines): the current
   language in bold and without a link, and a link to each other README that exists (#68). A new language is one more
   entry in `READMES` and one more file. Tested in `tools/tests/test_readme_languages.py`.
@@ -51,6 +52,10 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Blocking studio, hands (#81): a folded finger whose joints all reach their limits before its tip meets the palm (a
+  pose object with a straight distal phalanx, the little finger spread away from the hand) was said to rest on the
+  palm (`hand-folded`, `used` 3: the search's bound). It is now closed to its limits and said as `hand-joint-limit`,
+  `used` the factor at which every joint it curls is at its limit (x1.29 for MCP 70 and PIP 85).
 - `.github/workflows/static.yml`, the GitHub Pages deploy, never ran: `paths` and its list were indented under
   `branches`, so the file was not valid YAML and every push to `main` showed a failed run with no job. It now runs on
   pushes that change `website/` or the workflow, with the actions' current major versions (`checkout` v7, as in
