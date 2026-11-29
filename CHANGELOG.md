@@ -7,8 +7,10 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
-- `price-history/README.md` draws the last weekly record side by side: a bar chart of the same request, a 5 s
-  video at 1080p, on every model that quotes it, cheapest first (`tools/aggregate_prices.py`, with a test). The
+- `price-history/chart.svg`: the last weekly record side by side, on the price page. For each model, one bar per
+  resolution of a 5 s video, each from zero and with its value; a legend whose blues darken as the resolution grows;
+  a title and description for screen readers. `tools/aggregate_prices.py` draws it with the page, and `--check`
+  (and so `check_repo.py`) fails when it is out of date; `tools/public_boundary.py` allows exactly that file. The
   week-on-week line still starts with the second record.
 - Characters (#115, on the decision of #114: an Element by default): a bible can carry `element_id` (an Element's
   UUID), `soul_id` and `sheet` (the approved character sheet's job). `validate` checks their form and says they are

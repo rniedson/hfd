@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="616" viewBox="0 0 860 616" role="img" aria-labelledby="t d">
+<title id="t">Credits for a 5 s video, by model and resolution, quoted on 2026-11-27</title>
+<desc id="d">magi_2: 1080p 12.5; wan3_0: 480p 3.75, 720p 7.5, 1080p 15; gemini_omni_flash_1_2: 360p 3.75, 720p 11.25, 1080p 16.25, 4k 33.75; kling4_0: 720p 12.5, 1080p 18.75, 4k 45; cinematic_studio_video_3_5: 480p 17.5, 720p 25, 1080p 65; cinematic_studio_video_4_0: 480p 15, 720p 35, 1080p 80; seedance_2_5: 480p 15, 720p 35, 1080p 80, 4k 140; kling3_0: 4k 30.</desc>
+<style>text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:#24292f}.m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}.v{font-size:11px}.s{font-size:12px;fill:#57606a}.a{font-size:11px;fill:#57606a}</style>
+<rect width="860" height="616" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+<text x="20" y="30" font-size="16" font-weight="600">Credits for a 5 s video, by model and resolution</text>
+<text class="s" x="20" y="50">Quoted by the Higgsfield connector on 2026-11-27, in credits. Cheapest at 1080p first.</text>
+<rect x="20" y="62" width="12" height="12" rx="2" fill="#c6dbef"/><text class="s" x="37" y="72">360p</text>
+<rect x="92" y="62" width="12" height="12" rx="2" fill="#9ecae1"/><text class="s" x="109" y="72">480p</text>
+<rect x="164" y="62" width="12" height="12" rx="2" fill="#6baed6"/><text class="s" x="181" y="72">720p</text>
+<rect x="236" y="62" width="12" height="12" rx="2" fill="#3182bd"/><text class="s" x="253" y="72">1080p</text>
+<rect x="308" y="62" width="12" height="12" rx="2" fill="#08519c"/><text class="s" x="325" y="72">4k</text>
+<line x1="240.0" y1="86" x2="240.0" y2="582" stroke="#eaeef2"/><text class="a" x="240.0" y="598" text-anchor="middle">0</text>
+<line x1="318.6" y1="86" x2="318.6" y2="582" stroke="#eaeef2"/><text class="a" x="318.6" y="598" text-anchor="middle">20</text>
+<line x1="397.1" y1="86" x2="397.1" y2="582" stroke="#eaeef2"/><text class="a" x="397.1" y="598" text-anchor="middle">40</text>
+<line x1="475.7" y1="86" x2="475.7" y2="582" stroke="#eaeef2"/><text class="a" x="475.7" y="598" text-anchor="middle">60</text>
+<line x1="554.3" y1="86" x2="554.3" y2="582" stroke="#eaeef2"/><text class="a" x="554.3" y="598" text-anchor="middle">80</text>
+<line x1="632.9" y1="86" x2="632.9" y2="582" stroke="#eaeef2"/><text class="a" x="632.9" y="598" text-anchor="middle">100</text>
+<line x1="711.4" y1="86" x2="711.4" y2="582" stroke="#eaeef2"/><text class="a" x="711.4" y="598" text-anchor="middle">120</text>
+<line x1="790.0" y1="86" x2="790.0" y2="582" stroke="#eaeef2"/><text class="a" x="790.0" y="598" text-anchor="middle">140</text>
+<text class="m" x="228" y="102.5" text-anchor="end">magi_2</text>
+<rect x="240" y="92" width="49.1" height="13" rx="2" fill="#3182bd"><title>magi_2 1080p: 12.5 credits</title></rect><text class="v" x="294.1" y="103">12.5</text>
+<text class="m" x="228" y="150.5" text-anchor="end">wan3_0</text>
+<rect x="240" y="124" width="14.7" height="13" rx="2" fill="#9ecae1"><title>wan3_0 480p: 3.75 credits</title></rect><text class="v" x="259.7" y="135">3.75</text>
+<rect x="240" y="140" width="29.5" height="13" rx="2" fill="#6baed6"><title>wan3_0 720p: 7.5 credits</title></rect><text class="v" x="274.5" y="151">7.5</text>
+<rect x="240" y="156" width="58.9" height="13" rx="2" fill="#3182bd"><title>wan3_0 1080p: 15 credits</title></rect><text class="v" x="303.9" y="167">15</text>
+<text class="m" x="228" y="222.5" text-anchor="end">gemini_omni_flash_1_2</text>
+<rect x="240" y="188" width="14.7" height="13" rx="2" fill="#c6dbef"><title>gemini_omni_flash_1_2 360p: 3.75 credits</title></rect><text class="v" x="259.7" y="199">3.75</text>
+<rect x="240" y="204" width="44.2" height="13" rx="2" fill="#6baed6"><title>gemini_omni_flash_1_2 720p: 11.25 credits</title></rect><text class="v" x="289.2" y="215">11.25</text>
+<rect x="240" y="220" width="63.8" height="13" rx="2" fill="#3182bd"><title>gemini_omni_flash_1_2 1080p: 16.25 credits</title></rect><text class="v" x="308.8" y="231">16.25</text>
+<rect x="240" y="236" width="132.6" height="13" rx="2" fill="#08519c"><title>gemini_omni_flash_1_2 4k: 33.75 credits</title></rect><text class="v" x="377.6" y="247">33.75</text>
+<text class="m" x="228" y="294.5" text-anchor="end">kling4_0</text>
+<rect x="240" y="268" width="49.1" height="13" rx="2" fill="#6baed6"><title>kling4_0 720p: 12.5 credits</title></rect><text class="v" x="294.1" y="279">12.5</text>
+<rect x="240" y="284" width="73.7" height="13" rx="2" fill="#3182bd"><title>kling4_0 1080p: 18.75 credits</title></rect><text class="v" x="318.7" y="295">18.75</text>
+<rect x="240" y="300" width="176.8" height="13" rx="2" fill="#08519c"><title>kling4_0 4k: 45 credits</title></rect><text class="v" x="421.8" y="311">45</text>
+<text class="m" x="228" y="358.5" text-anchor="end">cinematic_studio_video_3_5</text>
+<rect x="240" y="332" width="68.8" height="13" rx="2" fill="#9ecae1"><title>cinematic_studio_video_3_5 480p: 17.5 credits</title></rect><text class="v" x="313.8" y="343">17.5</text>
+<rect x="240" y="348" width="98.2" height="13" rx="2" fill="#6baed6"><title>cinematic_studio_video_3_5 720p: 25 credits</title></rect><text class="v" x="343.2" y="359">25</text>
+<rect x="240" y="364" width="255.4" height="13" rx="2" fill="#3182bd"><title>cinematic_studio_video_3_5 1080p: 65 credits</title></rect><text class="v" x="500.4" y="375">65</text>
+<text class="m" x="228" y="422.5" text-anchor="end">cinematic_studio_video_4_0</text>
+<rect x="240" y="396" width="58.9" height="13" rx="2" fill="#9ecae1"><title>cinematic_studio_video_4_0 480p: 15 credits</title></rect><text class="v" x="303.9" y="407">15</text>
+<rect x="240" y="412" width="137.5" height="13" rx="2" fill="#6baed6"><title>cinematic_studio_video_4_0 720p: 35 credits</title></rect><text class="v" x="382.5" y="423">35</text>
+<rect x="240" y="428" width="314.3" height="13" rx="2" fill="#3182bd"><title>cinematic_studio_video_4_0 1080p: 80 credits</title></rect><text class="v" x="559.3" y="439">80</text>
+<text class="m" x="228" y="494.5" text-anchor="end">seedance_2_5</text>
+<rect x="240" y="460" width="58.9" height="13" rx="2" fill="#9ecae1"><title>seedance_2_5 480p: 15 credits</title></rect><text class="v" x="303.9" y="471">15</text>
+<rect x="240" y="476" width="137.5" height="13" rx="2" fill="#6baed6"><title>seedance_2_5 720p: 35 credits</title></rect><text class="v" x="382.5" y="487">35</text>
+<rect x="240" y="492" width="314.3" height="13" rx="2" fill="#3182bd"><title>seedance_2_5 1080p: 80 credits</title></rect><text class="v" x="559.3" y="503">80</text>
+<rect x="240" y="508" width="550.0" height="13" rx="2" fill="#08519c"><title>seedance_2_5 4k: 140 credits</title></rect><text class="v" x="795.0" y="519">140</text>
+<text class="m" x="228" y="550.5" text-anchor="end">kling3_0</text>
+<rect x="240" y="540" width="117.9" height="13" rx="2" fill="#08519c"><title>kling3_0 4k: 30 credits</title></rect><text class="v" x="362.9" y="551">30</text>
+</svg>

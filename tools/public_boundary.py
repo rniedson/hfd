@@ -40,6 +40,8 @@ SKILL_ROOT_FILES = {"higgsfield-director/SKILL.md", "higgsfield-director/README.
 # The README's demo, published by the maintainer's decision (2026-11-26): exactly these files, nothing beside them.
 DEMO_MEDIA = {"docs/demo/kung-fu-vs-robot-clone.mp4", "docs/demo/kung-fu-vs-robot-clone.jpg",
               "docs/demo/how-it-was-made.jpg"}
+# The price page's chart, drawn by tools/aggregate_prices.py from the weekly records: exactly this file.
+GENERATED_CHARTS = {"price-history/chart.svg"}
 SHARED_VISUALS = ("docs/manual/visual/assets/", "docs/manual/visual/atlas/", "docs/manual/visual/style/",
                   "docs/assets/")
 TEST_EVIDENCE = ("lessons-learned/tests/", "examples/")
@@ -110,7 +112,7 @@ def check_public_path(path):
 
 
 def _media_allowed(path, suffix):
-    if path in DEMO_MEDIA:
+    if path in DEMO_MEDIA or path in GENERATED_CHARTS:
         return True
     if BLOCKING_VISUALS.match(path):
         return suffix in {".png", ".webp"}
