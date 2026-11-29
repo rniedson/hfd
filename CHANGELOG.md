@@ -55,9 +55,11 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
-- Blocking studio, hands (part of #97): the header of `hands/mesh3.js` said that the depth of level 3's end edge is
-  "the mean" of the finger mass's and the back knuckles' (half way), while the code puts it at `SHAPE.depth`, 0.15 of
-  the way from the finger mass's end to the knuckles. The header now says what the code does; the mesh is unchanged.
+- Blocking studio, hands (part of #97): the editor page kept a level 1 variant it does not have when the hands were at
+  another level (`?hands={"level":0}&handVariant=foo`, or `__hg.setHands(spec, 'foo')`), because the variant is sent
+  to the generator only at level 1; every later change to level 1 or auto was then refused (`ENUM handVariant`) while
+  the buttons that set a valid variant are disabled off level 1. The page now refuses such a variant at every level,
+  with the generator's own error (`editor_hands.js` `handVariantError`).
 - Blocking studio, hands (#95): `node tools/fit_hand_poses.mjs --check` and the fit test compare everything the tool
   writes. A `hands/fit.js` whose knot weight, detail, `changed`, authored block, number of movers or keys differ from
   the fresh fit was said to be up to date (largest difference 0), or gave `NaN` with a mover fewer; such a file is now
