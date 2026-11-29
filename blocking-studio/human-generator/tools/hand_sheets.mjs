@@ -36,7 +36,6 @@ import * as rig from '../hands/rig.js';
 import * as mesh0 from '../hands/mesh0.js';
 import { getPose } from '../hands/poses.js';
 import * as G from '../generator.js';
-import * as growth from '../growth.js';
 
 const DEG = Math.PI / 180;
 const SHEETS = ['poses', 'exploded', 'bones', 'limits', 'wireframes', 'wrist', 'objects', 'lod', 'ages'];
@@ -1078,30 +1077,16 @@ function sheetLod() {
 }
 
 // ------------------------------------------------------------------------------------------------- ages, bodies
-// The body inputs of a character, computed the way generator.js computes them (it is not edited): the hand's length
-// is sd.hand (the generator builds its placeholder hand from the wrist pivot down by exactly that length; once the hand
-// system is integrated, character.hands carries the length it was given), the wrist ring { w, f, b } is the forearm's
-// last ring R['arm' + s].fore[1] (its six vertices around the Hand_L bone head: w sideways, f to the front, b to the
-// back), months, the female weight (generator: female ? maturity x adultGate) and the arms' fat level.
+// The body generate() gives a character's right hand (the hand the sheets draw), character.hands.right.body, taken
+// whole as tools/fit_hand_poses.mjs takes it: the hand's length, the forearm's wrist ring { w, f, b }, months, the
+// sex preset's weight and the fat, which is the arms' own fat as a share of the most it can hold (generator.js,
+// handBody). Nothing of it is derived again here, so the hand drawn is the hand the character is built with.
 function bodyFromGenerator(sex, months) {
   const c = G.generate(G.presetDNA({ sex, age_months: months }));
   if (!c.ok) throw new Error(`generate(${sex}, ${months}): ${JSON.stringify(c.errors)}`);
-  const P = (i) => [c.positions[3 * i], c.positions[3 * i + 1], c.positions[3 * i + 2]];
-  const head = c.bones.find((b) => b.name === 'Hand_L').head, fa = c.pieces.find((p) => p.name === 'Forearm_L');
-  const ringPts = []; for (let i = fa.v1 - 6; i < fa.v1; i++) ringPts.push(P(i));
-  const ring = { w: Math.max(...ringPts.map((p) => Math.abs(p[0] - head[0]))), f: Math.max(...ringPts.map((p) => p[2] - head[2])), b: Math.max(...ringPts.map((p) => head[2] - p[2])) };
-  const hl = c.hands?.left;
-  let length = hl?.body?.length ?? hl?.dims?.length ?? hl?.length ?? null, source = 'character.hands';
-  if (!(length > 0)) {
-    const hp = c.pieces.find((p) => p.name === 'Hand_L');
-    if (hp && hp.v1 - hp.v0 === 8) { const ys = []; for (let i = hp.v0; i < hp.v1; i++) ys.push(c.positions[3 * i + 1]); length = Math.max(...ys) - Math.min(...ys); source = 'sd.hand (the placeholder hand)'; }
-  }
-  if (!(length > 0)) throw new Error(`cannot find the hand length of generate(${sex}, ${months}): no placeholder hand and no character.hands length`);
-  const female = sex === 'female', adult = months >= G.ADULT_MONTHS;
-  const asked = adult ? (c.dna.proportions?.breast_volume ?? null) : null;
-  const fem = female ? c.resolved.skeletal_maturity * (asked !== null ? 1 : growth.adultPreset(months)) : 0;
-  const fat = Math.max(0, Math.min(1, c.resolved.fat_level.arms));
-  return { length, ring, months, fem, fat, source, height: c.dna.height_m ?? null };
+  const body = c.hands?.right?.body;
+  if (!body) throw new Error(`generate(${sex}, ${months}) gave no body for the right hand (character.hands.right.body)`);
+  return JSON.parse(JSON.stringify(body));
 }
 function sheetAges() {
   const bodies = [['NEWBORN', 'male', 0], ['CHILD OF 6', 'female', 72], ['TEENAGER (15)', 'male', 180], ['ADULT WOMAN (30)', 'female', 360], ['ADULT MAN (30)', 'male', 360], ['ADULT OF 80', 'male', 960]]
@@ -1109,7 +1094,7 @@ function sheetAges() {
   const cw = 300, M = 20, top = 104, left = 170;
   const rowsH = [330, 300, 300];
   const S = new Sheet('ages', left + M + bodies.length * (cw + 10), top + 168 + rowsH.reduce((a, b) => a + b, 0) + 3 * 20 + 70);
-  header(S, 'AGES AND BODIES - ONE LIBRARY FOR EVERYONE', 'SIX BODIES FROM generate(presetDNA): HAND LENGTH sd.hand, THE FOREARM\'S WRIST RING, AGE, SEX, ARM FAT',
+  header(S, 'AGES AND BODIES - ONE LIBRARY FOR EVERYONE', 'SIX BODIES FROM generate(presetDNA), THE BODY IT GIVES THE HAND: LENGTH, THE FOREARM\'S WRIST RING, AGE, SEX, ARM FAT',
     'A CHILD\'S HAND IS NOT AN ADULT HAND SCALED DOWN (THE AGE FACTORS ARE PROPOSALS); AGE IS NOT FRAILTY');
   const hs = bodies.map((b) => ({ ...b, h2: hand({ pose: 'HP02', mode: 'preset', level: 0, body: b.body }), h6: hand({ pose: 'HP06', mode: 'preset', level: 0, body: b.body }) }));
   // the inputs
@@ -1118,7 +1103,7 @@ function sheetAges() {
     S.rect(x, 104, cw, 154, { rx: 6, fill: '#f8f9fa', stroke: '#ced4da' });
     S.text(x + cw / 2, 128, b.name, { size: 16, weight: 800, anchor: 'middle' });
     const d = rig.handDimensions(b.body), f = d.factors;
-    const lines = [`${b.sex}, ${b.months} months, fem ${b.body.fem.toFixed(2)}, arm fat ${b.body.fat.toFixed(2)}`,
+    const lines = [`${b.sex}, ${b.months} months, fem ${b.body.fem.toFixed(2)}, arm fat ${b.body.fat.toFixed(3)}`,
       `hand length ${mm(b.body.length)} mm, palm width ${mm(d.W)} mm`,
       `wrist ring w ${mm(b.body.ring.w)}, f ${mm(b.body.ring.f)}, b ${mm(b.body.ring.b)} mm`,
       `child weight ${f.childWeight.toFixed(2)}: palm width x${f.age.palmWidth.toFixed(3)}`,
@@ -1153,9 +1138,9 @@ function sheetAges() {
     }
     y += rowsH[r] + 20;
   });
-  const idx = hs.map((b) => b.h2.index.join(','));
-  const same = idx.every((s) => s === idx[0]);
-  footer(S, `Index identical across the six bodies: ${same ? 'yes' : 'NO'} (${hs[0].h2.triangles} triangles). Hand length source: ${[...new Set(bodies.map((b) => b.body.source))].join(', ')}.`);
+  const idx = hs.map((b) => (b.h2.ok ? b.h2.index.join(',') : null));   // a hand not built is drawn as its error
+  const same = idx.every((s) => s !== null && s === idx[0]);
+  footer(S, `Index identical across the six bodies: ${same ? 'yes' : 'NO'} (${hs[0].h2.triangles ?? '-'} triangles). Each body is character.hands.right.body of generate(presetDNA).`);
   return S;
 }
 
