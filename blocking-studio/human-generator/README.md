@@ -441,6 +441,14 @@ shorter, thicker fingers, eased to the adult's by 14 years), and age is not frai
   `CONTACT_TOLERANCE`), the hand is built as close as the solver gets and says so: `hand-contact-missed`, with the
   distance. On the reference hand at level 0, 7 of the 24 poses miss: HP04, HP07, HP12, HP19, HP21, HP22 and HP24
   (2026-11-28). The test "a contact the mesh cannot meet is said ..." prints the misses on its four bodies.
+- **What the drawn-shell check cannot see.** Levels 1 to 3 draw a digit from inside the palm (or the finger mass), and
+  the check of their drawn shells (`hands/shells.js`) does not count a digit's base ring against the palm, nor what
+  stays inside it before the digit first leaves. So a digit that runs under the palm's surface for most of its length
+  and comes out near its end is not reported. Hands as built do this by design: measured at 4709b15 on 288 hands (the
+  24 poses on four bodies, level 1 'budget' and 'readable', level 2), a digit lies over 0.3 mm under the palm's
+  surface past half way along it in 283 pairs, up to 11.02 mm (level 2, HP16, the thumb under the palm for 0.85 of its
+  length). Collisions are kept out by level 0's pieces, which the solver tests exactly; the drawn shells are a second
+  look, not the guarantee. The maintainer's decision on #76.
 - **The cost**, as the CPU test of `tests/test_generator.mjs` prints it (100 characters of the adult grid; `node
   --expose-gc --test --test-name-pattern="performance" tests/test_generator.mjs`), in ms a character:
 
