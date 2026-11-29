@@ -172,8 +172,8 @@ export function legend(shot, mode = 'NEUTRAL') {
   const lines = [];
   const actorWords = (a) => {
     const own = a.identity ? colorName(a.identity.color) : null;
-    // in IDENTITY and HYBRID the body carries its plates (number and symbol) and its bands: the legend names them
-    const tag = a.identity ? ` (${a.id || 'no id'}: number ${a.identity.number} and a ${a.identity.symbol} on chest and back, ${own} bands)` : a.id ? ` (${a.id})` : '';
+    // in IDENTITY and HYBRID the body carries its plates (the number) and its bands: the legend names them
+    const tag = a.identity ? ` (${a.id || 'no id'}: number ${a.identity.number} on chest and back, ${own} bands)` : a.id ? ` (${a.id})` : '';
     if (mode === 'IDENTITY' && own) return `${own} mannequin "${a.name}"${tag}`;
     if (mode === 'ANATOMY') return `mannequin "${a.name}"${a.id ? ` (${a.id})` : ''} coloured by body segment, warm on its right, cool on its left`;
     if (mode === 'HYBRID') return `mannequin "${a.name}"${tag} coloured by body segment${own ? `, with ${own} joints` : ''}`;

@@ -8,7 +8,7 @@ All notable changes to this project are listed here. The format follows
 ### Added
 
 - Blocking studio, cues on the body (#198): identity bands (head, upper arms, wrists, thighs, ankles), the actor's
-  number and symbol on chest and back plates, a face band across the front of the head, a sternum mark, spine dots,
+  number, large and bold on wide chest and back plates, a face band across the front of the head, a sternum mark, spine dots,
   and optional pivot markers on the surface. `stage/cues.js` builds them from each mannequin's triangles at rest and
   binds each to its bone; they show in IDENTITY and HYBRID only, on the stage and in the viewer; the legend names them.
   `stage.frameFrom` renders an actor alone from the four fixed views and `stage.cuePixels` counts what each cue covers

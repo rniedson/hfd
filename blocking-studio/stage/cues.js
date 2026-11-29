@@ -2,7 +2,7 @@
 // every move. Built from each mannequin's own vertices at rest, so they fit any body the SMRS map can read.
 //
 //   band     identity bands: a head band and bands on upper arms, wrists, thighs and ankles (the actor's colour)
-//   plate    the actor's number and symbol on the chest and on the back
+//   plate    the actor's number, large, on the chest and on the back
 //   face     a face band across the front half of the head: says which way the head looks, also in profile
 //   sternum  a mark on the front of the chest, under the plate
 //   spine    dots down the back
@@ -71,26 +71,25 @@ function section(tris, centre, axis) {
   return out;
 }
 
-// The plate's picture: a white tile with the symbol in the actor's colour over a large dark number.
+// The plate's picture: a wide white tile with only the actor's number, in bold Verdana, filling almost all of it
+// (the maintainer's call, 2026-11-29: the number must read from afar; the colour says the rest, so no symbol on it).
+export const PLATE_ASPECT = 2;   // width / height
+const PLATE_FONT = 'Verdana, "DejaVu Sans", Geneva, sans-serif';
 function plateTexture(identity) {
-  const c = document.createElement('canvas'); c.width = c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = '#FFFFFF'; g.beginPath(); g.roundRect(8, 8, 240, 240, 28); g.fill();
+  const W = 512, H = W / PLATE_ASPECT, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), pad = 10;
+  g.fillStyle = '#FFFFFF'; g.beginPath(); g.roundRect(pad / 2, pad / 2, W - pad, H - pad, 22); g.fill();
   g.lineWidth = 8; g.strokeStyle = DARK; g.stroke();
-  g.fillStyle = identity.color; g.strokeStyle = DARK; g.lineWidth = 5;
-  const cx = 128, cy = 74, r = 40, poly = (n, rot) => { g.beginPath(); for (let i = 0; i < n; i++) { const a = rot + (i * 2 * Math.PI) / n; g.lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a)); } g.closePath(); };
-  switch (identity.symbol) {
-    case 'circle': g.beginPath(); g.arc(cx, cy, r * 0.9, 0, 2 * Math.PI); break;
-    case 'square': g.beginPath(); g.rect(cx - r * 0.8, cy - r * 0.8, r * 1.6, r * 1.6); break;
-    case 'triangle': poly(3, -Math.PI / 2); break;
-    case 'diamond': poly(4, -Math.PI / 2); break;
-    case 'hexagon': poly(6, 0); break;
-    case 'cross': g.beginPath(); for (const [x, y, w, h] of [[-0.3, -1, 0.6, 2], [-1, -0.3, 2, 0.6]]) g.rect(cx + x * r, cy + y * r, w * r, h * r); break;
-    default: g.beginPath();
+  const text = String(identity.number || '');
+  g.fillStyle = DARK; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  // the largest size whose glyphs fit 90 % of the width and 82 % of the height
+  let size = H, m = null;
+  for (; size > 8; size -= 2) {
+    g.font = `bold ${size}px ${PLATE_FONT}`; m = g.measureText(text);
+    if (m.actualBoundingBoxLeft + m.actualBoundingBoxRight <= W * 0.9 && m.actualBoundingBoxAscent + m.actualBoundingBoxDescent <= H * 0.82) break;
   }
-  g.fill(); g.stroke();
-  g.fillStyle = DARK; g.font = 'bold 118px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-  g.fillText(identity.number || '', 128, 232);
+  const inkH = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+  g.fillText(text, W / 2 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, H / 2 + inkH / 2 - m.actualBoundingBoxDescent);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
@@ -184,25 +183,26 @@ export function buildCues({ bones, meshes, isJoint, identity }) {
   if (chest && bones.get('Spine_03')) {
     const xs = chest.map((p) => p.x), ys = chest.map((p) => p.y);
     const w = Math.max(...xs) - Math.min(...xs), cy0 = Math.min(...ys), cy1 = Math.max(...ys), cx = (Math.max(...xs) + Math.min(...xs)) / 2;
-    const side = Math.min(0.16, Math.max(0.09, 0.42 * w)), yc = cy0 + 0.6 * (cy1 - cy0);
+    // a wide, low plate: about two thirds of the chest's width, half as tall as it is wide
+    const pw = Math.min(0.26, Math.max(0.14, 0.62 * w)), ph = pw / PLATE_ASPECT, yc = cy0 + 0.6 * (cy1 - cy0);
     const torsoTris = [...(T.get('Spine_03') || []), ...(T.get('Spine_01') || [])];
     // the surface under the whole plate: its centre and corners, so the plate clears every part of it
-    const reach = (y, half, front) => {
-      const zs = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => depthAt(torsoTris, cx + i * half, y + j * half, front)).filter((z) => z !== null);
+    const reach = (y, halfX, halfY, front) => {
+      const zs = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1], [-1, 0], [1, 0], [0, -1], [0, 1]].map(([i, j]) => depthAt(torsoTris, cx + i * halfX, y + j * halfY, front)).filter((z) => z !== null);
       return zs.length ? (front ? Math.max(...zs) : Math.min(...zs)) : null;
     };
-    const front = reach(yc, side * 0.45, true), back = reach(yc, side * 0.45, false);
+    const front = reach(yc, pw * 0.48, ph * 0.48, true), back = reach(yc, pw * 0.48, ph * 0.48, false);
     const tex = keep(plateTexture(identity)), plateMat = mat('#FFFFFF', { map: tex, roughness: 0.6, side: THREE.FrontSide });
-    if (front !== null) add('plate', 'Spine_03', new THREE.PlaneGeometry(side, side), plateMat, new THREE.Vector3(cx, yc, front + 0.004));
+    if (front !== null) add('plate', 'Spine_03', new THREE.PlaneGeometry(pw, ph), plateMat, new THREE.Vector3(cx, yc, front + 0.004));
     else missing.push('front plate');
-    if (back !== null) add('plate', 'Spine_03', new THREE.PlaneGeometry(side, side), plateMat, new THREE.Vector3(cx, yc, back - 0.004), new THREE.Quaternion().setFromAxisAngle(UP, Math.PI));
+    if (back !== null) add('plate', 'Spine_03', new THREE.PlaneGeometry(pw, ph), plateMat, new THREE.Vector3(cx, yc, back - 0.004), new THREE.Quaternion().setFromAxisAngle(UP, Math.PI));
     else missing.push('back plate');
-    const ys2 = yc - side / 2 - 0.035, sz = reach(ys2, 0.008, true);
+    const ys2 = yc - ph / 2 - 0.035, sz = reach(ys2, 0.008, 0.008, true);
     if (sz !== null) add('sternum', ys2 >= cy0 ? 'Spine_03' : 'Spine_01', new THREE.BoxGeometry(0.014, 0.05, 0.006), m.dark, new THREE.Vector3(cx, ys2, sz + 0.003));
     else missing.push('sternum');
-    const low = belly.length ? Math.min(...belly.map((p) => p.y)) : cy0, high = yc - side / 2 - 0.02;
+    const low = belly.length ? Math.min(...belly.map((p) => p.y)) : cy0, high = yc - ph / 2 - 0.02;
     for (let i = 0; i < 4; i++) {
-      const y = low + ((i + 0.5) / 4) * (high - low), z = reach(y, 0.006, false);
+      const y = low + ((i + 0.5) / 4) * (high - low), z = reach(y, 0.006, 0.006, false);
       if (z === null) { missing.push('spine dot'); continue; }
       add('spine', y >= cy0 ? 'Spine_03' : 'Spine_01', new THREE.SphereGeometry(0.011, 12, 8), m.dark, new THREE.Vector3(cx, y, z - 0.004));
     }

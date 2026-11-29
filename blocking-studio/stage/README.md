@@ -146,7 +146,7 @@ for the bands, rays for the depth of the chest and back), so they fit any body t
 | Cue | What it says |
 |---|---|
 | bands | identity: a head band, and bands on the upper arms, wrists, thighs and ankles, each hugging its block (the actor's colour in HYBRID, a darker shade of it in IDENTITY, so it stands out from the body) |
-| plates | identity: the actor's number and symbol on the chest and on the back |
+| plates | identity: the actor's number alone, in bold Verdana filling almost all of a wide, low white plate, on the chest and on the back; the colour says the rest, so the symbol is not on it |
 | face band | orientation: a dark band across the front half of the head; from the side it shows which way the head looks, from behind it is not seen |
 | sternum mark | orientation: a dark bar on the front of the chest, under the plate |
 | spine dots | orientation: four dark dots down the back |
