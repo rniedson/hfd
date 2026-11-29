@@ -957,7 +957,8 @@ function solvePose(ctx, pose, A, grip, diag, corr, fit = null) {
   const spec0 = contactSpec(ctx, type, G.tripodR ?? null);
   for (const b of (spec0?.touch ?? []).flatMap(digitBones)) for (const t of [1, 2, 3]) allow.add(`${t}-${b}`);
   if (spec0?.palmTouch) for (const t of [2, 3]) allow.add(`${t}-0`);
-  if (spec0?.fingers?.length === 2) allow.add('6-9');
+  // only the thumb's pairs: the tripod's index and middle tips (bones 6 and 9) are held to the exact check's 0.3 mm
+  // like any pair that is not a contact, here and on the drawn shells (index.js drawnOverlaps; issue #92)
   let contact = null, obj = null, thumb = null;
   for (let round = 0; round < 4; round++) {
     const margin = (0.0005 + 0.0012 * round) * d.s;
@@ -1038,9 +1039,9 @@ function solvePose(ctx, pose, A, grip, diag, corr, fit = null) {
       if (bad) { thumb = solveThumb(ctx, B, { error: () => 0, clearance: true }, obj, margin, local, lcorr, 'clearance (no contact target)', fit ? { movers: null, miss_m: 0 } : null); C = thumb.B; }
     }
     const F = fk(ctx.bones, restFromAngles(d, C));
-    // pairs meant to touch may overlap: the thumb's soft pads 2.2 mm on the reference hand, the tripod's index and
-    // middle tips (bones 6 and 9) only a touch (0.3 mm)
-    const pens = penetrations(ctx, F, allow, 0.0003 * d.s).filter((p) => !(p.contact && p.depth < (p.i === 6 && p.j === 9 ? 0.0003 : 0.0022) * d.s));
+    // pairs meant to touch (the thumb and what its contact meets) may overlap: its soft pads 2.2 mm on the reference
+    // hand; every other pair 0.3 mm
+    const pens = penetrations(ctx, F, allow, 0.0003 * d.s).filter((p) => !(p.contact && p.depth < 0.0022 * d.s));
     if (!pens.length || round === 3) {
       diag.push(...local); corr.push(...lcorr);
       if (round > 0) { diag.push(`collision margin raised to ${mm(margin)} mm after the exact check`); corr.push({ rule: 'hand-collision-margin', path: 'pose', asked: mm(0.0005 * d.s), used: mm(margin), detail: 'the exact separating-axis check found an overlap; the pose was solved again with a larger clearance' }); }

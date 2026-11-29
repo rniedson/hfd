@@ -947,6 +947,46 @@ test('the drawn shells of levels 1 to 3 are checked against each other: a shell 
   }
 });
 
+// The allowance of the drawn shells on a tripod (issue #92): HP12's solve lets the thumb touch the index and the
+// middle finger, and nothing else. hands/index.js drawnOverlaps, handed level 1's shells with one of them moved toward
+// its neighbour (every vertex but its base ring, toward the neighbour's centre): the index in the middle by more than
+// 0.3 mm on the reference hand is reported (before the fix the tripod's entry '6-9' gave the pair the thumb's 2.2 mm,
+// and 0.8 of the way was not reported); the thumb in the index keeps the contact's 2.2 mm.
+test('a tripod\'s drawn index and middle shells get 0.3 mm, the thumb and the fingers of its contact 2.2 mm', (t) => {
+  const pose = 'HP12', h = build({ pose, body: REF_HAND, level: 1, variant: 'readable' }), d = rig.handDimensions(REF_HAND, {}), s = d.L / rig.REF_LENGTH;
+  assert.equal(getPose(pose).contact.type, 'tripod');
+  const { allow } = rig.solvedHand(d, getPose(pose), {}, G0);
+  const piece = (n) => h.pieces.find((p) => p.name === n);
+  const centre = (p) => [0, 1, 2].map((k) => { let c = 0; for (let v = p.firstVertex; v < p.firstVertex + p.vertices; v++) c += h.positions[3 * v + k] / p.vertices; return c; });
+  const moved = (name, into, f) => {
+    const p = piece(name), w = sub(centre(piece(into)), centre(p)), P = h.positions.slice();
+    for (let v = p.firstVertex + 3; v < p.firstVertex + p.vertices; v++) for (let k = 0; k < 3; k++) P[3 * v + k] += f * w[k];
+    return P;
+  };
+  const said = (P) => H.drawnOverlaps({ allow }, 1, 'readable', d, P, h.index, h.pieces);   // a new solve object: nothing kept
+  const raw = (P, a, b) => Math.max(0, ...SHELLS.overlaps(P, h.index, h.pieces, { palm: 'L1_Palm' }).filter((o) => [o.a, o.b].includes(a) && [o.a, o.b].includes(b)).map((o) => o.depth));
+  const pair = (a, b) => (o) => [o.a, o.b].includes(a) && [o.a, o.b].includes(b);
+  assert.deepEqual(said(h.positions), [], `${pose} as built`);
+  // the index moved 0.8 of the way into the middle: deeper than 0.3 mm, and reported against 0.3 mm
+  const P = moved('L1_Index', 'L1_Middle', 0.8), deep = raw(P, 'L1_Index', 'L1_Middle'), hit = said(P).filter(pair('L1_Index', 'L1_Middle'));
+  assert.ok(deep > 0.0003 * s, `the index moved into the middle overlaps by ${(deep / MM).toFixed(2)} mm only`);
+  assert.ok(hit.length > 0, `the index ${(deep / MM).toFixed(2)} mm into the middle on a tripod is not reported`);
+  for (const o of hit) assert.ok(Math.abs(o.allowed - 0.0003 * s) < 1e-12, `${o.a} in ${o.b}: allowed ${(o.allowed / MM).toFixed(2)} mm, not 0.3`);
+  // the thumb moved toward the index, its contact's finger: an overlap between 0.3 and 2.2 mm is not reported, a deeper
+  // one is, against 2.2 mm
+  let f = 0, mid = null, past = null;
+  for (; f <= 1.5 && past === null; f += 0.02) {
+    const Q = moved('L1_Thumb', 'L1_Index', f), x = raw(Q, 'L1_Thumb', 'L1_Index');
+    if (mid === null && x > 0.0003 * s && x < 0.0022 * s) mid = { f, x, Q };
+    if (x > 0.0025 * s) past = { f, x, Q };
+  }
+  assert.ok(mid && past, 'the thumb moved toward the index never overlaps it between 0.3 and 2.2 mm, then deeper');
+  assert.deepEqual(said(mid.Q).filter(pair('L1_Thumb', 'L1_Index')), [], `the thumb ${(mid.x / MM).toFixed(2)} mm into the index on a tripod is reported`);
+  const thumb = said(past.Q).filter(pair('L1_Thumb', 'L1_Index'));
+  assert.ok(thumb.length > 0 && thumb.every((o) => Math.abs(o.allowed - 0.0022 * s) < 1e-12), `the thumb ${(past.x / MM).toFixed(2)} mm into the index: ${JSON.stringify(thumb)}`);
+  t.diagnostic(`HP12 level 1: the index ${(deep / MM).toFixed(2)} mm into the middle reported against ${(hit[0].allowed / MM).toFixed(2)} mm; the thumb ${(mid.x / MM).toFixed(2)} mm into the index not reported, ${(past.x / MM).toFixed(2)} mm reported against ${(thumb[0].allowed / MM).toFixed(2)} mm`);
+});
+
 test('finger bones on the character: each one\'s axes are in the body\'s frame, and turning about its flexion axis curls the finger toward the palm', () => {
   const c = make(WOMAN, { hands: { mode: 'articulated', ...both('HP01') } }), P = posedPositions(c);
   for (const [s, side] of [['L', 'left'], ['R', 'right']]) {

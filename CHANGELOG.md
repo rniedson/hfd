@@ -61,6 +61,11 @@ All notable changes to this project are listed here. The format follows
   with the mirror functions the library itself applies; the age and sex factors are asked to go the way the test's
   name says, not only to match their tables; `rig.satDepth` is checked on two cubes of known overlap and gap; and the
   half-way blend frame is the mean of the two hands to 1e-12 m, or in mode A each bone's rest half-way along the arc.
+- Blocking studio, hands (#92): on a tripod (HP12, or a pose object whose contact is `tripod`) the solve's list of
+  pairs allowed to touch had the index and middle tips (`'6-9'`), which the solver held to 0.3 mm anyway but which
+  gave level 1's drawn index and middle shells the thumb contacts' 2.2 mm: an overlap of the two between 0.3 and 2.2 mm
+  on the reference hand was not reported. The entry is gone; that pair is checked against 0.3 mm, the thumb's pairs
+  keep 2.2 mm, and the solver's result does not change.
 - `.github/workflows/static.yml`, the GitHub Pages deploy, never ran: `paths` and its list were indented under
   `branches`, so the file was not valid YAML and every push to `main` showed a failed run with no job. It now runs on
   pushes that change `website/` or the workflow, with the actions' current major versions (`checkout` v7, as in
