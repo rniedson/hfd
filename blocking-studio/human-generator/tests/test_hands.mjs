@@ -1212,6 +1212,19 @@ test('a thumb on a folded finger is met when it touches the finger: missed only 
   t.diagnostic(`the thumb's separation from the folded finger it holds (mm, the reference hand's scale): ${rows.join(', ')}`);
 });
 
+// The tripod (HP12): the middle fingertip within 2r + rig.TRIPOD_MIDDLE_SLACK of the pinch's midpoint (issue #53). With
+// 2r alone the index and middle fingertips, side by side, kept it 2.3 to 4.3 mm out, and HP12 missed by 3.0 to 5.7 mm on
+// the four bodies, its thumb jumping up to 17.5 degrees between neighbouring ages
+test('the tripod is met on the four bodies: the middle fingertip next to the pinch, not under it (#53)', () => {
+  let n = 0;
+  for (const it of sweep()) {
+    if (it.controlSet !== null || it.pose !== 'HP12') continue;
+    const h = it.hands['0 A|right'], s = h.dims.length / rig.REF_LENGTH, k = h.corrections.find((x) => x.rule === 'hand-contact-missed');
+    assert.ok(!k, `${it.bodyName}: the tripod missed by ${((k?.used ?? 0) / s / MM).toFixed(2)} mm`); n++;
+  }
+  assert.equal(n, 4);
+});
+
 // The thumb meets the palm (HP24) and a plate (the phone of HP19) near its tip, 24 to 30 degrees from lying flat: the
 // contact is measured at rig.PAD_POINT.nearTip of its distal piece's pad (issue #53). At the pad's 0.62 point these
 // hands were said to miss by 5.7 to 7.2 mm while the thumb touched the palm or the plate. The bounds are what the four
@@ -1636,11 +1649,13 @@ test('neighbouring bodies get neighbouring thumbs: no thumb angle of a pose chan
   // months) and HP19 (6.000, F_H01_C05 -> F_H02_C05) reach BOUND_DEG exactly. A named pose is also measured on the pair
   // where the sweep found its largest change. After a change to the solver, the fit or the proportions, run the tool
   // and write here what it measures. HP23 (the thumb on the little finger) was named at 25.016 along the ages until a
-  // young child's folded little finger stopped being opened to under half its fold (issue #78): 6.767 since.
+  // young child's folded little finger stopped being opened to under half its fold (issue #78): 6.767 since. HP12 was
+  // named at 17.453 along the ages (female 195 -> 198 months) and 13.438 between adults (F_H05_C04 -> F_H05_C05) until
+  // its tripod became one the mesh meets (issue #53): 8.859 along the ages since, under BOUND_DEG, and 8.109 between
+  // adults, on the pair named.
   const NAMED = {
-    ages: { HP12: { bound: 17.5, at: ageLine('female', [195, 198]) },          // measured 17.453
-      HP21: { bound: 32, at: ageLine('female', [3, 6]) } },                    // measured 31.952
-    adults: { HP12: { bound: 13.5, at: idLine(['F_H05_C04', 'F_H05_C05']) },   // measured 13.438
+    ages: { HP21: { bound: 32, at: ageLine('female', [3, 6]) } },                    // measured 31.952
+    adults: { HP12: { bound: 8.2, at: idLine(['M_H08_C05', 'M_H09_C05']) },    // measured 8.109
       HP21: { bound: 9.3, at: idLine(['M_H05_C09', 'M_H05_C10']) } },          // measured 9.297
   };
   // The sample, every pose on it: each knot of the child weight (the library's fit is kept at them) and the age 3 months

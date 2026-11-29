@@ -102,6 +102,12 @@ export const CONTACT_TOLERANCE = 0.002;
 // near its tip, 24 to 30 degrees from lying flat: there the 0.62 point stayed 5.6 to 7.2 mm off the surface while the
 // thumb touched it (issue #53, the maintainer's decision; measured on 2026-11-29 on the contact test's four bodies).
 export const PAD_POINT = { pad: 0.62, nearTip: 0.85 };
+// The tripod (HP12) asks the thumb and index fingertips 2r apart (the pencil's diameter) and the middle fingertip
+// within 2r of their midpoint plus this much, in metres on the reference hand, scaled with the hand (a PROPOSAL, the
+// maintainer's decision on issue #53): side by side, the index and middle fingertips stay 17.8 to 23.8 mm apart, so the
+// middle fingertip cannot come within 2r (10 mm) of the midpoint; with 6 mm more the four test bodies meet the tripod
+// (measured on 2026-11-29; with 4 mm, 0.4 to 2.8 mm off).
+export const TRIPOD_MIDDLE_SLACK = 0.006;
 // A folded finger that cannot rest on the palm without its middle phalanx going into the drawn palm (a short, thick
 // finger: the little finger of a newborn or a one-year-old with finger_length 0, issue #151) closes onto the palm
 // anyway, that overlap allowed up to this depth, in metres on the reference hand, scaled with the hand (a PROPOSAL:
@@ -851,7 +857,7 @@ function contactSpec(ctx, type, R) {
       const r = R ?? 0.005 * ctx.d.s;
       return { fingers: ['index', 'middle'], touch: ['index', 'middle'], error: (F) => {
         const a = tip(F, T3), b = tip(F, 6), c = tip(F, 9), mid = scl(add(a, b), 0.5);
-        return Math.hypot(len(sub(a, b)) - 2 * r, Math.max(0, len(sub(c, mid)) - 2 * r));
+        return Math.hypot(len(sub(a, b)) - 2 * r, Math.max(0, len(sub(c, mid)) - 2 * r - TRIPOD_MIDDLE_SLACK * ctx.d.s));
       }, orient: (F) => meet(F, T3, 6), orientDeg: meetDeg };
     }
     case 'thin_plane': {   // a card pinched between the thumb pad and the radial-palmar edge of the index's distal phalanx
