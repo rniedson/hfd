@@ -53,7 +53,7 @@ The chart starts with the second weekly record: one week (2026-11-27) has no lin
 The index is the mean, over the rows quoted in both, of each row's credits against its credits on 2026-11-27: 100 means no change, 110 means 10% more on average.
 
 ```mermaid
-xychart-beta
+xychart-beta horizontal
     title "Credits for a 5 s video at 1080p, 2026-11-27"
     x-axis ["magi_2", "wan3_0", "gemini_omni_flash_1_2", "kling4_0", "cinematic_studio_video_3_5", "cinematic_studio_video_4_0", "seedance_2_5"]
     y-axis "credits" 0 --> 88
