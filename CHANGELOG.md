@@ -49,6 +49,9 @@ All notable changes to this project are listed here. The format follows
   `~/.claude/skills/`, for Codex `~/.agents/skills/`; never overwrites an existing link or folder; prints the link
   and how to remove it. Plain bash (it runs on macOS's bash 3.2), with `--dry-run` and `--yes`. Tested in
   `tools/tests/test_install.py`; `tools/check_repo.py` checks that it is executable. Both READMEs' Quick start use it.
+- Hands tests (#82): a test that a digit whose edges from its base leave the palm and come back in is reported, with
+  no vertex the drawn-shell check counts inside the palm (an L-shaped palm, a re-entry 5 mm deep). Before, the test
+  of the drawn shells still passed with the re-entry never counted.
 
 ### Fixed
 
@@ -83,12 +86,10 @@ All notable changes to this project are listed here. The format follows
   `tests.yml`; `configure-pages` v6; `upload-pages-artifact` v5; `deploy-pages` v5).
 - `tools/check_repo.py` rejected `website/index.html` as an unreviewed top-level directory, which failed the "skill
   format and links" job on `main`: `website/` is now a reviewed top-level directory, and both READMEs list it.
-- Hands tests (#100, items 1 to 3): `tests/test_hand_dna.mjs` checks that every coordinate of a half-way blend is the
-  mean of the two hands' and that the wrist record's six points are its first six vertices, and that `buildHands`
-  returns a refused block's errors as `validateHands` gives them (its comment now says that the pose, controls and
-  grip branches of the path mapping are not reached through `buildHands`). The CPU performance test of
-  `tests/test_generator.mjs` asserts that every character it timed was built, the hand level 4 pass included, and
-  takes the triangle counts it prints from them.
+- Hands (#75): the drawn-shell check (`hands/shells.js`) read an overlap at the vertices and 8 points an edge, never
+  inside a face, so it read 0.18 mm of an overlap of 0.85 mm. It now cuts each edge where it crosses the other shell
+  and splits each face until the deepest point is found to within 1e-4 of the shells' extent (about 0.02 mm on
+  the reference hand), never deeper than it is. No hand as built reports anything new.
 
 ### Changed
 
@@ -109,6 +110,10 @@ All notable changes to this project are listed here. The format follows
 - Blocking studio, hands (#141, the maintainer's decision on #52): level 1's default hand variant is `readable`
   (70 triangles a hand), not `budget` (40); the character at level of detail 1 has 532 triangles, not 472, and
   its topology version is 3. `handVariant: 'budget'` still gives the 40-triangle hand.
+- Hands (#77): two guards of the drawn-shell check (`hands/shells.js`). Inside is where the winding number is above
+  0.5 in size, so a shell whose triangles face inward still holds what goes into it; and the palm is read in each
+  digit at its own vertices (a corner of the palm inside a digit's root was never seen). Hands as built report nothing
+  new: no palm vertex is inside a digit on 468 hands of levels 1 and 2.
 - Blocking studio, hands (#142, the maintainer's decision on #52): hand level 3 has a thumb, level 2's tetrahedron,
   so it has 16 triangles and 12 vertices, not 12 and 8, and the character with level 3 hands has 424 triangles. Its
   drawn shells are checked against each other like levels 1 and 2. Its bounding box now stays within 0.167 of the
