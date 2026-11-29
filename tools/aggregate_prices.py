@@ -144,7 +144,7 @@ def _bar(last):
     top = math.ceil(round(max(v for _, v in bars) * 1.1, 6)) or 1
     return [
         "```mermaid",
-        "xychart-beta",
+        "xychart-beta horizontal",   # the models' names are long: on the vertical axis they do not overlap
         f'    title "Credits for a {BAR_SECONDS} s video at {BAR_TIER}, {last["date"]}"',
         "    x-axis [" + ", ".join(f'"{m}"' for m, _ in bars) + "]",
         f'    y-axis "credits" 0 --> {top}',
