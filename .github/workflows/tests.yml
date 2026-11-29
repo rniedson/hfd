@@ -99,6 +99,10 @@ jobs:
         env:
           CI: "1"
         run: node --test blocking-studio/stage/tests/test_cues_browser.mjs
+      - name: Frames that do not depend on the frame before (Chrome on the runner, SwiftShader)
+        env:
+          CI: "1"
+        run: node --test blocking-studio/stage/tests/test_render_browser.mjs
       - name: SAIS actor identity tests (no dependencies)
         run: node --test blocking-studio/stage/tests/test_actors.mjs
       - name: SAIS palette check (no dependencies)
