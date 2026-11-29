@@ -603,12 +603,13 @@ test('controls: each one moves what it says, and says so; at its end it is repor
   const body = REF_HAND, pose = 'HP01';
   const base = build({ pose, body, level: 0, mode: 'articulated' }), A0 = base.angles;
   const sumFlex = (A, f) => A.fingers[f].mcp_flex_deg + A.fingers[f].pip_flex_deg + A.fingers[f].dip_flex_deg;
-  const control = (c) => { const h = build({ pose, body, level: 0, mode: 'articulated', controls: c }); return { h, A: h.angles, k: h.corrections.filter((x) => x.rule === 'hand-control') }; };
-  const said = (k, path, value, limit) => {
-    const x = k.find((e) => e.path === path);
-    assert.ok(x, `${path}: no correction says what the control did`);
-    assert.equal(x.asked, value); assert.equal(x.used, value);
-    assert.equal(/at the joint limit/.test(x.detail), limit, `${path} ${value}: "${x.detail}"`);
+  // what a control did is said in the diagnostics, not as a correction: it is used as given (#97, option A)
+  const control = (c) => { const h = build({ pose, body, level: 0, mode: 'articulated', controls: c }); return { h, A: h.angles, k: h }; };
+  const said = (h, path, value, limit) => {
+    const x = h.diagnostics.find((e) => e.startsWith(`control ${path} ${value}: `));
+    assert.ok(x, `${path}: no diagnostic says what the control did`);
+    assert.equal(/at the joint limit/.test(x), limit, `${path} ${value}: "${x}"`);
+    assert.deepEqual(h.corrections.filter((e) => e.rule === 'hand-control' || e.path === path), [], `${path}: a control used as given is not a correction`);
   };
   // the finger controls: their finger only (the solver may still move a neighbour clear, and says so)
   for (const [f, v] of [['index', 1], ['index', 0.5], ['ring', -1]]) {
@@ -1466,8 +1467,11 @@ test('finger bones on the character: each one\'s axes are in the body\'s frame, 
 });
 
 test('hand level 4: what is given for a hand that is not built is said, the block\'s own fields once, a side\'s with its side', () => {
+  // each with the value given (#97: asked was null, so the value was lost), and a pose other than the default HP01,
+  // not built either, is said too
   const c = make(WOMAN, { hands: { level: 4, size: 0.7, finger_length: 0.4, left: { pose: 'HP06', grip_radius_m: 0.02 }, right: { pose: 'HP01', thumb: { flexion: 1 } } } });
-  assert.deepEqual(c.corrections.filter((k) => k.rule === 'hand-control-ignored').map((k) => k.channel), ['hands.size', 'hands.finger_length', 'hands.left.grip_radius_m', 'hands.right.thumb']);
+  assert.deepEqual(c.corrections.filter((k) => k.rule === 'hand-control-ignored').map((k) => [k.channel, k.asked, k.used]), [['hands.size', 0.7, null],
+    ['hands.finger_length', 0.4, null], ['hands.left.pose', 'HP06', null], ['hands.left.grip_radius_m', 0.02, null], ['hands.right.thumb', { flexion: 1 }, null]]);
   assert.ok(c.solved);
   assert.deepEqual(make(WOMAN, { hands: { level: 4, ...both('HP01') } }).corrections.filter((k) => k.rule.startsWith('hand-')), []);
 });
@@ -1740,6 +1744,19 @@ test('generate() options: every error is explicit, with its stage; what is check
   assert.ok(c.ok); assert.equal(c.hands.right.pose, 'HP10'); assert.equal(reads, 1);
 });
 
+test('generate() refuses options that are not a plain object, a Map or a Date included, instead of dropping what they carry (#97)', () => {
+  // the options were tested after the copy, and the copy of any object that is not an array is a plain {} of its own
+  // keys: generate(dna, new Map([['hands', { level: 0 }]])) and generate(dna, new Date()) built the default hands
+  const codeOf = (r) => (r.ok ? 'built' : r.errors.map((e) => `${e.stage} ${e.code} ${e.path}`).join('; '));
+  class Options { constructor() { this.hands = { level: 0, ...both('HP01') }; } }
+  for (const [what, o] of [['a Map', new Map([['hands', { level: 0 }]])], ['a Date', new Date()], ['a class instance', new Options()],
+    ['an object inheriting the hands', Object.create({ hands: { level: 0, ...both('HP01') } })], ['an array', []]]) {
+    assert.equal(codeOf(generate(WOMAN, o)), 'generator TYPE options', what);
+  }
+  assert.equal(codeOf(generate(WOMAN, Object.assign(Object.create(null), { hands: { level: 2, ...both('HP01') } }))), 'built', 'a null-prototype object is plain');
+  assert.equal(codeOf(generate(WOMAN, undefined)), 'built'); assert.equal(codeOf(generate(WOMAN, null)), 'built');
+});
+
 // ---------------------------------------------------------------- the integration
 
 const LEVEL_OPTIONS = [
@@ -1960,6 +1977,34 @@ test('mode A: 15 finger bones a hand on the body\'s 23, posed as the library pos
     assert.deepEqual(b.bones.map((x) => x.name), gen.BONES.map(([n]) => n), `${key}: the 23 bones of the mannequins`);
     assert.equal(b.hands.left.bones, b.hands.left.triangles ? 1 : 0);
   }
+});
+
+test('a control used as given is not a correction: the diagnostics say what it did (the maintainer\'s decision on #97)', () => {
+  // character.corrections holds "what had to be corrected or limited" (generator.js): a finger curl 0.2 used as 0.2
+  // was filed as hand-control, asked 0.2, used 0.2
+  const c = make(WOMAN, { hands: { left: { pose: 'HP01', fingers: { index: { curl: 0.2 } } }, right: { pose: 'HP01', thumb: { opposition: 1 } } } });
+  assert.deepEqual(c.corrections.filter((k) => k.rule === 'hand-control' || (k.asked !== null && k.asked === k.used && k.rule !== 'hand-grip')).map((k) => k.channel), []);
+  assert.match(c.hands.left.diagnostics.join('\n'), /^control fingers\.index\.curl 0\.2: MCP /m);
+  assert.match(c.hands.right.diagnostics.join('\n'), /^control thumb\.opposition 1: .*\(at the joint limit\)$/m);
+  assert.ok(c.solved);
+});
+
+test('a mirror\'s copied side says that its corrections come from the source side\'s block (#97)', () => {
+  // the copied side's corrections were filed under its own channel with no word of the mirror: with left_to_right and
+  // a left block only, hands.right.fingers.index.* named a key the DNA does not have; with a right block given, one
+  // whose value was replaced
+  for (const right of [undefined, { pose: 'HP01', fingers: { index: { curl: 0.25 } } }]) {
+    const hands = { mirror: 'left_to_right', left: { pose: 'HP01', fingers: { index: { curl: 1 } } }, ...(right ? { right } : {}) };
+    const c = make(WOMAN, { hands }), of = (side) => c.corrections.filter((k) => k.channel.startsWith(`hands.${side}.`));
+    assert.ok(of('right').length > 0, JSON.stringify(c.corrections));
+    for (const k of of('right')) {
+      assert.equal(k.mirrored_from, 'hands.left', JSON.stringify(k));
+      assert.match(k.detail, /^hand right \(HP01, mirrored from the left hand's block\): /);
+    }
+    for (const k of of('left')) assert.equal(k.mirrored_from, undefined, JSON.stringify(k));
+    assert.deepEqual(of('right').map((k) => [k.rule, k.channel.replace('right', 'left'), k.asked, k.used]), of('left').map((k) => [k.rule, k.channel, k.asked, k.used]));
+  }
+  assert.ok(make(WOMAN, { hands: both('HP04') }).corrections.every((k) => !('mirrored_from' in k)), 'no mirror: nothing said');
 });
 
 test('corrections: the hands\' join the body\'s with their side; a joint limit is not a failure, an overlap left is', () => {

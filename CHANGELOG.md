@@ -57,6 +57,13 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Blocking studio, hands (#97): the generator. On the maintainer's decision on #97 (option A), a hand control used
+  exactly as given is no longer a `hand-control` correction, of the hand or of the character: `corrections` hold only
+  what was corrected or limited, as the header of `generator.js` says, and the side's diagnostics say what the
+  control did. At hand level 4 each `hand-control-ignored` gives the value given in `asked` (it was null), and a pose
+  other than HP01 is one too. `generate()` refuses options that are not a plain object (`TYPE options`): a Map, a Date
+  or a class instance was copied to an empty object and built the default hands. A mirror's copied side marks its
+  corrections `mirrored_from` the source side, and their detail names the source block.
 - Blocking studio, hands (#151, after #178): the thumb's search of the whole range replaced the fit's answer on a tie of
   rank when it was more than 0.5 mm nearer its contact (scaled to the hand); on HP04 on a 12-month hand with
   `finger_length` 0 it took a thumb 1.3 mm off against the fit's 1.6 mm, which drew level 1's thumb 0.45 mm into its
