@@ -5,7 +5,7 @@
 // mode or level), so the page completes a block before it keeps it, with the fields of DEFAULT_HANDS. The completion
 // builds the same hands (a copied side is replaced by the source side in any case); it repairs nothing: a block the
 // validator refuses is kept as given, and the generator's errors say why.
-import { validateHands } from './hands/index.js';
+import { validateHands, HAND_LEVELS } from './hands/index.js';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
@@ -33,3 +33,15 @@ export function completeHands(spec) {
 const MODE_LEVEL = { articulated: 0, preset: 1, simplified: 2 };
 export const handLevelOf = (hands) => hands.level ?? (hands.mode === null ? 1 : MODE_LEVEL[hands.mode]);
 export const handOptionsOf = (hands, variant) => ({ hands: clone(hands), handVariant: handLevelOf(hands) === 1 ? variant : null });
+
+// Whether the page may keep a level 1 variant: null (the generator's default) or one of level 1's variants; else the
+// error the generator gives at level 1. The page checks it at every level: the variant is sent only at level 1, so one
+// kept at another level made every later change to level 1 or auto refused, while the buttons that set a valid
+// variant are disabled off level 1 (#97).
+export const HAND_VARIANTS = Object.freeze(Object.keys(HAND_LEVELS.find((l) => l.level === 1)?.variants ?? {}));
+export function handVariantError(variant) {
+  if (variant === null || HAND_VARIANTS.includes(variant)) return null;
+  const got = typeof variant === 'string' ? JSON.stringify(variant) : typeof variant === 'bigint' ? `${variant}n`
+    : typeof variant === 'object' ? (Array.isArray(variant) ? 'an array' : 'an object') : String(variant);
+  return { code: 'ENUM', path: 'handVariant', message: `hand level 1 has the variants ${HAND_VARIANTS.map((n) => JSON.stringify(n)).join(', ')} (got ${got})` };
+}

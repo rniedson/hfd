@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import * as gen from '../generator.js';
 import * as H from '../hands/index.js';
 import { getPose } from '../hands/poses.js';
-import { DEFAULT_HANDS, completeHands, handOptionsOf } from '../editor_hands.js';
+import { DEFAULT_HANDS, completeHands, handOptionsOf, handVariantError, HAND_VARIANTS } from '../editor_hands.js';
 
 const { generate, presetDNA, dnaFromId } = gen;
 const WOMAN = dnaFromId('F_H05_C04');
@@ -158,6 +158,28 @@ test('the editor completes a block it is handed: a mirror\'s copied side, a grip
   for (const bad of [{ right: { pose: 'HP05' } }, { mirror: 'none', left: { pose: 'HP05' } }, { left: { pose: 'HP25' }, right: R() }]) {
     assert.deepEqual(completeHands(bad), bad);
     assert.equal(generate(WOMAN, { hands: completeHands(bad) }).ok, false, JSON.stringify(bad));
+  }
+});
+
+test('the editor keeps a level 1 variant only when it is one, at every level: ?hands={"level":0}&handVariant=foo (#97)', () => {
+  // the variant is sent only at level 1, so at level 0 the generator accepted "foo" (not sent) and the page kept it;
+  // every later change to level 1 or auto was then refused (ENUM handVariant), and the buttons that set a valid
+  // variant are disabled off level 1
+  const page = readFileSync(fileURLToPath(new URL('../index.html', import.meta.url)), 'utf8');
+  assert.match(page, /const bad = handVariantError\(handVariant\), c = bad \? \{ ok: false, errors: \[bad\] \} : gen\(dna\);/, 'setHands checks the variant');
+  assert.match(page, /if \(handVariantError\(handVariant\) \|\| !gen\(dna\)\.ok\) \{ hands = before; handVariant = variant; \}/, '&handVariant= is checked');
+  const level0 = completeHands({ ...clone(DEFAULT_HANDS), level: 0 });
+  assert.equal(generate(WOMAN, handOptionsOf(level0, 'foo')).ok, true, 'level 0 sends no variant: the generator alone cannot refuse it');
+  assert.deepEqual(HAND_VARIANTS, Object.keys(H.HAND_LEVELS.find((l) => l.level === 1).variants));
+  // the page's check and the generator's at level 1 agree, variant by variant
+  const level1 = completeHands({ ...clone(DEFAULT_HANDS), level: 1 });
+  for (const v of [...HAND_VARIANTS, null, 'foo', '', 'Budget', 1, 2n, {}, []]) {
+    const c = generate(WOMAN, handOptionsOf(level1, v)), e = handVariantError(v), shown = typeof v === 'bigint' ? `${v}n` : JSON.stringify(v);
+    assert.equal(e === null, c.ok, `${shown}: the page ${e ? 'refuses' : 'keeps'} it, the generator ${c.ok ? 'builds' : 'refuses'} it`);
+    if (e) {
+      const g = c.errors.find((x) => x.path === 'handVariant');
+      assert.deepEqual([e.code, e.path, e.message], [g.code, g.path, g.message], `${shown}: the generator's own error`);
+    }
   }
 });
 
