@@ -83,7 +83,8 @@ export const CHILD_WEIGHT_KNOTS = [[0, 1], [12, 0.86], [36, 0.62], [72, 0.38], [
 const childWeight = curve(CHILD_WEIGHT_KNOTS);
 // Sex (a PROPOSAL): at the female preset's full weight (fem 1; the generator's fem is 0 for a child).
 export const SEX_FACTORS = { palmWidth: 0.96, fingerThickness: 0.94 };
-// Fat (a PROPOSAL): at the arms' fat level 1, the palm and the proximal phalanges this much thicker.
+// Fat (a PROPOSAL): at body.fat 1, the palm and the proximal phalanges this much thicker. body.fat is the share of the
+// most fat the arms can hold (generator.js, handBody: fG x the arms' fat level / FAT_FULL, at most 1), not the level.
 export const FAT_FACTORS = { palmThickness: 0.12, proximalThickness: 0.08 };
 // A 0..1 size control (0.5 neutral) spans this fraction each way: 0 is x0.85, 1 is x1.15.
 export const CONTROL_SPAN = 0.15;
@@ -157,7 +158,8 @@ const mm = (x) => (x * 1000).toFixed(1);
 
 // ------------------------------------------------------------------------------------------------------ dimensions
 // body: { length (wrist pivot to the middle fingertip, m), ring: { w, f, b } (the forearm's wrist ring, half-sizes in m),
-//         months, fem (0..1), fat (the arms' fat level, 0..1) }; missing fields take REFERENCE_BODY's.
+//         months, fem (0..1), fat (0..1: the arms' fat as a share of the most they can hold, as generator.js gives
+//         it) }; missing fields take REFERENCE_BODY's.
 // controls (hand level, 0..1, 0.5 neutral, null = neutral): size, palm_width, finger_length, finger_thickness, and
 //   fingers.<finger>.length / .thickness. The caller validates them (index.js); this throws on what cannot be built.
 // Returns the dimensions every other function reads, plus `notes` (what the factors did) and `key` (for caches).

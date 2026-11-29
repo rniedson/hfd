@@ -14,7 +14,10 @@
 // of it in the test of neighbouring bodies.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as gen from '../generator.js';
 import * as H from '../hands/index.js';
@@ -591,6 +594,30 @@ test('a child\'s hand is not an adult\'s scaled down, and the female preset\'s i
   assert.ok(maxDiff(at(360, 1).positions, at(360).positions) > 0.5 * MM, 'the female preset\'s hand is not the male\'s');
   // through the generator: a newborn's hand says so
   assert.match(make(presetDNA({ sex: 'female', age_months: 0 })).hands.right.diagnostics.join(' '), /child factors at weight 1\.00/);
+});
+
+test('the ages sheet of tools/hand_sheets.mjs is written, each hand on the body generate() gave it', (t) => {
+  // the sheet once took a body of its own: two keys the library refuses (no hand built, the sheet not written) and the
+  // arms' fat level, 8 to 14 times the share the generator gives the hand (#94)
+  const out = mkdtempSync(join(tmpdir(), 'hand-sheets-'));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  const tool = fileURLToPath(new URL('../tools/hand_sheets.mjs', import.meta.url));
+  const run = spawnSync(process.execPath, [tool, out, '--only', 'ages'], { encoding: 'utf8' });
+  assert.equal(run.status, 0, `hand_sheets.mjs --only ages exited ${run.status}: ${run.stderr.split('\n')[0]}`);
+  const file = join(out, 'hand_ages.svg');
+  assert.ok(existsSync(file), 'hand_ages.svg was not written');
+  const svg = readFileSync(file, 'utf8');
+  assert.doesNotMatch(svg, /UNKNOWN_KEY|THROWN/, 'a hand of the sheet was not built');
+  // the six bodies of the sheet: what each card says is the body the generator gave the hand
+  const SHEET_BODIES = [['male', 0], ['female', 72], ['male', 180], ['female', 360], ['male', 360], ['male', 960]];
+  for (const [sex, months] of SHEET_BODIES) {
+    const body = make(presetDNA({ sex, age_months: months })).hands.right.body, f = rig.handDimensions(body).factors;
+    const card = `${sex}, ${months} months, fem ${body.fem.toFixed(2)}, arm fat ${body.fat.toFixed(3)}`;
+    assert.ok(svg.includes(`>${card}<`), `the sheet does not say "${card}"`);
+    const palmK = f.age.palmThickness * f.fat.palmThickness;   // the fat's share is in here
+    const palm = `palm thickness x${palmK.toFixed(3)}, thumb length x${f.age.thumbLength.toFixed(3)}`;
+    assert.ok(svg.includes(`>${palm}<`), `${sex} ${months}: the sheet does not say "${palm}"`);
+  }
 });
 
 // the joints of a built hand against rig.LIMITS, [] when every one is within
