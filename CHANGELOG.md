@@ -56,6 +56,11 @@ All notable changes to this project are listed here. The format follows
   pose object with a straight distal phalanx, the little finger spread away from the hand) was said to rest on the
   palm (`hand-folded`, `used` 3: the search's bound). It is now closed to its limits and said as `hand-joint-limit`,
   `used` the factor at which every joint it curls is at its limit (x1.29 for MCP 70 and PIP 85).
+- Hands tests (#98): four checks of `tests/test_hands.mjs` that could not fail now do. Mirroring compares the left
+  hand with the right one reflected in x (`[-x, y, z]`, and `[q0, -q1, -q2, q3]` for each bone's rest and bind), not
+  with the mirror functions the library itself applies; the age and sex factors are asked to go the way the test's
+  name says, not only to match their tables; `rig.satDepth` is checked on two cubes of known overlap and gap; and the
+  half-way blend frame is the mean of the two hands to 1e-12 m, or in mode A each bone's rest half-way along the arc.
 - `.github/workflows/static.yml`, the GitHub Pages deploy, never ran: `paths` and its list were indented under
   `branches`, so the file was not valid YAML and every push to `main` showed a failed run with no job. It now runs on
   pushes that change `website/` or the workflow, with the actions' current major versions (`checkout` v7, as in
