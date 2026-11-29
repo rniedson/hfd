@@ -277,3 +277,38 @@ video 14 and the [faithful card](2026-11-25-timed-beats-faithful.md).
   video's reference. Version B: eight separate stills, the same descriptions. The same video model and prompt; two
   attempts per version. Count how many of the eight beats appear in the video in their order, and price each version.
 
+
+## A blockout frame to a location still
+
+[Blockout batch, lesson 5](../2026-11-blockout-to-video.md#to-test). Video 51,
+[7:57](https://www.youtube.com/watch?v=jc0Qh09Qrlo&t=477s).
+
+- **Shown:** a gray blockout frame as the only image reference, Seedream 5.5 at 16:9, and a prompt in three parts:
+  the big pieces stay where the blockout has them and at the same size (each one named); a small block becomes a
+  named real object in that exact spot, "never a box or a block"; everything else is free, with how the room is
+  dressed.
+- **Said:** the location stills match the blockout; a room asked to feel "lived in" looks far better than one not
+  asked.
+- **Unknown:** how many tries, and how often a block stayed a block.
+- **Reproduction:** one still of a stage render (`blocking-studio/stage/render_shot.mjs --still`). Version A: the
+  three-part prompt, with the stage's legend for the small blocks. Version B: the same scene described in one
+  paragraph, without the fixed/free split. The same image model, two attempts per version. Measure the layout
+  against the blockout (each named piece in place, at its size, the camera height and lens kept) and count the
+  blocks left as blocks.
+
+## A blockout with a legend as the video reference
+
+[Blockout batch, lesson 6](../2026-11-blockout-to-video.md#to-test). Video 51,
+[9:55](https://www.youtube.com/watch?v=jc0Qh09Qrlo&t=595s) to [12:32](https://www.youtube.com/watch?v=jc0Qh09Qrlo&t=752s).
+
+- **Shown:** the blockout clip as a video reference beside the image references, Seedance 2.5, and a prompt with a
+  section on the blockout: follow it exactly for camera position, movement, lens and the timing of each cut; each
+  colored block is named as what it stands for; a marker gives place, heading and speed, not pose; never copy the
+  blockout's look.
+- **Said:** the drafts followed the blockout; the errors were in the prompt, an asset and a placeholder's shape.
+- **Unknown:** how many drafts per section before the one shown, and how closely each cut landed on its time.
+- **Reproduction:** one stage render of whole seconds with one posed mannequin and a camera move (the stage's
+  example shot). Version A: the render as a video reference with the blockout section and the legend. Version B:
+  the same text without the render. A 480p draft each, two attempts per version. Measure the camera path against
+  the render at its start, middle and end; whether the person stands where the mannequin stands; whether her pose
+  follows the mannequin's (a capsule gives no pose; a mannequin does); and any block copied as a block.

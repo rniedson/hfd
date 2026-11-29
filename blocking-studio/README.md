@@ -14,8 +14,9 @@ by an image model, at a fraction of a credit per frame, and shows still poses. T
 costs no credits.
 
 The studio starts with its first assets: two articulated mannequins, male and female, on the same skeleton, and a
-generator that builds a low-poly mannequin of any age and build on those same bones. The engine that stages, animates
-and renders the storyboard comes next. This folder is not part of the installed skill.
+generator that builds a low-poly mannequin of any age and build on those same bones. The [stage](stage/README.md) plays
+a shot written as a JSON file (blocks, posed mannequins, a moving camera) and renders it headless to an MP4, the
+reference a video model follows for the camera and the timing. This folder is not part of the installed skill.
 
 ## What is here
 
@@ -24,6 +25,7 @@ and renders the storyboard comes next. This folder is not part of the installed 
 | `assets/characters/mannequin/` | the articulated mannequin, its rig data, its cut heights, the design sheets and the raw source model ([README](assets/characters/mannequin/README.md)) |
 | `assets/characters/mannequin-female/` | the articulated female mannequin, on the same skeleton: its cut heights, the design sheet and the raw source model ([README](assets/characters/mannequin-female/README.md)) |
 | `human-generator/` | a procedural generator: from a character's DNA (sex, age, height, build, proportions) to an articulated low-poly mannequin on the same bones, with an editor and tests ([README](human-generator/README.md)) |
+| `stage/` | the stage: a shot file's set, actors and camera keys, played in the browser and rendered to frames and an MP4 with the colour legend for the prompt ([README](stage/README.md)) |
 | `tools/blender/` | Blender scripts, run headless, that build and check the assets |
 | `viewer/` | a single-page Three.js viewer to load a GLB, pose its bones and test it |
 | `docs/` | images referenced by the READMEs |

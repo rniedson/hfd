@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blocking stage</title>
+<style>
+  :root { --bg:#eef0f2; --fg:#1d2329; --panel:#ffffffee; --line:#d6dbe0; --accent:#2f6fde; --bad:#b3261e; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:14px/1.4 system-ui,sans-serif; }
+  body.render { background:#000; overflow:hidden; }
+  #app { display:flex; height:100%; }
+  #view { flex:1; min-width:0; position:relative; display:grid; place-items:center; background:#2a2e33; }
+  #view canvas { display:block; }
+  #side { width:320px; overflow:auto; background:var(--panel); border-left:1px solid var(--line); padding:12px; box-sizing:border-box; }
+  h1 { font-size:15px; margin:0 0 6px; }
+  h2 { font-size:13px; margin:12px 0 4px; }
+  .info { font-size:12px; color:#56606b; white-space:pre-wrap; }
+  .errors { font-size:12px; color:var(--bad); white-space:pre-wrap; }
+  ol { margin:0; padding-left:18px; font-size:12px; }
+  button { font:inherit; margin:2px 4px 2px 0; padding:4px 8px; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  input[type=range] { width:100%; }
+  .row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:6px 0; }
+  #time { font-variant-numeric:tabular-nums; font-size:12px; }
+  @media (max-width:700px) { #app { flex-direction:column; } #side { width:auto; height:45%; border-left:0; border-top:1px solid var(--line); } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <div id="view"></div>
+  <div id="side">
+    <h1>Blocking stage</h1>
+    <div class="info" id="info">loading…</div>
+    <div class="errors" id="errors"></div>
+    <div class="row">
+      <button id="btnPlay">Play</button>
+      <button id="btnReload" title="Read the shot file again, at the same time">Reload shot</button>
+      <button id="btnFrame">Save frame (PNG)</button>
+    </div>
+    <input type="range" id="scrub" min="0" max="1" step="0.001" value="0">
+    <div class="row"><span id="time">t 0.00 s · frame 0</span></div>
+    <div class="row"><label><input type="checkbox" id="free"> Free camera (orbit)</label></div>
+    <h2>Legend for the prompt</h2>
+    <ol id="legend"></ol>
+    <div class="row"><button id="btnLegend">Copy legend</button></div>
+  </div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { validateShot, channelAt, lerp, lerpVec, legend, posedBones } from './shot.js';
+
+// ?shot=<path> picks the shot file, relative to this page; ?render=1 is the mode render_shot.mjs drives: no panel, the
+// canvas at the shot's exact size, nothing drawn until it asks for a time.
+const params = new URLSearchParams(location.search);
+const shotUrl = params.get('shot') || 'shots/window-point.json';
+const RENDER = params.has('render');
+const D2R = THREE.MathUtils.degToRad;
+
+const stage = { ready: false, error: null };
+window.stage = stage;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xdfe3e7);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x7d828a, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(-6, 9, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 0.5, far: 40 });
+scene.add(sun);
+
+const shotCam = new THREE.PerspectiveCamera(35, 16 / 9, 0.05, 300);
+shotCam.filmGauge = 36;   // lens in mm on a full-frame sensor, as a director says it
+const freeCam = new THREE.PerspectiveCamera(40, 16 / 9, 0.05, 300);
+let controls = null;
+
+let shot = null, built = null, current = 0;
+const glbCache = new Map();
+const loader = new GLTFLoader();
+const loadGlb = (url) => {
+  if (!glbCache.has(url)) glbCache.set(url, new Promise((ok, bad) => loader.load(url, ok, undefined, bad)));
+  return glbCache.get(url);
+};
+
+function geometry(o) {
+  const [x, y, z] = o.size;
+  if (o.shape === 'cylinder') return new THREE.CylinderGeometry(0.5, 0.5, 1, 32).scale(x, y, z);
+  if (o.shape === 'sphere') return new THREE.SphereGeometry(0.5, 32, 16).scale(x, y, z);
+  return new THREE.BoxGeometry(x, y, z);
+}
+const material = (color, fallback) => new THREE.MeshStandardMaterial({ color: color || fallback, roughness: 0.85 });
+const solid = (mesh) => { mesh.castShadow = true; mesh.receiveShadow = true; return mesh; };
+
+async function build(s) {
+  const root = new THREE.Group();
+  const set = (s.set || []).map((o) => {
+    const mesh = solid(new THREE.Mesh(geometry(o), material(o.color, '#b9bdc2')));
+    mesh.name = o.name; root.add(mesh);
+    return { o, mesh };
+  });
+  const actors = [];
+  for (const a of s.actors || []) {
+    const gltf = await loadGlb(a.glb);
+    const body = SkeletonUtils.clone(gltf.scene);
+    const bones = new Map(), rest = new Map();
+    body.traverse((n) => {
+      if (n.isMesh) { solid(n); n.material = material(a.color, '#a9adb2'); n.material.flatShading = true; }
+      if (n.isBone) { bones.set(n.name, n); rest.set(n.name, n.quaternion.clone()); }
+    });
+    // feet on the floor and centred, as the viewer does, so "at" is the point between the feet
+    const box = new THREE.Box3().setFromObject(body);
+    body.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+    const group = new THREE.Group(); group.name = a.name; group.add(body); root.add(group);
+    group.updateMatrixWorld(true);
+    const tracks = Object.fromEntries(posedBones(a.keys).map((b) => [b, a.keys.filter((k) => k.pose && k.pose[b])
+      .map((k) => ({ t: k.t, ease: k.ease, cut: k.cut, v: k.pose[b] }))]));
+    const missing = Object.keys(tracks).filter((b) => !bones.has(b));
+    if (missing.length) throw new Error(`${a.name}: no bone named ${missing.join(', ')} in ${a.glb}`);
+    const props = (a.props || []).map((p) => {
+      const bone = bones.get(p.bone);
+      if (!bone) throw new Error(`${a.name}.${p.name}: no bone named ${p.bone}`);
+      const mesh = solid(new THREE.Mesh(geometry(p), material(p.color, '#f1c40f'))); mesh.name = p.name; group.add(mesh);
+      const q = new THREE.Quaternion(); bone.getWorldQuaternion(q);   // the group is still at the origin: actor space
+      const rot = new THREE.Quaternion().setFromEuler(new THREE.Euler(...(p.rot || [0, 0, 0]).map(D2R)));
+      return { p, mesh, bone, restQ: q, rot, offset: new THREE.Vector3(...(p.offset || [0, 0, 0])) };
+    });
+    actors.push({ a, group, bones, rest, tracks, props });
+  }
+  return { root, set, actors };
+}
+
+const euler = (v) => new THREE.Quaternion().setFromEuler(new THREE.Euler(D2R(v[0]), D2R(v[1]), D2R(v[2]), 'XYZ'));
+const vecAt = (keys, ch, t) => { const c = channelAt(keys, ch, t); return c && lerpVec(c.a, c.b, c.u); };
+const numAt = (keys, ch, t) => { const c = channelAt(keys, ch, t); return c && lerp(c.a, c.b, c.u); };
+
+function pose(t) {
+  for (const { o, mesh } of built.set) {
+    const k = [{ t: 0, at: o.at || [0, 0, 0], rot: o.rot || [0, 0, 0] }, ...(o.keys || [])];
+    mesh.position.fromArray(vecAt(k, 'at', t)); mesh.rotation.set(...vecAt(k, 'rot', t).map(D2R));
+  }
+  const tmpQ = new THREE.Quaternion(), groupQ = new THREE.Quaternion(), pos = new THREE.Vector3();
+  for (const act of built.actors) {
+    const at = vecAt(act.a.keys, 'at', t) || [0, 0, 0], yaw = numAt(act.a.keys, 'yaw', t) || 0;
+    act.group.position.fromArray(at); act.group.rotation.set(0, D2R(yaw), 0);
+    for (const [name, b] of act.bones) b.quaternion.copy(act.rest.get(name));
+    for (const [name, track] of Object.entries(act.tracks)) {
+      const c = channelAt(track, 'v', t), r = act.rest.get(name);
+      act.bones.get(name).quaternion.copy(r.clone().multiply(euler(c.a)).slerp(r.clone().multiply(euler(c.b)), c.u));
+    }
+    act.group.updateMatrixWorld(true);
+    act.group.getWorldQuaternion(groupQ); groupQ.invert();
+    for (const pr of act.props) {
+      pr.bone.getWorldPosition(pos); act.group.worldToLocal(pos);
+      pr.bone.getWorldQuaternion(tmpQ);
+      const delta = groupQ.clone().multiply(tmpQ).multiply(pr.restQ.clone().invert());   // the bone's turn since rest
+      pr.mesh.position.copy(pos).add(pr.offset.clone().applyQuaternion(delta));
+      pr.mesh.quaternion.copy(delta).multiply(pr.rot);
+    }
+  }
+  const at = vecAt(shot.camera, 'at', t), look = vecAt(shot.camera, 'look', t), lens = numAt(shot.camera, 'lens', t) || 35;
+  shotCam.position.fromArray(at); shotCam.setFocalLength(lens); shotCam.lookAt(...look);
+  current = t;
+}
+
+function draw(cam) {
+  cam.updateProjectionMatrix(); renderer.render(scene, cam);
+}
+function renderAt(t) { pose(t); draw(shotCam); }
+
+// one frame at the shot's own size, whatever the window's size: what render_shot.mjs and the PNG button save
+function frame(t) {
+  const [w, h] = shot.size, keep = new THREE.Vector2(), ratio = renderer.getPixelRatio();
+  renderer.getSize(keep);
+  renderer.setPixelRatio(1); renderer.setSize(w, h, false); shotCam.aspect = w / h;
+  renderAt(t);
+  const url = renderer.domElement.toDataURL('image/png');
+  if (!RENDER) { renderer.setPixelRatio(ratio); renderer.setSize(keep.x, keep.y, false); fit(); }
+  return url;
+}
+
+async function load(keepTime) {
+  const res = await fetch(shotUrl, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`could not read ${shotUrl}: HTTP ${res.status}`);
+  const s = await res.json();
+  const errors = validateShot(s);
+  if (errors.length) throw new Error(`${shotUrl} has ${errors.length} problem(s):\n` + errors.join('\n'));
+  const next = await build(s);
+  if (built) scene.remove(built.root);
+  shot = s; built = next; scene.add(built.root);
+  Object.assign(stage, { shot, duration: s.duration, fps: s.fps || 24, size: s.size, legend: legend(s), renderAt, frame });
+  return keepTime ? Math.min(current, s.duration) : 0;
+}
+
+// ---- the page for people: timeline, play, free camera, frame and legend ----
+const view = document.getElementById('view');
+const $ = (id) => document.getElementById(id);
+let playing = false, playFrom = 0, playStart = 0;
+
+function fit() {
+  if (RENDER || !shot) return;
+  const [w, h] = shot.size, W = view.clientWidth, H = view.clientHeight, k = Math.min(W / w, H / h);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(Math.floor(w * k), Math.floor(h * k));
+  shotCam.aspect = freeCam.aspect = w / h;
+}
+function show(t) {
+  pose(t);
+  draw($('free').checked ? freeCam : shotCam);
+  $('scrub').value = t / shot.duration;
+  const fps = shot.fps || 24;
+  $('time').textContent = `t ${t.toFixed(2)} s · frame ${Math.min(Math.round(t * fps), Math.round(shot.duration * fps) - 1)} of ${Math.round(shot.duration * fps)}`;
+}
+function describe() {
+  const n = (shot.set || []).length, a = (shot.actors || []).length;
+  $('info').textContent = `${shotUrl}\n${shot.name || ''}\n${shot.duration} s · ${shot.fps || 24} fps · ${shot.size.join('×')}\n${n} set objects · ${a} actor(s) · ${shot.camera.length} camera keys`;
+  $('legend').replaceChildren(...stage.legend.map((l) => Object.assign(document.createElement('li'), { textContent: l })));
+  $('errors').textContent = '';
+}
+async function reload(keepTime) {
+  try { const t = await load(keepTime); describe(); fit(); show(t); }
+  catch (e) { $('errors').textContent = String(e.message || e); console.error(e); }
+}
+
+if (RENDER) {
+  document.body.className = 'render'; document.body.replaceChildren(renderer.domElement);
+  load(false).then(() => {
+    renderer.setPixelRatio(1); renderer.setSize(...shot.size, false); shotCam.aspect = shot.size[0] / shot.size[1];
+    const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    stage.gpu = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    stage.ready = true;
+  }).catch((e) => { stage.error = String(e.message || e); stage.ready = true; });
+} else {
+  view.appendChild(renderer.domElement);
+  controls = new OrbitControls(freeCam, renderer.domElement);
+  freeCam.position.set(4, 3, 5); controls.target.set(0, 1, 0);
+  $('scrub').oninput = () => { playing = false; $('btnPlay').textContent = 'Play'; show(+$('scrub').value * shot.duration); };
+  $('btnPlay').onclick = () => {
+    playing = !playing; $('btnPlay').textContent = playing ? 'Pause' : 'Play';
+    playFrom = current >= shot.duration - 1e-3 ? 0 : current; playStart = performance.now();
+  };
+  $('btnReload').onclick = () => reload(true);
+  $('btnFrame').onclick = () => {
+    const a = document.createElement('a'); a.href = frame(current);
+    a.download = `${(shot.name || 'shot').replace(/[^\w-]+/g, '-')}_f${String(Math.round(current * (shot.fps || 24))).padStart(4, '0')}.png`; a.click();
+  };
+  $('btnLegend').onclick = () => navigator.clipboard && navigator.clipboard.writeText(stage.legend.join('\n'));
+  $('free').onchange = () => show(current);
+  addEventListener('resize', () => { fit(); show(current); });
+  renderer.setAnimationLoop(() => {
+    if (!shot) return;
+    if (playing) {
+      const t = playFrom + (performance.now() - playStart) / 1000;
+      if (t >= shot.duration) { playing = false; $('btnPlay').textContent = 'Play'; show(shot.duration); } else show(t);
+    } else if ($('free').checked) { controls.update(); draw(freeCam); }
+  });
+  reload(false).then(() => { stage.ready = true; });
+}
+</script>
+</body>
+</html>
