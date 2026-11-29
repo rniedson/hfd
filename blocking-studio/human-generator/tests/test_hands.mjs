@@ -1216,6 +1216,11 @@ test('the whole range\'s answer replaces the fit\'s on a tie of rank when it mee
   const miss = h.corrections.find((k) => k.rule === 'hand-contact-missed')?.used ?? 0;
   assert.ok(miss < 10 * MM, `HP06 on a sphere: the thumb ${(miss / MM).toFixed(2)} mm off`);
   assert.doesNotMatch(h.diagnostics.join(' '), /found nothing that holds better/);
+  // a gain within the contact tolerance is not taken: HP04 on a 12-month hand with finger_length 0, where the whole
+  // range's thumb is 1.3 mm off against the fit's 1.6 mm and draws level 1's thumb 0.45 mm into its palm (#151's test)
+  const small = build({ pose: 'HP04', body: bodyOf(presetDNA({ sex: 'male', age_months: 12 })), level: 1, controls: { finger_length: 0 } });
+  assert.match(small.diagnostics.join(' '), /from the library fit; the whole range searched found nothing that holds better/);
+  assert.deepEqual(small.corrections.filter((k) => k.rule === 'hand-collision').map((k) => k.path), []);
 });
 
 test('the drawn shells of levels 1 to 3 are checked against each other: a shell moved into its neighbour is found', () => {

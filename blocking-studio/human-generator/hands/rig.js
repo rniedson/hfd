@@ -765,9 +765,11 @@ function solveThumb(ctx, A, spec, obj, margin, diag, corr, label, seed = null) {
     // a fit that misses its own contact (the card, the phone: the mesh cannot meet it) is not searched again for a miss
     const holds = (j) => j.clear && (j.miss <= tolMiss || (seed.miss_m ?? 0) > CONTACT_TOLERANCE);
     const rank = (j) => (j.clear ? 2 : 0) + (j.miss <= tolMiss ? 1 : 0);
-    // on the same rank, the nearer contact when both are clear (by more than 0.5 mm, so that neighbouring hands keep
-    // neighbouring answers), else the smaller overlap (issue #97: a tie kept the local answer whatever it missed by)
-    const better = (a, b) => (rank(a) !== rank(b) ? rank(a) > rank(b) : a.clear ? a.miss < b.miss - 0.0005 * s : a.pen < b.pen);
+    // on the same rank, the nearer contact when both are clear, by more than the contact tolerance (a smaller gain is
+    // within what counts as meeting, and the search's answer can draw worse on the lower levels: HP04 on a 12-month
+    // hand, 1.3 mm off against the fit's 1.6 mm, drew level 1's thumb 0.45 mm into its palm), else the smaller overlap
+    // (issue #97: a tie kept the local answer whatever it missed by)
+    const better = (a, b) => (rank(a) !== rank(b) ? rank(a) > rank(b) : a.clear ? a.miss < b.miss - CONTACT_TOLERANCE * s : a.pen < b.pen);
     // a local search (fine steps, so neighbouring hands land on neighbouring answers) from a start: the thumb's angles
     // (the fit for this age by default) and the fit's curls of the fingers it moves
     const fromStart = (thumb, curls) => {
