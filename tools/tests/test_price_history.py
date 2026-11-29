@@ -90,7 +90,7 @@ class PriceHistory(unittest.TestCase):
                       _row("kling", "4k", 9000), _row("seed", "1080p", 2000, audio=False),
                       {**_row("seed", "1080p", 2000), "duration": 10})
         text = ap.page([week])
-        self.assertIn("```mermaid", text)
+        self.assertIn("```mermaid\nxychart-beta horizontal\n", text)
         self.assertIn('title "Credits for a 5 s video at 1080p, 2026-11-23"', text)
         self.assertIn('x-axis ["wan", "seed", "cs4"]', text)          # cheapest first; 4k, 480p and 10 s left out
         self.assertIn("bar [1000, 2000, 3000]", text)
