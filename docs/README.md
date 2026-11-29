@@ -32,3 +32,45 @@ flowchart TD
 
 The manual and its images are licensed CC BY-SA 4.0 ([LICENSE-DOCS.md](manual/LICENSE-DOCS.md)); the demo is not,
 and [its folder](demo/README.md) says why.
+
+## Repository map
+
+Every folder at the root, and what is in it. Each folder has its own guide.
+
+```text
+higgsfield-director/            the skill: install THIS folder
+  SKILL.md                      entry point: scope, flow, hard rules, routing
+  agents/openai.yaml            display name and default prompt for the Codex UI
+  references/
+    workflow.md                 brief, studio mode, bibles, project fields, delivery
+    preproduction.md            idea, script draft, two-phase sketch storyboard, locked script, audio route
+    prompt.md                   on request: golden order, per-model notes, recipes, examples
+    vocabulary.md               camera, framing, lens, light, color, physics, acting, audio
+    models.md                   choosing a model, snapshot table, refreshing the snapshot
+    connector.md                Higgsfield MCP in Claude and Codex, bundled workflows, call order
+    quality.md                  pre-spend checklist, diagnostics, frames, scoring
+    modes.md                    first use; follow, price and ceiling modes
+    calibration.md              blind test with and without the skill, only on request
+  scripts/hfd.py                validate, compile, budget, export, optics, score, models, crop, blind, result
+  scripts/connector.py          the day's quotes with no model, on the operator's own sign-in
+  scripts/calibrate_claude_code.sh  runs both calibration conditions in Claude Code
+  data/models.json              dated snapshot of the connector catalog (122 models)
+  data/weights.json             scoring weights
+  templates/                    3-shot commercial, image-to-video, evaluation
+  tests/                        162 unittest cases
+examples/references/            three reference images and the prompts that made them
+calibration/                    records of the blind rounds run while the skill was built, and their scoreboard
+lessons-learned/                lessons that changed the skill, each with its source
+price-history/                  the connector's quotes, one record a week, with a chart of how they move
+blocking-studio/                animated 3D storyboards before spending credits: two mannequins (GLB), a procedural human generator, Blender scripts, a Three.js viewer
+website/                        the GitHub Pages site (landing page), deployed by .github/workflows/static.yml
+docs/
+  MIGRATION-6.md                every name from before 6.0 and its English name
+  RC3-EVALUATION.md             evaluation of the previous package and what v5 kept
+  assets/emblem.svg             emblem
+  manual/                       illustrated direction manual: README (11 parts), visual/ (185 images + catalog)
+tools/check_repo.py             skill format, JSON, links, anchors and language (run by CI)
+tools/aggregate_calibration.py  builds the scoreboard in calibration/README.md from the records
+.github/                        CI workflow, issue and pull request templates
+AGENTS.md · CLAUDE.md · CHANGELOG.md · CONTRIBUTING.md · SECURITY.md
+```

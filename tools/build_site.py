@@ -3,10 +3,11 @@
 
     python3 tools/build_site.py --out _site
 
-Nothing on the site is written twice: the install guide and the examples are the README's sections, the manual is
-docs/manual/README.md cut into one page per part, the showcases and the demo are their own files, and the version
-comes from CHANGELOG.md. website/ holds only the landing page and the stylesheet. Every image or video a page uses is
-copied next to it; a link to any other file of the repository goes to that file on GitHub.
+Nothing on the site is written twice: the install guide is the README's Quick start, the examples are
+docs/examples.md, the manual is docs/manual/README.md cut into one page per part, the showcases and the demo are their
+own files, and the version comes from CHANGELOG.md. website/ holds only the landing page and the stylesheet. Every
+image or video a page uses is copied next to it; a link to any other file of the repository goes to that file on
+GitHub.
 
 Standard library only. The Markdown it reads is the subset these files use: headings, paragraphs, lists, block
 quotes, tables, fenced code (mermaid included), inline code, emphasis, links, images and inline HTML.
@@ -326,9 +327,9 @@ class Builder:
 
     def plan(self):
         readme = (self.root / "README.md").read_text(encoding="utf-8")
-        for title, site in (("Quick start", "install/"), ("Examples", "examples/")):
-            self.readme_sections[site] = (title, section(readme, title))
-            self.anchors[("README.md", slug(title))] = site
+        self.readme_sections["install/"] = ("Quick start", section(readme, "Quick start"))
+        self.anchors[("README.md", slug("Quick start"))] = "install/"
+        self.pages["docs/examples.md"] = "examples/"
         manual = (self.root / "docs/manual/README.md").read_text(encoding="utf-8")
         self.manual_parts = []
         for title, lines in sections(manual)[1:]:
@@ -359,6 +360,7 @@ class Builder:
             page = Page(self, site + "index.html", "README.md", heading)
             intro = INSTALL_INTRO if site == "install/" else ""
             self.write(page, f"<h1>{heading}</h1>{intro}{page.render(lines, shift=-1)}")
+        self.markdown_page("docs/examples.md", "examples/index.html")
         self.manual()
         self.markdown_page("docs/showcases/README.md", "showcases/index.html")
         for p in self.showcases:
