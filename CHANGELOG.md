@@ -52,12 +52,11 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
-- Blocking studio, hands (#93): on a wrist ring too deep for its narrower side, level 0's collar cannot hold the
-  forearm's end over the wrist's range and nothing said so (`fit.closed` was written and read nowhere). The mesh is
-  unchanged; `buildHand` at level 0 now adds a `hand-wrist-open` correction (path `wrist`, `used` how far the ring
-  leaves the collar, in metres) only when the ring leaves it, and `generate()` passes it on. Measured on 2026-11-29:
-  1.21 mm on a 30/30/30 mm ring, 2.52 mm on 21/30/15; none on the 52 cases or the tests' bodies; on adults with the
-  fat all on the arms at `body_fat` 1, 66 of 162 female and 35 of 162 male bodies, by 0.01 to 0.22 mm.
+- Blocking studio, editor (#96): `__hg.setHands` with a mirror and the copied side left out threw in the panel
+  (`hands.left.grip_radius_m`), did not rebuild, and left every control that refreshes the sliders throwing; a side
+  with only a pose showed `NaN mm`, and a block with no mode or level sent no level 1 variant. The page now completes
+  a block from `__hg.setHands` or `&hands=` before it keeps it (`editor_hands.js`, tested in `test_hand_dna.mjs`);
+  the README describes `__hg`.
 - Blocking studio, hands (#81): a folded finger whose joints all reach their limits before its tip meets the palm (a
   pose object with a straight distal phalanx, the little finger spread away from the hand) was said to rest on the
   palm (`hand-folded`, `used` 3: the search's bound). It is now closed to its limits and said as `hand-joint-limit`,

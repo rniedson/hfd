@@ -43,6 +43,13 @@ Then go to <http://localhost:8766/blocking-studio/human-generator/index.html>.
 - **URL:** `?id=F_H05_C05` or `?id=F_A05_H05_C04`, `&mode=ages`, `&view=front|three_quarter|side|back|top`,
   `&pose=test|neutral`, `&pieces=1`, `&colliders=1`, `&panel=0`, `&cases=PAIR_`, `&hands=<Hand DNA JSON>`,
   `&handVariant=readable`.
+- **Script:** `window.__hg` drives the page from the console or a script: `set(dna, mode, view)`,
+  `setHands(block, variant)` (returns whether the generator accepted the block; a refused one is undone), `hands()`
+  (the options every character of the page is built with) and `characters`. A block from `setHands` or `&hands=` is
+  completed before it is kept ([`editor_hands.js`](editor_hands.js)): `mode`, `level` and `mirror` when left out as
+  the panel's defaults (`null`, `null`, `none`), `grip_radius_m` `null` on a side without one, and a mirror's copied
+  side, when left out, a copy of the source side. The hands built are the same; a block the generator refuses is not
+  completed.
 - **Three.js:** loaded from the jsDelivr CDN (`three@0.170.0`). No build step and no install.
 
 ## The DNA
