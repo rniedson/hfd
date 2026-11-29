@@ -7,6 +7,11 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Blocking studio, actor palette check (#199): `config/sais/palette_check.mjs` measures the smallest CIEDE2000
+  difference between palette colours, with normal vision and with simulated protanopia, deuteranopia and
+  tritanopia, and against the HYBRID segment colours, and fails under the palette's own thresholds; `--sheet` writes a
+  page of swatches. The palette (version 2) grows from six to twelve colours chosen by search, each with a name the
+  legend says ("turquoise", "plum"); version 1's yellow and green were one colour to a protanope.
 - Blocking studio, cues on the body (#198): identity bands (head, upper arms, wrists, thighs, ankles), the actor's
   number, large and bold on wide chest and back plates, a face band across the front of the head, a sternum mark, spine dots,
   and optional pivot markers on the surface. `stage/cues.js` builds them from each mannequin's triangles at rest and

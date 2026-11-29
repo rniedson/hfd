@@ -92,8 +92,32 @@ and is seen from the right fixed views (the face band and sternum from the front
 ## Actors and their identity
 
 Each actor has an identity of its own (SAIS, [#196](https://github.com/rniedson/hfd/issues/196)), not tied to where it
-stands or when the page loaded it: never Three.js's `Object3D.uuid`, which changes on every load. The colours and
-symbols come from [`config/sais/identity_v1.json`](../config/sais/identity_v1.json), handed out in order.
+stands or when the page loaded it: never Three.js's `Object3D.uuid`, which changes on every load. The colours, their
+names and the symbols come from [`config/sais/identity_v1.json`](../config/sais/identity_v1.json), handed out in order;
+the legend says each colour by its palette name ("turquoise", "plum"), not by its hue family. The palette is checked:
+
+```bash
+node blocking-studio/config/sais/palette_check.mjs                       # the smallest differences; fails under the thresholds
+node blocking-studio/config/sais/palette_check.mjs --sheet palette.html  # and a page of swatches as each vision sees them
+```
+
+Twelve colours, chosen by search ([#199](https://github.com/rniedson/hfd/issues/199)) so that any two stay apart in
+CIEDE2000 with normal vision and with simulated protanopia, deuteranopia and tritanopia (Machado et al. 2009), and stay
+away from the HYBRID segment colours; the earliest actors take the most distinct. Measured on 2026-11-29:
+
+| Between | Smallest difference | Threshold (`check` in the palette) |
+|---|---|---|
+| two colours, normal vision | 15.9 (rose and crimson) | 15 |
+| two colours, protanopia | 9.9 (indigo and purple) | 9 |
+| two colours, deuteranopia | 9.6 (brown and crimson) | 9 |
+| two colours, tritanopia | 10.8 (brown and crimson) | 9 |
+| a colour and an SMRS segment | 10.2 (crimson and THIGH_R) | 10 |
+
+The first six alone keep 27.7 with normal vision and 19.4 with the worst deficiency. Version 1, the PDF's six colours,
+had 1.7 between its yellow and its green for a protanope: one colour. Twelve is a trade: each colour more takes from
+the smallest difference (six could keep 30.9, fourteen only 14.3). From actor 13 the colours come round again, and the
+number on the plates tells the actors apart. A colour difference is measured on the flat colours; the stage's light
+and shadow change them on the body.
 
 ```bash
 node blocking-studio/stage/identify.mjs blocking-studio/stage/shots/window-point.json           # who is who

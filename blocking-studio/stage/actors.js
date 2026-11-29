@@ -19,17 +19,22 @@ export function validatePalette(p) {
   if (typeof p.actor_id !== 'string' || !/^[A-Z][A-Z0-9]*_$/.test(p.actor_id)) err('actor_id', 'a prefix such as ACTOR_');
   if (!Number.isInteger(p.number_digits) || p.number_digits < 1) err('number_digits', 'a whole number from 1');
   if (typeof p.default_group !== 'string' || !p.default_group) err('default_group', 'a name such as GROUP_A');
-  if (!Array.isArray(p.palette) || !p.palette.length) return [...errors, 'palette: a list of { color, symbol }'];
-  const colors = new Set(), symbols = new Set();
+  if (!Array.isArray(p.palette) || !p.palette.length) return [...errors, 'palette: a list of { color, name, symbol }'];
+  const colors = new Set(), symbols = new Set(), names = new Set();
   p.palette.forEach((e, i) => {
     if (!HEX.test(e.color || '')) err(`palette[${i}]`, 'color is #RRGGBB, upper case');
     if (typeof e.symbol !== 'string' || !e.symbol) err(`palette[${i}]`, 'a symbol');
+    if (typeof e.name !== 'string' || !/^[a-z][a-z ]*[a-z]$/.test(e.name)) err(`palette[${i}]`, 'name is the colour in plain lower-case words, as the legend says it');
+    else if (names.has(e.name)) err(`palette[${i}]`, `name ${e.name} is used twice: the legend could not tell the two apart`);
     if (colors.has(e.color)) err(`palette[${i}]`, `color ${e.color} is used twice`);
     if (symbols.has(e.symbol)) err(`palette[${i}]`, `symbol ${e.symbol} is used twice`);
-    colors.add(e.color); symbols.add(e.symbol);
+    colors.add(e.color); symbols.add(e.symbol); names.add(e.name);
   });
   return errors;
 }
+
+// The palette's colour names, for the legend: #RRGGBB → name.
+export const paletteNames = (p) => new Map((p && p.palette || []).map((e) => [e.color.toUpperCase(), e.name]));
 
 // The markings of actor number n (1, 2, …): colour and symbol walk the palette so that the first palette² actors
 // differ in both together; the number tells all of them apart.

@@ -101,5 +101,7 @@ jobs:
         run: node --test blocking-studio/stage/tests/test_cues_browser.mjs
       - name: SAIS actor identity tests (no dependencies)
         run: node --test blocking-studio/stage/tests/test_actors.mjs
+      - name: SAIS palette check (no dependencies)
+        run: node --test blocking-studio/config/sais/tests/test_color.mjs blocking-studio/config/sais/tests/test_palette.mjs
       - name: SMRS anatomy map tests (no dependencies)
         run: node --test blocking-studio/config/smrs/tests/test_smrs.mjs

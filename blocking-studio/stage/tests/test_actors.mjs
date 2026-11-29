@@ -86,13 +86,13 @@ test('removing an actor renumbers nobody, its id is not handed out again, and it
 });
 
 test('no two actors share a colour + symbol + number signature, even in a crowd', () => {
-  const s = identify(strip(crowd(40)), palette);
-  assert.equal(new Set(s.actors.map(sig)).size, 40);
-  const k = palette.palette.length;
+  const k = palette.palette.length, n = k * k + 4;
+  const s = identify(strip(crowd(n)), palette);
+  assert.equal(new Set(s.actors.map(sig)).size, n);
   const pairs = s.actors.slice(0, k * k).map((a) => `${a.identity.color} ${a.identity.symbol}`);
   assert.equal(new Set(pairs).size, k * k, 'the first palette² actors differ in colour and symbol together');
   assert.deepEqual(validateIdentities(s), []);
-  assert.deepEqual(markingsFor(palette, 7), { color: palette.palette[0].color, symbol: palette.palette[1].symbol, number: '07' });
+  assert.deepEqual(markingsFor(palette, k + 1), { color: palette.palette[0].color, symbol: palette.palette[1].symbol, number: String(k + 1).padStart(2, '0') });
 });
 
 test('a shot with a repeated id, number or signature is refused', () => {

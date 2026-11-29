@@ -59,7 +59,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { validateShot, channelAt, lerp, lerpVec, legend, posedBones } from './shot.js';
-import { identify, validatePalette, removeActor as dropActor, Resources } from './actors.js';
+import { identify, validatePalette, paletteNames, removeActor as dropActor, Resources } from './actors.js';
 import { loadMap, segmentOfBone, resolveId } from '../config/smrs/smrs.js';
 import { MODES, pickMode } from './modes.js';
 import { Painter, remember } from './paint.js';
@@ -229,7 +229,7 @@ function setViewMode(m) {
   const next = pickMode(m, shot);
   painter.paint(built.actors.map((x) => ({ id: x.a.id, identityColor: x.a.identity.color, meshes: x.meshes })), next);
   for (const x of built.actors) x.cues.setMode(next, markers);
-  mode = next; stage.mode = next; stage.markers = markers; stage.legend = legend(shot, next);
+  mode = next; stage.mode = next; stage.markers = markers; stage.legend = legend(shot, next, paletteNames(sais));
   if (!RENDER && $('mode')) { $('mode').value = next; $('markers').checked = markers; describeLegend(); }
   return next;
 }
@@ -314,7 +314,7 @@ function removeActor(id) {
   const [act] = built.actors.splice(i, 1);
   built.root.remove(act.group);
   const freed = built.resources.release(id) + painter.release(id);
-  shot = dropActor(shot, id); stage.shot = shot; stage.legend = legend(shot, mode);
+  shot = dropActor(shot, id); stage.shot = shot; stage.legend = legend(shot, mode, paletteNames(sais));
   return freed;
 }
 

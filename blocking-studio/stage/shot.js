@@ -167,11 +167,12 @@ const SHAPE_WORD = { box: 'box', cylinder: 'cylinder', sphere: 'ball' };
 
 // The legend of the shot: one line per object that says what it stands for. A prompt quotes it, so the model reads
 // each coloured block as the real thing and never copies the block.
-// In a view mode other than NEUTRAL the actors' lines say the colours that mode paints.
-export function legend(shot, mode = 'NEUTRAL') {
+// In a view mode other than NEUTRAL the actors' lines say the colours that mode paints. names (actors.js paletteNames):
+// the palette's own name for an identity colour, which tells twelve colours apart where a hue family cannot.
+export function legend(shot, mode = 'NEUTRAL', names = null) {
   const lines = [];
   const actorWords = (a) => {
-    const own = a.identity ? colorName(a.identity.color) : null;
+    const own = a.identity ? (names && names.get(a.identity.color.toUpperCase())) || colorName(a.identity.color) : null;
     // in IDENTITY and HYBRID the body carries its plates (the number) and its bands: the legend names them
     const tag = a.identity ? ` (${a.id || 'no id'}: number ${a.identity.number} on chest and back, ${own} bands)` : a.id ? ` (${a.id})` : '';
     if (mode === 'IDENTITY' && own) return `${own} mannequin "${a.name}"${tag}`;
