@@ -136,6 +136,9 @@ async function build(s) {
       if (n.isMesh) {
         const glbName = n.material && n.material.name;   // "gray" or "joint": the view modes need it
         solid(n); n.material = resources.hold(a.id, material(a.color, '#a9adb2')); n.material.flatShading = true;
+        // a body is a skinned mesh: Three.js culls it by a bounding sphere computed once, in the pose of that moment, and
+        // skips its skeleton when culled; after a cut that takes the actor far away it drew the old bones, a ghost
+        n.frustumCulled = false;
         meshes.push(remember(n, glbName));
       }
       if (n.isBone) { bones.set(n.name, n); rest.set(n.name, n.quaternion.clone()); n.userData = { actorId: a.id, partId: segmentOfBone(smrs, n.name) ?? null }; }

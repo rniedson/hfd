@@ -87,7 +87,8 @@ file in `shots/` is valid; `tests/test_actors.mjs` checks the identities and `te
 `tests/test_modes_browser.mjs` takes a round trip through the four modes and checks that no transform, bone or camera
 value moved, that NEUTRAL comes back with its very materials and the same pixels, and that nothing a mode made is left;
 `tests/test_cues_browser.mjs` checks that every cue hangs from a bone and follows it, shows only in IDENTITY and HYBRID,
-and is seen from the right fixed views (the face band and sternum from the front, the spine dots from behind). The page and the render refuse a shot with problems and name each one.
+and is seen from the right fixed views (the face band and sternum from the front, the spine dots from behind);
+`tests/test_render_browser.mjs` checks that a frame after a cut has the same pixels whatever frame came before it. The page and the render refuse a shot with problems and name each one.
 
 ## Actors and their identity
 

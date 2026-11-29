@@ -1,0 +1,110 @@
+{
+ "format": "blocking-shot/1",
+ "name": "cut-away",
+ "about": "Test fixture: an actor stands in front of the camera; at 1 s a cut takes it 40 m away down the street and a cut of the camera looks along it, so the old place and the new one are both in view. Nothing of the actor may stay at its old place.",
+ "fps": 24,
+ "duration": 2,
+ "size": [
+  320,
+  180
+ ],
+ "set": [
+  {
+   "name": "floor",
+   "shape": "box",
+   "size": [
+    100,
+    0.1,
+    20
+   ],
+   "at": [
+    0,
+    -0.05,
+    0
+   ],
+   "color": "#c9c6bf"
+  }
+ ],
+ "actors": [
+  {
+   "name": "woman",
+   "id": "ACTOR_01",
+   "group": "GROUP_A",
+   "anatomy": "HUMANOID_V1",
+   "identity": {
+    "color": "#FFDD00",
+    "symbol": "circle",
+    "number": "01"
+   },
+   "glb": "../assets/characters/mannequin-female/mannequin-female.glb",
+   "color": "#c0392b",
+   "means": "a woman",
+   "keys": [
+    {
+     "t": 0,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "yaw": 0,
+     "pose": {
+      "UpperArm_R": [
+       -80,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "t": 1,
+     "at": [
+      -40,
+      0,
+      0
+     ],
+     "yaw": 90,
+     "pose": {
+      "UpperArm_R": [
+       0,
+       0,
+       0
+      ]
+     },
+     "cut": true
+    }
+   ]
+  }
+ ],
+ "camera": [
+  {
+   "t": 0,
+   "at": [
+    0,
+    1.4,
+    4
+   ],
+   "look": [
+    0,
+    1,
+    0
+   ],
+   "lens": 35
+  },
+  {
+   "t": 1,
+   "at": [
+    12,
+    3,
+    3
+   ],
+   "look": [
+    -20,
+    0.5,
+    0
+   ],
+   "lens": 28,
+   "cut": true
+  }
+ ]
+}

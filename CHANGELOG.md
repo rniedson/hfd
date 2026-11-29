@@ -107,6 +107,11 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Blocking studio, render: after a cut that took an actor far away while the camera cut to a view of both places, the
+  stage drew the actor's body where it had been, in its old pose, a ghost; a frame depended on the frame drawn before
+  it. Three.js culls a skinned mesh by a bounding sphere computed once and then skips its skeleton. The bodies are no
+  longer culled. `stage/tests/test_render_browser.mjs`, in CI, renders a frame after a cut on a fresh page and after
+  the frame before the cut, on the fixture `tests/fixtures/cut-away.json`, and wants the same pixels.
 - Blocking studio, hands (#188): with the hand's controls at their ends (`size` 0, `palm_width` 1, `finger_length` 0,
   `finger_thickness` 1) on a baby, level 1 'readable' drew its index into the palm in a fist, where level 0 is clear:
   0.92 mm on HP04 at 6 months (a `hand-collision`, the character not solved), on HP05, HP14 and HP15 too (up to
