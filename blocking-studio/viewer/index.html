@@ -44,6 +44,7 @@
       <button data-view="side">Side</button>
       <button data-view="back">Back</button>
     </div>
+    <div><label for="mode">View mode</label> <select id="mode" style="width:auto" title="How the mannequin looks; its pose stays"></select></div>
     <div id="clips"></div>
     <div id="bones"></div>
   </div>
@@ -52,10 +53,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { loadMap } from '../config/smrs/smrs.js';
+import { MODES, pickMode } from '../stage/modes.js';
+import { Painter, remember } from '../stage/paint.js';
 
 // ?glb=<path> loads another file; the default is the approved mannequin
 const params = new URLSearchParams(location.search);
 const url = params.get('glb') || '../assets/characters/mannequin/mannequin.glb';
+// ?mode=NEUTRAL|IDENTITY|ANATOMY|HYBRID: the view modes of the stage (#197); IDENTITY and HYBRID use the first actor colour
+const readJson = (u) => fetch(u, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(`${u}: HTTP ${r.status}`); return r.json(); });
+const smrsReady = readJson('../config/smrs/humanoid_v1.json').then(loadMap);
+const saisReady = readJson('../config/sais/identity_v1.json');
+const bodyMeshes = []; let painter = null, identityColor = null;
 const view = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -83,7 +92,9 @@ new GLTFLoader().load(url, (gltf) => {
       meshes++; if (o.isSkinnedMesh) skinned++;
       o.castShadow = true;
       const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+      const glbName = o.material && o.material.name;   // "gray" or "joint": the view modes need it
       o.material = new THREE.MeshStandardMaterial({ color: 0xa9adb2, roughness: 0.6, flatShading: true });
+      if (o.isSkinnedMesh) bodyMeshes.push(remember(o, glbName));
     }
     if (o.isBone) { bones.push(o); rest.set(o, o.quaternion.clone()); }
   });
@@ -105,9 +116,21 @@ new GLTFLoader().load(url, (gltf) => {
     });
   }
   buildBonePanel();
-  window.__mannequin = { ready: true, url, tris: Math.round(tris), meshes, skinned, bones: bones.map(b => b.name), clips: gltf.animations.map(c => c.name), height: h };
+  Promise.all([smrsReady, saisReady]).then(([smrs, sais]) => {
+    painter = new Painter(smrs); identityColor = sais.palette[0].color;
+    const sel = document.getElementById('mode');
+    sel.replaceChildren(...MODES.map((m) => Object.assign(document.createElement('option'), { value: m, textContent: m })));
+    sel.onchange = () => setViewMode(sel.value);
+    setViewMode(pickMode(params.get('mode'), null));
+  }).catch((e) => { document.getElementById('info').textContent += `\nview modes unavailable: ${e.message || e}`; });
+  window.__mannequin = { ready: true, setViewMode: (m) => setViewMode(m), url, tris: Math.round(tris), meshes, skinned, bones: bones.map(b => b.name), clips: gltf.animations.map(c => c.name), height: h };
 }, undefined, (err) => { document.getElementById('info').textContent = 'could not load ' + url + '\n' + err; window.__mannequin = { ready: true, error: String(err) }; });
 
+function setViewMode(m) {
+  const mode = painter.paint([{ id: 'ACTOR_01', identityColor, meshes: bodyMeshes }], pickMode(m, null));
+  document.getElementById('mode').value = mode; window.__mannequin.mode = mode;
+  return mode;
+}
 function buildBonePanel() {
   const host = document.getElementById('bones');
   bones.forEach((b) => {

@@ -89,6 +89,12 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Shot file tests (no dependencies)
         run: node --test blocking-studio/stage/tests/test_shot.mjs
+      - name: View mode tests (no dependencies)
+        run: node --test blocking-studio/stage/tests/test_modes.mjs
+      - name: View modes in a headless browser (Chrome on the runner, SwiftShader)
+        env:
+          CI: "1"
+        run: node --test blocking-studio/stage/tests/test_modes_browser.mjs
       - name: SAIS actor identity tests (no dependencies)
         run: node --test blocking-studio/stage/tests/test_actors.mjs
       - name: SMRS anatomy map tests (no dependencies)

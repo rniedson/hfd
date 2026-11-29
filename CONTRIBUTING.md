@@ -59,14 +59,17 @@ node --expose-gc --test tests/test_hands.mjs                       # the hands
 node tools/fit_hand_poses.mjs --check                              # hands/fit.js is what the fit tool writes
 cd ../.. && node --test blocking-studio/stage/tests/test_shot.mjs   # the stage's shot files (Node 22 or later)
 node --test blocking-studio/stage/tests/test_actors.mjs              # the actors' identities, SAIS (Node 22 or later)
+node --test blocking-studio/stage/tests/test_modes.mjs               # the view modes (Node 22 or later)
+node --test blocking-studio/stage/tests/test_modes_browser.mjs       # the view modes in Chrome (skipped without one)
 node --test blocking-studio/config/smrs/tests/test_smrs.mjs         # the SMRS anatomy map (Node 22 or later)
 ```
 
 CI runs them on every pull request and on every push to `main`, with PyYAML installed so that the frontmatter is read
 as real YAML (`check_repo.py --require-yaml`). Without PyYAML, the local check reads it by pattern and says so. The
-last eight lines need Node: the first five only matter for a change under `blocking-studio/human-generator/`, the
-sixth and seventh for a change under `blocking-studio/stage/` or `blocking-studio/config/sais/`, the last one for a
-change to the SMRS map, its resolver, the mannequins or the generator. `--expose-gc` is not
+last ten lines need Node: the first five only matter for a change under `blocking-studio/human-generator/`, the
+next four for a change under `blocking-studio/stage/`, `blocking-studio/viewer/` or `blocking-studio/config/`, the
+last one for a change to the SMRS map, its resolver, the mannequins or the generator. The browser test also needs
+Chrome or Chromium and the network (Three.js comes from a CDN); it is skipped when no browser is found. `--expose-gc` is not
 optional there: without it the heap test of `test_generator.mjs` does not run and is reported as skipped.
 
 ## Rules for changes

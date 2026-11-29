@@ -47,7 +47,8 @@ It serves the repository on this machine only, opens a headless Chrome with a ne
 for each frame at its exact time, and closes both. Out: `frames/`, `shot.mp4` (H.264 at the shot's fps),
 `legend.txt` and `report.json` (frames, seconds taken, the GPU). It needs Node 22 or newer, Chrome or Chromium, and
 ffmpeg for the MP4; Three.js comes from the jsDelivr CDN, as in the viewer. `--swiftshader` draws on the CPU, for the
-same pixels on any machine. On an Apple M3 Pro, the 144 frames of the example took 2.6 s.
+same pixels on any machine. On an Apple M3 Pro, the 144 frames of the example took 2.6 s. `--mode` picks the
+[view mode](#view-modes); `report.json` records it.
 
 ## The shot file
 
@@ -72,6 +73,7 @@ same pixels on any machine. On an Apple M3 Pro, the 144 frames of the example to
 | units | metres; `y` is up; a mannequin faces `+z` at `yaw` 0, and `+x` is its left |
 | `set` | boxes, cylinders and spheres: `size` is the full width, height and depth; `at` is the centre; `rot` in degrees; optional `keys` with `at` and `rot` to move them |
 | `actors` | a mannequin from a GLB; each key may give `at` (the point between the feet), `yaw` and `pose` |
+| `view` | the [view mode](#view-modes) it renders in by default: `NEUTRAL`, `IDENTITY`, `ANATOMY` or `HYBRID` |
 | an actor's identity | `id` (`ACTOR_01`, written once and never changed or reused), `group` (`GROUP_A`), `identity` (`color`, `symbol`, `number`: the colour + symbol + number signature is unique in the shot) and `anatomy` (`HUMANOID_V1`, the [SMRS map](../config/smrs/README.md) its parts are named by). See [Actors and their identity](#actors-and-their-identity) |
 | `pose` | per bone, `[x, y, z]` in degrees, the same numbers as the viewer's sliders, so a pose found there is copied here |
 | `props` | a block that follows a bone (a phone in a hand, headphones on a head); `offset` is from the bone at rest, in the actor's own axes |
@@ -80,7 +82,9 @@ same pixels on any machine. On an Apple M3 Pro, the 144 frames of the example to
 | `means` | what the block stands for in the real shot; it makes the legend a prompt quotes |
 
 `node --test blocking-studio/stage/tests/test_shot.mjs` checks the format, the keys and the legend, and that every
-file in `shots/` is valid; `tests/test_actors.mjs` checks the identities. The page and the render refuse a shot with problems and name each one.
+file in `shots/` is valid; `tests/test_actors.mjs` checks the identities and `tests/test_modes.mjs` the view modes. In a browser,
+`tests/test_modes_browser.mjs` takes a round trip through the four modes and checks that no transform, bone or camera
+value moved, that NEUTRAL comes back with its very materials and the same pixels, and that nothing a mode made is left. The page and the render refuse a shot with problems and name each one.
 
 ## Actors and their identity
 
@@ -109,6 +113,25 @@ On the page, by identity:
 
 Each bone carries `userData = { actorId, partId }` and each actor's group `{ actorId, groupId }`. The colours on screen
 do not change yet: the view modes that paint by identity or by anatomy are [#197](https://github.com/rniedson/hfd/issues/197).
+
+## View modes
+
+The same actors, the same pose and the same camera, in four looks ([#197](https://github.com/rniedson/hfd/issues/197)).
+A mode changes materials only; switching never moves a block, a bone or the camera, and that is tested.
+
+| Mode | The actors are painted | For |
+|---|---|---|
+| `NEUTRAL` | as the stage builds them: the shot's `color`, else gray. The default | the reference when control colours are not wanted |
+| `IDENTITY` | each in its own SAIS colour (`identity.color`), blocks and joints | groups, wide shots |
+| `ANATOMY` | each vertex in its [SMRS](../config/smrs/README.md) segment's colour, warm on the right, cool on the left; joints in the joints' gray | one actor in a complex action |
+| `HYBRID` | as ANATOMY, with the joints in the actor's colour | contact, partial occlusion |
+
+Pick it with the shot's `"view"` field, `render_shot.mjs --mode`, `?mode=` in the page's address, or the selector in
+the panel; on the page, `stage.setViewMode('ANATOMY')`. The legend follows the mode, so a prompt quotes the colours
+that are on screen. NEUTRAL wears back the very material objects it was built with; what the other modes make is
+disposed of on the next change and when an actor is removed. The [viewer](../viewer/index.html) has the same selector
+for its one mannequin. The bands, symbols and front and back marks are
+[#198](https://github.com/rniedson/hfd/issues/198).
 
 ## Not yet
 
