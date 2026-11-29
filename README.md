@@ -60,9 +60,10 @@ A 10 s fight made this way: four stills to choose the look (0.48 credits), a dra
 
 Requirements: Claude Code and/or Codex, Python 3.9+. For generation, a Higgsfield account.
 
-**1. Install the skill** where you will use it. `install.sh` links `higgsfield-director/` into the agent's skills
-folder, asks when both agents are installed, never overwrites, and prints how to remove the link (`--dry-run` shows
-what it would do).
+**1. Install the skill** where you will use it. `install.sh` links `higgsfield-director/` into the project's skills
+folder (`.claude/skills/` or `.agents/skills/`), so it loads only in that project; every session gets it only with
+`--scope user`. It asks when both agents are installed, never overwrites, and prints how to remove the link
+(`--dry-run` shows what it would do).
 
 ```bash
 git clone https://github.com/rniedson/hfd.git
@@ -71,10 +72,11 @@ cd /path/to/your/project
 "$H/install.sh"
 ```
 
-Or as a plugin (use the plugin or the link, not both):
+Or as a plugin (use the plugin or the link, not both). Claude Code's, for this project; Codex's loads in every
+Codex session:
 
 ```bash
-claude plugin marketplace add rniedson/hfd && claude plugin install higgsfield-director@hfd
+claude plugin marketplace add rniedson/hfd --scope project && claude plugin install higgsfield-director@hfd --scope project
 codex plugin marketplace add rniedson/hfd && codex plugin add higgsfield-director@hfd
 ```
 
