@@ -60,6 +60,13 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
+- Both READMEs are shorter (from about 780 lines to about 130): what the skill does, why, how to install it, what is
+  in the repository, and the disclaimer. The rest moved, word for word, to where it belongs: the five examples to
+  `docs/examples.md` (the site's Examples page now comes from there), the quality and security results to
+  `docs/quality.md`, "Scope and coexistence" to `higgsfield-director/README.md`, and the file tree to
+  `docs/README.md`. What already lived elsewhere left the README only: the `hfd.py` reference
+  (`scripts/README.md`), choosing a model (`references/models.md`), the token measurement (its showcase), what
+  changed in 6.0 and v5 (this changelog, `docs/RC3-EVALUATION.md`) and the roadmap (the issues).
 - The repository is now `rniedson/hfd` (it was `rniedson/higgsfield-director-pro-skill`), named after `hfd.py`. GitHub
   redirects the old address, including `git clone`, `fetch` and `push`; the links in the repository use the new one.
   A clone made with the new address is a folder named `hfd`, so the install commands in both READMEs now use
