@@ -76,6 +76,12 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
+- Blocking studio, hands (#165, the maintainer's decision): level 0's wrist collar stands out of the palm wherever the
+  forearm's end ring does, and the connector's header in `hands/mesh0.js` and the README's limits now say so, where
+  the header said its upper end was inside the palm. The mesh is unchanged. Measured on 2026-11-29: inside on the
+  tests' four bodies; on 12 of the 52 cases the upper ring's back edge stands out, by 0.06 to 4.27 mm (EXT_M_H01_C10,
+  0.029 of the hand's length), and on 4 of them its palm-side ulnar corner too, by up to 2.45 mm. A test holds it
+  under 0.030 of the hand's length (a regression bound) and those three vertices.
 - Blocking studio, hands (#76, the maintainer's decision): the README's limits say what the drawn-shell check cannot
   see, a digit drawn under the palm's surface for most of its length, with the numbers measured on #76.
 - Blocking studio, hands (#141, the maintainer's decision on #52): level 1's default hand variant is `readable`

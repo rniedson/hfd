@@ -384,7 +384,14 @@ level 2); `handVariant` at a level other than 1, or a variant that does not exis
   axes in the body (`fingers`, `palm`, `thumb`) and both rings in the bind pose.
 - **Wrist flexion and deviation** (about the hand's X, and about the palm's normal toward the little finger): level 0's
   connector keeps the forearm's end inside the hand from -70 to +70 degrees of flexion and -20 to +30 of deviation
-  (tested on four bodies, and on a character through the interface above); 'readable' to within 0.006 of the hand's
+  (tested on four bodies, on the 52 cases, and on a character through the interface above) where the ring is not too
+  deep for its narrower side. On a ring that is, the widest collar it makes cannot hold the forearm's end, the mesh is
+  left as fitted, and the hand says how far the ring leaves it: `hand-wrist-open`, `used` in metres (#93). Measured
+  on 2026-11-29: never on the 52 cases (their largest w/f is 0.759) or the tests' four bodies; on adults with the fat
+  all on the arms at `body_fat` 1, on 66 of 162 female and 35 of 162 male bodies, by 0.01 to 0.22 mm (5 female and
+  no male bodies at 0.9, none at 0.8); on rings given to `buildHand`, 1.21 mm on 30/30/30 and 2.52 mm on 21/30/15
+  (w/f/b in mm, the reference hand's length). The collar itself stands out of the palm on broad builds (the limits
+  below, #165). 'readable' to within 0.006 of the hand's
   length. 'budget' leaves a gap at the ends of the range, which its one vertex under the ring cannot close: the tests
   hold it under 0.047 of the hand's length and under 0.29 of the ring's half-size toward the thumb (`f`), nothing at
   the neutral wrist. Measured on 2026-11-28 on the tests' four bodies: 0.279 to 0.285 `f`, at the full ulnar deviation
@@ -411,13 +418,14 @@ The hands' corrections join `corrections` with rules named `hand-*` and the chan
 `hands.right.<path>`: `hand-thumb`, `hand-folded`, `hand-palm-clearance`, `hand-finger-spread`, `hand-grip`,
 `hand-grip-ignored`, `hand-control`, `hand-control-ignored`, `hand-joint-limit`, `hand-collision-margin` (the solver
 moved or stopped something, or did not use what was given, and says what), `hand-contact-missed` (a contact the mesh
-cannot meet, below), and `hand-collision`: an overlap inside a hand that the hand's solver could not clear, which makes
-`solved` false. A joint limit is not a failure. `hand-folded` is said only for a folded finger whose tip rests on the
-palm: closed onto it, or, when the finger is already in the palm at its fold (a small child's little finger), opened to
-the last curl clear of it below the fold (`used` under 1). One whose joints all reach their limits first is closed to
+cannot meet, below), `hand-wrist-open` (level 0: the forearm's end ring leaves the wrist connector somewhere in the
+wrist's range, channel `hands.<side>.wrist`, `used` how far in metres; see the wrist interface; `solved` stays as it is:
+a gap, not an overlap), and `hand-collision`: an overlap inside a hand that the hand's solver could not clear, which
+makes `solved` false. A joint limit is not a failure. `hand-folded` is said only for a folded finger whose tip rests on
+the palm: closed onto it, or, when the finger is already in the palm at its fold (a small child's little finger), opened
+to the last curl clear of it below the fold (`used` under 1). One whose joints all reach their limits first is closed to
 them and said as `hand-joint-limit`, with the factor in `used`. Where the library's fit moves a pose's thumb (HP01's,
-for one), that is said in the side's `diagnostics`, not as a correction: a default character has no `hand-*`
-correction.
+for one), that is said in the side's `diagnostics`, not as a correction: a default character has no `hand-*` correction.
 
 ### How the hands are built on a body
 
@@ -455,6 +463,22 @@ shorter, thicker fingers, eased to the adult's by 14 years), and age is not frai
   surface past half way along it in 283 pairs, up to 11.02 mm (level 2, HP16, the thumb under the palm for 0.85 of its
   length). Collisions are kept out by level 0's pieces, which the solver tests exactly; the drawn shells are a second
   look, not the guarantee. The maintainer's decision on #76.
+- **Level 0's wrist collar stands out of the palm.** Its upper end is fitted to the forearm's end ring, not to the
+  palm, and that ring itself leaves the palm above the pivot as the wrist turns (0.20 to 0.68 mm on the tests' four
+  bodies, 1.28 mm on the case EXT_M_H01_C10), so the collar stands out of the palm wherever the ring does. On the
+  tests' bodies that is below the collar's upper ring, which stays inside the palm. On broad builds the upper ring
+  stands out too: measured on 2026-11-29 on the 52 cases, its back edge on 12 of them, by 0.06 to 4.27 mm
+  (EXT_M_H01_C10, 0.029 of the hand's length), and its palm-side ulnar corner on 4, by up to 2.45 mm. Fitting the
+  collar to what the palm does not hold leaves the worst at 4.27 mm, and moving the corners in alone makes the collar
+  non-convex: the maintainer accepted it (#165). The test "the wrist: level 0's collar stands out of the palm only at
+  ..." holds it under 0.030 of the hand's length, a regression bound.
+- **A folded finger whose middle phalanx goes into the palm.** A short, thick finger may be in the palm at every curl
+  of its fold: HP04's or HP23's little finger with `finger_length` 0 on a newborn and on a child of 12 months, where
+  the drawn middle phalanx and the drawn palm overlap from about a quarter of the fold on. Such a finger rests its
+  distal phalanx on the palm anyway, the middle phalanx's overlap allowed up to 1.3 mm on the reference hand, scaled
+  with the hand (a proposal, `FOLDED_OVERLAP_MAX`), and said: `hand-folded-overlap`, with the depth in `used`.
+  Measured on 2026-11-29: 1.24 mm on the newborn (x0.921 of the fold) and 0.31 mm at 12 months (x0.934), on the
+  reference hand's scale. The 24 poses on the tests' four bodies need none of it. The operator's decision on #151.
 - **The cost**, as the CPU test of `tests/test_generator.mjs` prints it (100 characters of the adult grid; `node
   --expose-gc --test --test-name-pattern="performance" tests/test_generator.mjs`), in ms a character:
 
@@ -482,7 +506,7 @@ shorter, thicker fingers, eased to the adult's by 14 years), and age is not frai
 | `hands/fit.js` | written by `tools/fit_hand_poses.mjs` from the poses and the mesh; `--check` says whether it is up to date |
 | legibility of the levels | not measured: looked at on the sheets (`tools/hand_sheets.mjs`) |
 | the 24 poses' angles | the maintainer's data ("experimental" in its own words) |
-| the hand's proportions, the age, sex and fat factors, the joint limits, the thumb's mapping, the grip objects' sizes, the controls' 15%, the contact tolerance, the caches' bounds | proposals of the hand rig (`hands/rig.js`), not measured |
+| the hand's proportions, the age, sex and fat factors, the joint limits, the thumb's mapping, the grip objects' sizes, the controls' 15%, the contact tolerance, the folded overlap allowed, the caches' bounds | proposals of the hand rig (`hands/rig.js`), not measured |
 | the hand's length and wrist ring | the body's own (this generator) |
 | the tolerances of the jump test, the bounds of the continuity test, the bounds of the wrist gaps | regression bounds of the tests: what was measured when each was written, rounded up |
 
