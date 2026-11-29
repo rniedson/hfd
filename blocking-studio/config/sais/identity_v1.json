@@ -1,0 +1,18 @@
+{
+  "schema": "sais/1",
+  "id": "IDENTITY_V1",
+  "version": 1,
+  "about": "The Semantic Actor Identification System's starting palette: each actor's colour and symbol, in the order they are handed out. Test proposals from the milestone's PDF (page 04 / SAIS), not a Seedance standard (#196).",
+  "actor_id": "ACTOR_",
+  "number_digits": 2,
+  "default_group": "GROUP_A",
+  "palette": [
+    { "color": "#EFC52E", "symbol": "circle" },
+    { "color": "#36D4B0", "symbol": "square" },
+    { "color": "#DA60D6", "symbol": "triangle" },
+    { "color": "#F28B35", "symbol": "diamond" },
+    { "color": "#6954DC", "symbol": "cross" },
+    { "color": "#9BCD3D", "symbol": "hexagon" }
+  ],
+  "beyond_palette": "Actor n takes colour (n-1) mod 6 and symbol ((n-1) + floor((n-1)/6)) mod 6, so the first 36 actors all differ in colour and symbol together, and the number tells every actor apart."
+}

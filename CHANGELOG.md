@@ -7,6 +7,13 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Blocking studio, actors' identities (SAIS, #196): a shot's actor may carry an `id` (written once, never changed or
+  reused), a `group`, `identity` markings (colour, symbol, number; the signature is unique in the shot) and an
+  `anatomy`. `config/sais/identity_v1.json` holds the PDF's starting palette (six colours, six symbols).
+  `stage/actors.js` identifies, duplicates and removes actors without renumbering anyone; `stage/identify.mjs --write`
+  keeps the ids in the file without reformatting it. The stage answers `getActor`, `getPart` (by SMRS segment or
+  alias) and `removeActor`, which disposes of what it made for that actor; reloading a shot now disposes of the old
+  one's materials and geometries. Tests in CI; the rendered frame is byte-identical to before.
 - Blocking studio, SMRS anatomy map (#195): `blocking-studio/config/smrs/humanoid_v1.json` is the only place the
   segment IDs, the bones that move them and their colours live (schema `smrs/1`), with the shoulder as an alias of the
   upper arm, the joints as a colour and the bones that carry no segment. `smrs.js` resolves a bone, a generated piece

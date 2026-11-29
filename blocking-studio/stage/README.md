@@ -72,6 +72,7 @@ same pixels on any machine. On an Apple M3 Pro, the 144 frames of the example to
 | units | metres; `y` is up; a mannequin faces `+z` at `yaw` 0, and `+x` is its left |
 | `set` | boxes, cylinders and spheres: `size` is the full width, height and depth; `at` is the centre; `rot` in degrees; optional `keys` with `at` and `rot` to move them |
 | `actors` | a mannequin from a GLB; each key may give `at` (the point between the feet), `yaw` and `pose` |
+| an actor's identity | `id` (`ACTOR_01`, written once and never changed or reused), `group` (`GROUP_A`), `identity` (`color`, `symbol`, `number`: the colour + symbol + number signature is unique in the shot) and `anatomy` (`HUMANOID_V1`, the [SMRS map](../config/smrs/README.md) its parts are named by). See [Actors and their identity](#actors-and-their-identity) |
 | `pose` | per bone, `[x, y, z]` in degrees, the same numbers as the viewer's sliders, so a pose found there is copied here |
 | `props` | a block that follows a bone (a phone in a hand, headphones on a head); `offset` is from the bone at rest, in the actor's own axes |
 | `camera` | keys with `at`, `look` (the point it aims at) and `lens` in mm on a full-frame sensor |
@@ -79,7 +80,35 @@ same pixels on any machine. On an Apple M3 Pro, the 144 frames of the example to
 | `means` | what the block stands for in the real shot; it makes the legend a prompt quotes |
 
 `node --test blocking-studio/stage/tests/test_shot.mjs` checks the format, the keys and the legend, and that every
-file in `shots/` is valid. The page and the render refuse a shot with problems and name each one.
+file in `shots/` is valid; `tests/test_actors.mjs` checks the identities. The page and the render refuse a shot with problems and name each one.
+
+## Actors and their identity
+
+Each actor has an identity of its own (SAIS, [#196](https://github.com/rniedson/hfd/issues/196)), not tied to where it
+stands or when the page loaded it: never Three.js's `Object3D.uuid`, which changes on every load. The colours and
+symbols come from [`config/sais/identity_v1.json`](../config/sais/identity_v1.json), handed out in order.
+
+```bash
+node blocking-studio/stage/identify.mjs blocking-studio/stage/shots/window-point.json           # who is who
+node blocking-studio/stage/identify.mjs blocking-studio/stage/shots/window-point.json --write   # keep it in the file
+```
+
+`--write` gives the actors that have none an id, a group, markings and an anatomy, after each one's `"name"` line,
+without reformatting the file; an id already there never changes. A new actor takes the next number above every number
+in the file, so removing an actor renumbers nobody. The stage gives an actor without an id one in memory and says so in
+its panel: that id lasts until the next load. `actors.js` also duplicates an actor (a new id and markings; its props
+get new names) and removes one, as pure functions on the shot.
+
+On the page, by identity:
+
+| Call | Returns |
+|---|---|
+| `stage.getActor('ACTOR_01')` | name, group, identity, anatomy, world position and rotation, and how many resources the stage made for it |
+| `stage.getPart('ACTOR_01', 'HAND_R')` | the SMRS segment (an alias such as `SHOULDER_L` resolves to its segment) and the bones that move it, local and world |
+| `stage.removeActor('ACTOR_01')` | takes it off the stage and disposes of the materials and geometries made for it; the others keep their ids |
+
+Each bone carries `userData = { actorId, partId }` and each actor's group `{ actorId, groupId }`. The colours on screen
+do not change yet: the view modes that paint by identity or by anatomy are [#197](https://github.com/rniedson/hfd/issues/197).
 
 ## Not yet
 
