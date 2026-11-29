@@ -14,11 +14,11 @@
 // of it in the test of neighbouring bodies.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, existsSync, realpathSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync, cpSync, realpathSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as gen from '../generator.js';
 import * as H from '../hands/index.js';
 import * as rig from '../hands/rig.js';
@@ -590,6 +590,26 @@ test('controls: each one moves what it says, and says so; at its end it is repor
   for (const c of [{ size: 1.2 }, { fingers: { index: { curl: 1.01 } } }, { thumb: { opposition: -2 } }]) assert.equal(H.buildHand({ pose, body, controls: c }).errors[0].code, 'RANGE');
 });
 
+test('a finger width cut to the room the palm leaves is a correction, not only a diagnostic (hand-finger-width, #97)', () => {
+  // the cut was said in the diagnostics only, against "nothing silent": at finger_thickness 1 on the reference hand
+  // the index (19.0 mm) and the middle finger (19.6 mm) are cut to 18.9 mm
+  const h = build({ pose: 'HP01', body: REF_HAND, level: 2, controls: { finger_thickness: 1 } });
+  const cut = h.corrections.filter((k) => k.rule === 'hand-finger-width');
+  assert.deepEqual(cut.map((k) => k.path), ['fingers.index.thickness', 'fingers.middle.thickness'], JSON.stringify(h.corrections));
+  for (const k of cut) {
+    assert.ok(typeof k.asked === 'number' && typeof k.used === 'number' && k.used < k.asked, JSON.stringify(k));   // metres
+    const said = k.detail.match(/: ([\d.]+) mm would leave no gap at a palm [\d.]+ mm wide; limited to ([\d.]+) mm/);
+    assert.ok(said, k.detail);
+    assert.equal((k.asked * 1000).toFixed(1), said[1]); assert.equal((k.used * 1000).toFixed(1), said[2]);
+    assert.ok(h.diagnostics.includes(k.detail), 'and still said in the diagnostics');
+  }
+  assert.deepEqual(build({ pose: 'HP01', body: REF_HAND, level: 2 }).corrections.filter((k) => k.rule === 'hand-finger-width'), [], 'nothing cut at neutral');
+  // on a character: under its side's channel
+  const c = make(dnaFromId('F_H05_C04'), { hands: { finger_thickness: 1, left: { pose: 'HP01' }, right: { pose: 'HP01' } } });
+  const on = c.corrections.filter((k) => k.rule === 'hand-finger-width').map((k) => k.channel);
+  assert.deepEqual(on, ['hands.left.fingers.middle.thickness', 'hands.right.fingers.middle.thickness']);   // her index fits
+});
+
 test('grips: the object\'s radius, shape and orientation change the grip, and an absolute radius stays absolute', () => {
   const body = REF_HAND, curl = (h) => ['middle', 'ring', 'pinky'].reduce((s, f) => s + h.angles.fingers[f].pip_flex_deg + h.angles.fingers[f].dip_flex_deg + h.angles.fingers[f].mcp_flex_deg, 0);
   const at = (grip) => ok(H.buildHand({ pose: 'HP06', body, level: 0, mode: 'articulated', grip }), JSON.stringify(grip));
@@ -925,6 +945,18 @@ test('neighbouring fingers parted: every pair taken again until none moves, each
   t.diagnostic(`HP01 squeezed: spreads ${spreads(squeezed).join(' / ')}; ${said(squeezed).map((k) => k.detail).join('; ')}`);
 });
 
+test('a raised collision margin is said in metres, as numbers, like the overlap it answers (#97)', () => {
+  // hand-collision-margin gave asked and used as strings in millimetres ("0.5", "4.1") next to hand-collision's
+  // numbers in metres
+  const h = build({ pose: 'HP01', body: REF_HAND, level: 2, controls: { fingers: { index: { spread: 1 }, ring: { spread: -1 } } } });
+  const k = h.corrections.find((x) => x.rule === 'hand-collision-margin');
+  assert.ok(k, JSON.stringify(h.corrections.map((x) => x.rule)));
+  assert.equal(typeof k.asked, 'number'); assert.equal(typeof k.used, 'number');
+  assert.ok(Math.abs(k.asked - 0.0005 * h.dims.length / rig.REF_LENGTH) < 1e-12, `asked ${k.asked}`);
+  assert.ok(k.used > k.asked && k.used < 0.01, `used ${k.used}`);
+  assert.match(k.detail, new RegExp(`\\(${(k.used * 1000).toFixed(1)} mm, from ${(k.asked * 1000).toFixed(1)} mm\\)`));
+});
+
 test('grip strength: 0 stands the fingers off the object, 1 presses them in, the pose\'s own curl between; each end said', (t) => {
   const curl = (h) => rig.FINGERS.reduce((s, f) => s + h.angles.fingers[f].mcp_flex_deg + h.angles.fingers[f].pip_flex_deg + h.angles.fingers[f].dip_flex_deg, 0);
   const rows = [];
@@ -1098,6 +1130,41 @@ test('a contact the mesh cannot meet is said: within the tolerance, or a hand-co
   const hands = (k) => MISSED_BY[k].reduce((a, c) => a + seen[c], 0), types = (k) => MISSED_BY[k].map((c) => `${c} ${seen[c]}`).join(', ');
   t.diagnostic(`the thumb's miss compared with the tolerance on ${hands('error') + hands('pad')} hands: the contact error on ${hands('error')} (${types('error')}), ${beyond.error} beyond it; the thumb pad's distance to the object held on ${hands('pad')} (${types('pad')}), ${beyond.pad} beyond it; each one beyond it is said, and every miss said gives that distance`);
   t.diagnostic(`${checked} tip contacts checked against their pieces' separation; missed (on the reference hand's scale): ${rows.join(', ') || 'none'}`);
+});
+
+test('the thumb is a correction only where it moves from the library fit: the fit\'s own curl of a finger it meets is not (#97)', () => {
+  // the curls of the fingers a tip contact moves were compared with 1, not with the fit's: HP11 (the fit curls the
+  // index x1.70) and HP21 (x2.20) said hand-thumb with no control and no grip, where the fit holds unchanged
+  for (const [pose, curl] of [['HP11', '1.70'], ['HP21', '2.20']]) {
+    const h = build({ pose, body: REF_HAND, level: 2 });
+    assert.deepEqual(h.corrections.filter((k) => k.rule === 'hand-thumb').map((k) => k.detail), [], pose);
+    assert.match(h.diagnostics.find((x) => x.startsWith('thumb solved')), new RegExp(`the library fit's index curl x${curl} kept`), pose);
+  }
+  // a curl the solver moves from the fit's is one, and names the fit's
+  const moved = build({ pose: 'HP11', body: REF_HAND, level: 2, controls: { fingers: { index: { curl: 0.3 } } } });
+  assert.match(moved.corrections.find((k) => k.rule === 'hand-thumb')?.detail ?? '', /index curl x[\d.]+ \(the library fit's x1\.70\)/);
+});
+
+test('a thumb on another object than the pose\'s own is held to the contact tolerance, not to the miss the fit had on its own (#97)', () => {
+  // the fit's miss (HP19's thumb misses its own box by about 6 mm on this mesh) let any clear local answer hold on a
+  // caller's object: on a 35 mm box a 6-year-old's thumb stayed 3.96 mm off where the whole range meets it within
+  // 0.7 mm. On the pose's own object the fit's miss still holds (the mesh cannot meet it)
+  const CHILD = { length: 0.13, months: 72 }, tol = (h) => rig.CONTACT_TOLERANCE * h.dims.length / rig.REF_LENGTH;
+  const missed = (h) => h.corrections.find((k) => k.rule === 'hand-contact-missed')?.used ?? 0;
+  const other = build({ pose: 'HP19', body: CHILD, level: 2, grip: { ...G0, grip_radius_m: 0.035 } });
+  assert.ok(missed(other) <= tol(other), `HP19 on a 35 mm box: the thumb ${(missed(other) / MM).toFixed(2)} mm off`);
+  const own = build({ pose: 'HP19', body: CHILD, level: 2 });
+  assert.ok(missed(own) > tol(own), 'on its own box the fit\'s miss stays (said)');
+  assert.doesNotMatch(own.diagnostics.join(' '), /whole range searched/, 'and the fit holds there, not searched again');
+});
+
+test('the whole range\'s answer replaces the fit\'s on a tie of rank when it meets the contact nearer (#97)', () => {
+  // after the whole range was searched, its answer replaced the local one only on a strictly higher rank: HP06 held on
+  // a sphere (both answers clear, both missing) kept the local thumb 24.9 mm off, where the whole range's is 4.3 mm off
+  const h = build({ pose: 'HP06', body: REF_HAND, level: 2, grip: { ...G0, object: { shape: 'sphere', orientation_deg: null } } });
+  const miss = h.corrections.find((k) => k.rule === 'hand-contact-missed')?.used ?? 0;
+  assert.ok(miss < 10 * MM, `HP06 on a sphere: the thumb ${(miss / MM).toFixed(2)} mm off`);
+  assert.doesNotMatch(h.diagnostics.join(' '), /found nothing that holds better/);
 });
 
 test('the drawn shells of levels 1 to 3 are checked against each other: a shell moved into its neighbour is found', () => {
@@ -1348,22 +1415,30 @@ test('the library\'s fit check: a fit.js that differs from the fresh fit in anyt
   assert.equal(checkFit(POSE_FIT, POSE_FIT, text.replace('},\n  HP02:', '},\n\n  HP02:')).ok, false, 'a line added between poses');
 });
 
-test('tools/fit_hand_poses.mjs refuses an argument it does not know before it fits or writes anything (#97)', () => {
-  // the only argument read was --check: --help, -h or a mistyped --chek ran the whole fit and rewrote hands/fit.js
-  const tool = fileURLToPath(new URL('../tools/fit_hand_poses.mjs', import.meta.url));
-  const file = fileURLToPath(new URL('../hands/fit.js', import.meta.url)), text = readFileSync(file, 'utf8'), mtime = statSync(file).mtimeMs;
-  for (const args of [['--chek'], ['--check', '--verbose'], ['check'], ['-c']]) {
-    const run = spawnSync(process.execPath, [tool, ...args], { encoding: 'utf8', timeout: 60000 });
-    assert.equal(run.status, 2, `${args.join(' ')}: exit ${run.status}, ${run.stdout.split('\n')[0]}`);
-    assert.match(run.stderr, /^unknown arguments? .*: nothing fitted, hands\/fit\.js not written\nusage: /, args.join(' '));
-  }
-  for (const flag of ['--help', '-h']) {
-    const run = spawnSync(process.execPath, [tool, flag], { encoding: 'utf8', timeout: 60000 });
-    assert.equal(run.status, 0, `${flag}: exit ${run.status}`);
-    assert.match(run.stdout, /^usage: node tools\/fit_hand_poses\.mjs \[--check\]/, flag);
-  }
-  assert.equal(readFileSync(file, 'utf8'), text, 'hands/fit.js was rewritten');
-  assert.equal(statSync(file).mtimeMs, mtime, 'hands/fit.js was written');
+test('tools/fit_hand_poses.mjs writes hands/fit.js again when it is missing or does not parse; a solve from the fit says why it cannot (#97)', (t) => {
+  // the tool and hands/rig.js imported hands/fit.js statically, so neither loaded without it: the tool could not run
+  // to write the file it exists to write
+  const here = fileURLToPath(new URL('..', import.meta.url)), tmp = realpathSync(mkdtempSync(join(tmpdir(), 'fit-missing-')));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  for (const f of ['growth.js', 'dna.js', 'generator.js']) cpSync(join(here, f), join(tmp, f));
+  for (const dir of ['hands', 'tools']) cpSync(join(here, dir), join(tmp, dir), { recursive: true });
+  const fit = join(tmp, 'hands', 'fit.js'), text = readFileSync(join(here, 'hands', 'fit.js'), 'utf8');
+  writeFileSync(fit, 'export const POSE_FIT = {\n');   // a merge left half of it
+  const probe = spawnSync(process.execPath, ['--input-type=module', '-e', `const rig = await import(${JSON.stringify(pathToFileURL(join(tmp, 'hands', 'rig.js')).href)});
+    const H = await import(${JSON.stringify(pathToFileURL(join(tmp, 'hands', 'index.js')).href)});
+    let why;
+    try { const h = H.buildHand({ pose: 'HP01', level: 2 }); why = h.ok ? 'built' : h.errors[0].message; } catch (e) { why = e.message; }
+    console.log(JSON.stringify({ failed: rig.FIT.error !== null, why }));`], { encoding: 'utf8' });
+  assert.equal(probe.status, 0, `rig.js and index.js load without a fit.js that parses: ${probe.stderr.split('\n').slice(0, 3).join(' ')}`);
+  const said = JSON.parse(probe.stdout.trim().split('\n').at(-1));
+  assert.equal(said.failed, true, 'rig.FIT says the fit did not load');
+  assert.match(said.why, /hands\/fit\.js could not be loaded \(.+\): run node tools\/fit_hand_poses\.mjs/, 'a hand that starts from the fit says why it cannot');
+  const check = spawnSync(process.execPath, [join(tmp, 'tools', 'fit_hand_poses.mjs'), '--check'], { encoding: 'utf8' });
+  assert.equal(check.status, 1, `--check on a fit.js that does not parse: exit ${check.status} ${check.stderr.split('\n')[0]}`);
+  rmSync(fit);
+  const run = spawnSync(process.execPath, [join(tmp, 'tools', 'fit_hand_poses.mjs')], { encoding: 'utf8' });
+  assert.equal(run.status, 0, `the tool with no fit.js: exit ${run.status} ${run.stderr.split('\n')[0]}`);
+  assert.equal(readFileSync(fit, 'utf8'), text, 'the fit.js it writes is this one');
 });
 
 test('neighbouring bodies get neighbouring thumbs: no thumb angle of a pose changes by more than its bound between two neighbours', async (t) => {

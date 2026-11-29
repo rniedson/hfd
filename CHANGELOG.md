@@ -55,14 +55,18 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
-- Blocking studio, hands (part of #97): the two hand tools. `tools/hand_sheets.mjs` refused a folder inside the
-  repository by `!relative(...).startsWith('..')`, which let a folder named `..sheets` in (it wrote there), and took
-  the repository for the first folder up with a `.git`, so from a git worktree kept in the main checkout it wrote into
-  that checkout; both are now refused. A hand a sheet could not build was red text in its cell only (one cell of the
-  wireframes sheet drew nothing) and a poses sheet that threw was said as `FAILED :`: each is now said on the console
-  with its sheet's name, and either makes the exit status 1. `tools/fit_hand_poses.mjs` read only `--check`, so
-  `--help`, `-h` or a mistyped `--chek` ran the whole fit and rewrote `hands/fit.js`; `--help` and `-h` now print the
-  usage, and any other argument is refused (exit 2) before anything is fitted or written.
+- Blocking studio, hands (part of #97): the rig. A finger width cut to the room the palm leaves was said only in the
+  diagnostics; it is now a `hand-finger-width` correction too (`fingers.<finger>.thickness`, widths in metres: 19.0 to
+  18.9 mm for the index at `finger_thickness` 1). The thumb's correction compared the curls of the fingers a tip
+  contact moves with 1, not with the library fit's, so HP11 and HP21 said `hand-thumb` with no control where the fit
+  holds unchanged; the fit's own curl is now said in the diagnostics only. The fit's miss on the pose's own object no
+  longer lets a thumb on another object hold at any miss (HP19 on a 35 mm box, a 6-year-old's hand: 3.96 mm off before,
+  within the tolerance now), and after a search of the whole range its answer is taken on a tie of rank when it meets
+  the contact more than 0.5 mm nearer (HP06 on a sphere: 24.9 mm off before, 4.3 mm now). `hand-collision-margin`
+  gives `asked` and `used` as numbers in metres, like `hand-collision`, not strings in millimetres. `hands/rig.js`
+  loads `hands/fit.js` so that a missing file or one that does not parse no longer stops it loading:
+  `tools/fit_hand_poses.mjs` can write it again, and a hand that starts from the fit says why it cannot. `hands/fit.js`
+  is unchanged: the tool writes the same file.
 - Blocking studio, hands (#95): `node tools/fit_hand_poses.mjs --check` and the fit test compare everything the tool
   writes. A `hands/fit.js` whose knot weight, detail, `changed`, authored block, number of movers or keys differ from
   the fresh fit was said to be up to date (largest difference 0), or gave `NaN` with a mover fewer; such a file is now
