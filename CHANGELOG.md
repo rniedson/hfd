@@ -77,14 +77,12 @@ All notable changes to this project are listed here. The format follows
   `tests.yml`; `configure-pages` v6; `upload-pages-artifact` v5; `deploy-pages` v5).
 - `tools/check_repo.py` rejected `website/index.html` as an unreviewed top-level directory, which failed the "skill
   format and links" job on `main`: `website/` is now a reviewed top-level directory, and both READMEs list it.
-- Blocking studio, hands (#79): the thumb's search reuses what it already worked out (a point already costed, the
-  posed piece of a bone the step did not move, the exact check of the same two posed pieces); the separating-axis test
-  makes no array an axis and the angles are copied without JSON text. Every solve is the same to the last bit (232
-  solves compared: the 24 poses on the four test bodies and three presets, the control sets, four grip blocks) and the
-  fit is unchanged. A first solve costs 0.56 to 0.80 times what it did; HP12 on the reference hand 0.30 s, not
-  0.43 s. The comment above `HAND_LEVEL` said a new body costs about 15 ms a pose: that is the default pose, and the
-  README now gives the first solve of each of the 24 poses (up to 0.3 s on the bodies measured: the contacts the mesh
-  cannot quite meet).
+- Hands tests (#100, items 1 to 3): `tests/test_hand_dna.mjs` checks that every coordinate of a half-way blend is the
+  mean of the two hands' and that the wrist record's six points are its first six vertices, and that `buildHands`
+  returns a refused block's errors as `validateHands` gives them (its comment now says that the pose, controls and
+  grip branches of the path mapping are not reached through `buildHands`). The CPU performance test of
+  `tests/test_generator.mjs` asserts that every character it timed was built, the hand level 4 pass included, and
+  takes the triangle counts it prints from them.
 
 ### Changed
 

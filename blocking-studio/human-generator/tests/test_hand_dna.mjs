@@ -281,10 +281,15 @@ test('blendHands refuses two hands built on different bodies (BLEND_INCOMPATIBLE
   // a hand-level control changes the dimensions too
   const big = accepted(H.buildHand({ pose: 'HP06', level: 1, controls: { size: 0.9 } }), 'size 0.9');
   assert.deepEqual(H.blendHands(a, big, 0.5).errors.map((e) => `${e.code} ${e.path}`), ['BLEND_INCOMPATIBLE body']);
-  // one body: blended, and the wrist record is the base's
+  // one body: blended, every coordinate of the half-way frame the mean of the two hands' (84 of its 141 differ between
+  // the two poses on 2026-11-28), and the wrist record is the base's: its six ring points are the frame's first six
+  // vertices
   const c = accepted(H.buildHand({ pose: 'HP06', level: 1 }), 'HP06 reference');
   const m = accepted(H.blendHands(a, c, 0.5), 'one body');
-  for (let a3 = 0; a3 < 3; a3++) assert.ok(Math.abs(m.wrist.ring[0][a3] - m.positions[a3]) < 1e-12, 'the wrist record matches the base');
+  assert.equal(m.positions.length, a.positions.length);
+  let off = 0; m.positions.forEach((v, i) => { off = Math.max(off, Math.abs(v - (a.positions[i] + c.positions[i]) / 2)); });
+  assert.ok(off < 1e-12, `the half-way frame is ${off} m from the mean of the two hands`);
+  for (let k = 0; k < 6; k++) for (let a3 = 0; a3 < 3; a3++) assert.ok(Math.abs(m.wrist.ring[k][a3] - m.positions[3 * k + a3]) < 1e-12, `the wrist record's point ${k} matches vertex ${k}`);
   // something that is not a built hand is refused, not thrown
   assert.deepEqual(H.blendHands({ ok: true }, a, 0.5).errors.map((e) => e.code), ['TYPE']);
 });
@@ -411,9 +416,14 @@ test('buildHands names, in the errors of buildHand, paths that exist in the Hand
   // through buildHands: a body that cannot be a hand names the option it came from, for the side it was given
   assert.deepEqual(codes(H.buildHands(both(), { bodyRight: { length: 1e200 }, level: 3 })), ['hands RANGE opts.bodyRight.length']);
   assert.deepEqual(codes(H.buildHands(both(), { body: { length: '0.18' }, level: 3 })), ['hands TYPE opts.body.length', 'hands TYPE opts.body.length']);
-  // and every path of a refused block is one the block can have
+  // a block that validateHands refuses never reaches buildHand: buildHands returns validateHands' own errors, every
+  // one of them and unchanged, each at a path the block can have. So the pose, controls and grip branches of the
+  // mapping are not reached through buildHands (buildHand checks those fields after validateHands has): the table of
+  // handDnaPath above is what checks them; through buildHands only the body's branch is, by the two lines above
   const top = ['', 'mode', 'level', 'size', 'palm_width', 'finger_length', 'finger_thickness', 'dominant_hand', 'mirror', 'left', 'right'];
-  const r = H.buildHands({ size: 2, left: { pose: 'HP06', grip_radius_m: -1, fingers: { index: { curl: 3 } } }, right: { pose: 'HP99', object: { shape: 'cone' } } });
-  assert.equal(r.ok, false);
+  const block = { size: 2, left: { pose: 'HP06', grip_radius_m: -1, fingers: { index: { curl: 3 } } }, right: { pose: 'HP99', object: { shape: 'cone' } } };
+  const r = H.buildHands(block), v = H.validateHands(block);
+  assert.equal(r.ok, false); assert.equal(v.ok, false);
+  assert.deepEqual(r.errors.map((e) => `${e.code} ${e.path}`), v.errors.map((e) => `${e.code} ${e.path}`), 'the paths of validateHands, unchanged');
   for (const e of r.errors) assert.ok(top.includes(e.path.split('.')[0]) && !/(^|\.)(grip|controls)(\.|$)/.test(e.path), e.path);
 });
