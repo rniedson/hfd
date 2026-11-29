@@ -7,6 +7,13 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- `blocking-studio/stage/`: the first stage of the blocking studio. A shot file (`blocking-shot/1`: set blocks,
+  mannequins with keyed position, heading and per-bone pose, props that follow a bone, camera keys with lens in mm,
+  eases and cuts) plays in the browser with a timeline, frame numbers, a free camera, a PNG of the current frame and
+  the colour legend a prompt quotes. `render_shot.mjs` renders it headless (Node 22+, Chrome, ffmpeg; no dependency
+  to install) to exact frames, an H.264 MP4 at the shot's fps, `legend.txt` and `report.json`. `shot.js` holds the
+  pure functions and `tests/test_shot.mjs` their tests, run in CI. The example shot is `shots/window-point.json`.
+
 - `price-history/chart.svg`: the last weekly record side by side, on the price page. For each model, one bar per
   resolution of a 5 s video, each from zero and with its value; a legend whose blues darken as the resolution grows;
   a title and description for screen readers. `tools/aggregate_prices.py` draws it with the page, and `--check`

@@ -1,0 +1,46 @@
+{
+  "format": "blocking-shot/1",
+  "name": "window-point",
+  "about": "Example: a woman in a home office turns to the window and points at a tree outside; one continuous camera move from a high wide view to a medium profile.",
+  "fps": 24,
+  "duration": 6,
+  "size": [1280, 720],
+  "set": [
+    { "name": "floor", "shape": "box", "size": [6, 0.04, 5], "at": [0, -0.02, 0], "color": "#c9c3b8", "means": "the wooden floor" },
+    { "name": "back-wall", "shape": "box", "size": [6, 2.8, 0.1], "at": [0, 1.4, -2.55], "color": "#d5d8dc" },
+    { "name": "wall-below-window", "shape": "box", "size": [0.1, 0.9, 5], "at": [-3.05, 0.45, 0], "color": "#d5d8dc" },
+    { "name": "wall-above-window", "shape": "box", "size": [0.1, 0.6, 5], "at": [-3.05, 2.5, 0], "color": "#d5d8dc" },
+    { "name": "wall-left-of-window", "shape": "box", "size": [0.1, 1.3, 1.5], "at": [-3.05, 1.55, -1.75], "color": "#d5d8dc" },
+    { "name": "wall-right-of-window", "shape": "box", "size": [0.1, 1.3, 1.9], "at": [-3.05, 1.55, 1.55], "color": "#d5d8dc" },
+    { "name": "window-bar-vertical", "shape": "box", "size": [0.06, 1.3, 0.05], "at": [-3.02, 1.55, -0.2], "color": "#ffffff", "means": "the white frame of a large window" },
+    { "name": "window-bar-horizontal", "shape": "box", "size": [0.06, 0.05, 1.6], "at": [-3.02, 1.55, -0.2], "color": "#ffffff" },
+    { "name": "tree-trunk", "shape": "cylinder", "size": [0.35, 2, 0.35], "at": [-5.2, 1.0, -0.4], "color": "#6d4c41" },
+    { "name": "tree-crown", "shape": "sphere", "size": [2.6, 2.6, 2.6], "at": [-5.2, 2.6, -0.4], "color": "#e67e22", "means": "a big tree outside the window, in autumn leaves" },
+    { "name": "desk", "shape": "box", "size": [1.4, 0.75, 0.7], "at": [0.8, 0.375, -1.8], "color": "#8d8f93", "means": "a wooden desk" },
+    { "name": "laptop", "shape": "box", "size": [0.34, 0.02, 0.24], "at": [0.8, 0.76, -1.8], "color": "#111111", "means": "an open laptop" },
+    { "name": "mug", "shape": "cylinder", "size": [0.09, 0.1, 0.09], "at": [1.25, 0.8, -1.65], "color": "#2e86de", "means": "a coffee mug" },
+    { "name": "chair", "shape": "box", "size": [0.5, 0.5, 0.5], "at": [0.8, 0.25, -1.1], "color": "#5b5f66", "means": "a desk chair" }
+  ],
+  "actors": [
+    {
+      "name": "woman",
+      "glb": "../assets/characters/mannequin-female/mannequin-female.glb",
+      "color": "#c0392b",
+      "means": "a woman in her thirties, the only person in the shot",
+      "keys": [
+        { "t": 0, "at": [-1.6, 0, -0.6], "yaw": 30 },
+        { "t": 1.2, "yaw": 30 },
+        { "t": 2.6, "yaw": -90, "pose": { "Head": [0, 0, 0], "UpperArm_R": [0, 0, 0], "LowerArm_R": [0, 0, 0] } },
+        { "t": 3.8, "pose": { "Head": [-8, 0, 0], "UpperArm_R": [78, 0, 0], "LowerArm_R": [5, 0, 0], "Spine_02": [6, 0, 0] } },
+        { "t": 6, "pose": { "Head": [-8, 0, 0], "UpperArm_R": [78, 0, 0], "LowerArm_R": [5, 0, 0], "Spine_02": [6, 0, 0] } }
+      ],
+      "props": [
+        { "name": "phone", "shape": "box", "size": [0.08, 0.15, 0.012], "bone": "Hand_L", "offset": [0, -0.06, 0.03], "color": "#f1c40f", "means": "a phone in her left hand" }
+      ]
+    }
+  ],
+  "camera": [
+    { "t": 0, "at": [2.6, 2.5, 3.2], "look": [-1.2, 1.0, -0.8], "lens": 20 },
+    { "t": 6, "at": [-1.4, 1.45, 1.7], "look": [-2.3, 1.35, -0.6], "lens": 40 }
+  ]
+}

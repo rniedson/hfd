@@ -57,11 +57,13 @@ node --expose-gc --test tests/test_generator.mjs                   # the body
 node --expose-gc --test tests/test_hand_dna.mjs                    # the Hand DNA's contract
 node --expose-gc --test tests/test_hands.mjs                       # the hands
 node tools/fit_hand_poses.mjs --check                              # hands/fit.js is what the fit tool writes
+cd ../.. && node --test blocking-studio/stage/tests/test_shot.mjs   # the stage's shot files (Node 22 or later)
 ```
 
 CI runs them on every pull request and on every push to `main`, with PyYAML installed so that the frontmatter is read
 as real YAML (`check_repo.py --require-yaml`). Without PyYAML, the local check reads it by pattern and says so. The
-last five lines need Node and only matter for a change under `blocking-studio/human-generator/`. `--expose-gc` is not
+last six lines need Node: the first five only matter for a change under `blocking-studio/human-generator/`, the
+last one for a change under `blocking-studio/stage/`. `--expose-gc` is not
 optional there: without it the heap test of `test_generator.mjs` does not run and is reported as skipped.
 
 ## Rules for changes

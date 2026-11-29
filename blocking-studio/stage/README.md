@@ -1,0 +1,88 @@
+# The stage
+
+The stage plays a blocking shot (a set of gray and coloured blocks, mannequins posed in time and a camera that moves)
+and renders it to a video file. That file is the "playblast" a video model takes as a reference: it fixes the camera
+position, the camera move, the lens and the timing of every cut before a credit is spent. A frame of it can go to an
+image model as the layout of a location or a start frame.
+
+The shot is a JSON file the agent writes and edits on request, so a revision round costs one edit and one click, not a
+generation. Nothing here spends credits.
+
+```mermaid
+flowchart LR
+    B([brief]) --> S["shot file<br/>set · actors · camera keys"]
+    S --> P["stage page<br/>play, scrub, free camera"]
+    P -->|revision: frame N to M| S
+    S --> R["render_shot.mjs<br/>headless, exact frames"]
+    R --> V["shot.mp4 + legend.txt"]
+    V --> I["image model<br/>blockout frame → location still"]
+    V --> M["video model<br/>video reference · draft first"]
+```
+
+## Look at a shot
+
+From the repository root, serve it and open the page:
+
+```bash
+python3 -m http.server 8766 --bind 127.0.0.1
+```
+
+Then go to <http://localhost:8766/blocking-studio/stage/index.html>. `?shot=<path>` opens another shot file, relative
+to the page (the default is [`shots/window-point.json`](shots/window-point.json)).
+
+- **Play and scrub:** the time and the frame number are shown, so a note can say "between frames 60 and 75".
+- **Reload shot:** reads the file again and keeps the time, after the agent edits it.
+- **Free camera:** orbits the scene to look around; the shot camera is what gets rendered.
+- **Save frame (PNG):** the current frame at the shot's own size.
+- **Legend for the prompt:** one line per object that has a `means`, with its colour and shape.
+
+## Render it
+
+```bash
+node blocking-studio/stage/render_shot.mjs shots/window-point.json --out /tmp/window-point
+node blocking-studio/stage/render_shot.mjs shots/window-point.json --out /tmp/window-stills --still 0 --still 3.8
+```
+
+It serves the repository on this machine only, opens a headless Chrome with a new, temporary profile, asks the page
+for each frame at its exact time, and closes both. Out: `frames/`, `shot.mp4` (H.264 at the shot's fps),
+`legend.txt` and `report.json` (frames, seconds taken, the GPU). It needs Node 22 or newer, Chrome or Chromium, and
+ffmpeg for the MP4; Three.js comes from the jsDelivr CDN, as in the viewer. `--swiftshader` draws on the CPU, for the
+same pixels on any machine. On an Apple M3 Pro, the 144 frames of the example took 2.6 s.
+
+## The shot file
+
+```json
+{
+  "format": "blocking-shot/1", "name": "window-point", "fps": 24, "duration": 6, "size": [1280, 720],
+  "set":    [{ "name": "desk", "shape": "box", "size": [1.4, 0.75, 0.7], "at": [0.8, 0.375, -1.8],
+               "color": "#8d8f93", "means": "a wooden desk" }],
+  "actors": [{ "name": "woman", "glb": "../assets/characters/mannequin-female/mannequin-female.glb",
+               "color": "#c0392b", "means": "a woman in her thirties",
+               "keys": [{ "t": 0, "at": [-1.6, 0, -0.6], "yaw": 30 },
+                        { "t": 3.8, "yaw": -90, "pose": { "UpperArm_R": [78, 0, 0] } }],
+               "props": [{ "name": "phone", "shape": "box", "size": [0.08, 0.15, 0.012], "bone": "Hand_L",
+                           "offset": [0, -0.06, 0.03], "color": "#f1c40f", "means": "a phone in her left hand" }] }],
+  "camera": [{ "t": 0, "at": [2.6, 2.5, 3.2], "look": [-1.2, 1, -0.8], "lens": 20 },
+             { "t": 6, "at": [-1.4, 1.45, 1.7], "look": [-2.3, 1.35, -0.6], "lens": 40 }]
+}
+```
+
+| Field | What it is |
+|---|---|
+| units | metres; `y` is up; a mannequin faces `+z` at `yaw` 0, and `+x` is its left |
+| `set` | boxes, cylinders and spheres: `size` is the full width, height and depth; `at` is the centre; `rot` in degrees; optional `keys` with `at` and `rot` to move them |
+| `actors` | a mannequin from a GLB; each key may give `at` (the point between the feet), `yaw` and `pose` |
+| `pose` | per bone, `[x, y, z]` in degrees, the same numbers as the viewer's sliders, so a pose found there is copied here |
+| `props` | a block that follows a bone (a phone in a hand, headphones on a head); `offset` is from the bone at rest, in the actor's own axes |
+| `camera` | keys with `at`, `look` (the point it aims at) and `lens` in mm on a full-frame sensor |
+| a key | `t` in seconds and any channel it changes; a channel a key leaves out keeps its course. `ease` (`inout`, `linear`, `in`, `out`) shapes the way to the next key; `cut: true` makes a cut: the value before it holds until its time, then jumps |
+| `means` | what the block stands for in the real shot; it makes the legend a prompt quotes |
+
+`node --test blocking-studio/stage/tests/test_shot.mjs` checks the format, the keys and the legend, and that every
+file in `shots/` is valid. The page and the render refuse a shot with problems and name each one.
+
+## Not yet
+
+A walk cycle (today a step is posed key by key), the [human generator](../human-generator/README.md)'s characters as
+actors, more shapes (vehicles and buildings, [#66](https://github.com/rniedson/hfd/issues/66)), and an `hfd.py`
+command that splits a long sequence into whole-second sections, one per generation.

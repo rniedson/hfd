@@ -73,3 +73,19 @@ jobs:
       - name: hands/fit.js is what the fit tool writes for the current poses and mesh
         if: ${{ !cancelled() }}
         run: node blocking-studio/human-generator/tools/fit_hand_poses.mjs --check
+
+  stage:
+    name: blocking stage · Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22", "24"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Shot file tests (no dependencies)
+        run: node --test blocking-studio/stage/tests/test_shot.mjs
