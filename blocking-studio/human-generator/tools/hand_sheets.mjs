@@ -1064,7 +1064,7 @@ function sheetLod() {
   const ty = top + poses.length * rowH + 20;
   S.rect(M, ty, S.w - 2 * M, tableH, { rx: 9, stroke: LINE, sw: 1.3, fill: '#fff' });
   S.text(M + 18, ty + 30, 'THE RENDER BUDGET (MEASURED COUNTS A HAND; TARGETS FROM THE DESIGN)', { size: 17, weight: 800 });
-  const target = { 0: '160-260 (as few as the look allows)', 1: '24-40, and a readable variant', 2: '12-20', 3: '6-12', 4: '0' };
+  const target = { 0: '160-260 (as few as the look allows)', 1: '24-40, and a readable variant', 2: '12-20', 3: '6-12, and 4 for the thumb (#52)', 4: '0' };
   const hx = [M + 24, M + 170, M + 420, M + 560, M + 740, M + 900, M + 1240];
   ['level', 'mode', 'bones', 'triangles', 'vertices', 'target triangles', 'status'].forEach((s, k) => S.text(hx[k], ty + 60, s.toUpperCase(), { size: 12, weight: 800, fill: MUTED }));
   rowsB.forEach((L, i) => {

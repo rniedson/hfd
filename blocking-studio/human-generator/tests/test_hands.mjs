@@ -198,7 +198,9 @@ const CONFIGS = [
   { key: '1 budget', level: 1, mode: 'preset', variant: 'budget', target: [24, 40], jump: { bbox: 0.13, centroid: 0.07 } },
   { key: '1 readable', level: 1, mode: 'preset', variant: 'readable', target: [41, 82], jump: { bbox: 0.10, centroid: 0.05 } },
   { key: '2', level: 2, mode: 'simplified', variant: null, target: [12, 20], jump: { bbox: 0.19, centroid: 0.11 } },
-  { key: '3', level: 3, mode: 'simplified', variant: null, target: [6, 12], jump: { bbox: 0.40, centroid: 0.16 } },
+  // level 3's target was the brief's 6 to 12; the thumb the maintainer asked for on #52 (item 3) adds level 2's 4
+  // with the thumb its bounding box came within 0.167 L of level 0's (0.386 L without), as level 2's
+  { key: '3', level: 3, mode: 'simplified', variant: null, target: [6, 16], jump: { bbox: 0.19, centroid: 0.16 } },
 ];
 // controls at their ends, on a few poses of the reference hand: the hand's own, then the fingers' and the thumb's
 const CONTROL_SETS = [{ size: 0, palm_width: 1, finger_length: 0, finger_thickness: 1 },
@@ -858,8 +860,8 @@ test('a contact the mesh cannot meet is said: within the tolerance, or a hand-co
   t.diagnostic(`${checked} tip contacts checked against their pieces' separation; missed (on the reference hand's scale): ${rows.join(', ') || 'none'}`);
 });
 
-test('the drawn shells of levels 1 and 2 are checked against each other: a shell moved into its neighbour is found', () => {
-  for (const [level, variant, palm, moving, into] of [[1, 'readable', 'L1_Palm', 'L1_Index', 'L1_Middle'], [1, 'budget', 'L1_Palm', 'L1_Ring', 'L1_Middle'], [2, null, 'L2_Main', 'L2_Thumb', 'L2_Main']]) {
+test('the drawn shells of levels 1 to 3 are checked against each other: a shell moved into its neighbour is found', () => {
+  for (const [level, variant, palm, moving, into] of [[1, 'readable', 'L1_Palm', 'L1_Index', 'L1_Middle'], [1, 'budget', 'L1_Palm', 'L1_Ring', 'L1_Middle'], [2, null, 'L2_Main', 'L2_Thumb', 'L2_Main'], [3, null, 'L3_Main', 'L3_Thumb', 'L3_Main']]) {
     const h = build({ pose: 'HP01', body: REF_HAND, level, variant }), s = h.dims.length / rig.REF_LENGTH;
     const deep = (P) => SHELLS.overlaps(P, h.index, h.pieces, { palm }).filter((o) => o.depth > 0.0003 * s);
     assert.deepEqual(deep(h.positions), [], `level ${level} ${variant}: HP01 as built`);

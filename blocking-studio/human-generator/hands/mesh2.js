@@ -52,14 +52,19 @@ export function fingerEnds(skel, d) {
   };
 }
 
-export function build(input) {
-  const { dims: d, skeleton: skel } = input;
-  const P0 = level0Palm(d), E = fingerEnds(skel, d);
+// The thumb tetrahedron's four points, its base first and its far end last (level 3 draws the same thumb).
+export function thumbPoints(skel, d) {
   const t = chain(skel, 'thumb'), g = d.thumb.segs;
   const far = farEnd([t.J[1], t.J[2], t.J[3]], t.J[0], d.L), u = vec.nrm(vec.sub(far, t.J[0]));
   const b = [(1 - SHAPE.thumbIn) * t.J[0][0], t.J[0][1], (1 - SHAPE.thumbIn) * t.J[0][2]];   // the CMC moved in toward the palm's mid-plane
-  const base = triRing(b, ringFrame(t.ax[0].x, u), SHAPE.thumbBase * K0 * g[0].hw0, SHAPE.thumbBase * K0 * g[0].ht0);
-  const verts = [...wristRingPoints(d.ring), P0.knuckles[3].slice(), P0.knuckles[2].slice(), E.radial, E.ulnar, ...base, far];
+  return [...triRing(b, ringFrame(t.ax[0].x, u), SHAPE.thumbBase * K0 * g[0].hw0, SHAPE.thumbBase * K0 * g[0].ht0), far];
+}
+export const THUMB_SHELL = THUMB;
+
+export function build(input) {
+  const { dims: d, skeleton: skel } = input;
+  const P0 = level0Palm(d), E = fingerEnds(skel, d);
+  const verts = [...wristRingPoints(d.ring), P0.knuckles[3].slice(), P0.knuckles[2].slice(), E.radial, E.ulnar, ...thumbPoints(skel, d)];
   if (verts.length !== TOPO.vertices) throw new Error(`level 2: ${verts.length} vertices built, ${TOPO.vertices} in the topology`);
   const positions = new Array(3 * verts.length);
   verts.forEach((v, i) => { positions[3 * i] = v[0]; positions[3 * i + 1] = v[1]; positions[3 * i + 2] = v[2]; });
