@@ -370,8 +370,9 @@ level 2); `handVariant` at a level other than 1, or a variant that does not exis
 - `size`, `palm_width`, `finger_length`, `finger_thickness`, and each finger's `length` and `thickness`: 0.5 is the
   body's own, 0 and 1 are 15% less and more (a proposal). `size` changes the hand's length, never its wrist ring.
 - Each finger's `curl` and `spread`, and the thumb's `flexion`, `abduction` and `opposition`: -1 to 1, from the pose
-  toward the joint's limit at -1 or 1; a finger's `twist` rolls it by up to 10 degrees. What each control did is a
-  `hand-control` correction, which says "at the joint limit" at the end of the range.
+  toward the joint's limit at -1 or 1; a finger's `twist` rolls it by up to 10 degrees. What each control did is said
+  in the side's `diagnostics` ("at the joint limit" at the end of the range), not in `corrections`: a control is used
+  as given (the maintainer's decision on #97); what the solver then changes is a correction of its own.
 - `grip_radius_m`: `null` is the pose's own object, scaled with the hand; a number is an absolute radius (the same 20
   mm on a child and on an adult). `object` changes the shape (cylinder, sphere, box, plane) and the tilt of the
   object's axis; `grip_strength` closes or opens the contact curl by up to 12% (a look, not a force): a stronger grip
@@ -426,18 +427,22 @@ palm.
 
 The hands' corrections join `corrections` with rules named `hand-*` and the channel `hands.left.<path>` or
 `hands.right.<path>`: `hand-thumb`, `hand-folded`, `hand-palm-clearance`, `hand-finger-spread`, `hand-grip`,
-`hand-grip-ignored`, `hand-control`, `hand-control-ignored`, `hand-joint-limit`, `hand-collision-margin` (the solver
-moved or stopped something, or did not use what was given, and says what; the margin's `asked` and `used` in metres),
-`hand-finger-width` (a finger's width cut to the room the palm leaves it, channel
-`hands.<side>.fingers.<finger>.thickness`, `asked` and `used` the widths in metres), `hand-contact-missed` (a contact
-the mesh cannot meet, below), `hand-wrist-open` (level 0: the forearm's end ring leaves the wrist connector somewhere in
-the wrist's range, channel `hands.<side>.wrist`, `used` how far in metres; see the wrist interface; `solved` stays as it
-is: a gap, not an overlap), and `hand-collision`: an overlap inside a hand that the hand's solver could not clear, which
-makes `solved` false. A joint limit is not a failure. `hand-folded` is said only for a folded finger whose tip rests on
-the palm: closed onto it, or, when the finger is already in the palm at its fold (a small child's little finger), opened
-to the last curl clear of it below the fold (`used` under 1). One whose joints all reach their limits first is closed to
-them and said as `hand-joint-limit`, with the factor in `used`. Where the library's fit moves a pose's thumb (HP01's,
-for one), that is said in the side's `diagnostics`, not as a correction: a default character has no `hand-*` correction.
+`hand-grip-ignored`, `hand-control-ignored`, `hand-joint-limit`, `hand-folded-overlap` (#151, below),
+`hand-collision-margin` (the solver moved or stopped something, or did not use what was given, and says what; the
+margin's `asked` and `used` in metres), `hand-finger-width` (a finger's width cut to the room the palm leaves it,
+channel `hands.<side>.fingers.<finger>.thickness`, `asked` and `used` the widths in metres), `hand-contact-missed` (a
+contact the mesh cannot meet, below), `hand-wrist-open` (level 0: the forearm's end ring leaves the wrist connector
+somewhere in the wrist's range, channel `hands.<side>.wrist`, `used` how far in metres; see the wrist interface;
+`solved` stays as it is: a gap, not an overlap), and `hand-collision`: an overlap inside a hand that the hand's solver
+could not clear, which makes `solved` false. A joint limit is not a failure. `hand-folded` is said only for a folded
+finger whose tip rests on the palm: closed onto it, or, when the finger is already in the palm at its fold (a small
+child's little finger), opened to the last curl clear of it below the fold (`used` under 1). One whose joints all reach
+their limits first is closed to them and said as `hand-joint-limit`, with the factor in `used`. Where the library's fit
+moves a pose's thumb (HP01's, for one), that is said in the side's `diagnostics`, not as a correction: a default
+character has no `hand-*` correction. A control used as given is not a correction: the side's `diagnostics` say what it
+did. On a mirror's copied side each correction carries `mirrored_from` (`hands.left` or `hands.right`) and its detail
+names the source block. At hand level 4 each `hand-control-ignored` gives the value given in `asked`, and a pose other
+than HP01 is one too (`hands.<side>.pose`).
 
 ### How the hands are built on a body
 

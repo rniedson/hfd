@@ -298,12 +298,13 @@ const toward = (v, c, open, closed) => v + Math.abs(c) * ((c > 0 ? closed : open
 // from them): fingers.<f>.curl (-1 open .. 0 the pose's .. 1 closed to the limits), .spread (-1 .. 1 toward the lower /
 // upper spread limit), .twist (-1 .. 1, +-10 degrees); thumb.flexion (CMC, MCP and IP together, -1 straight .. 1 the
 // limits), .abduction (-1 adducts .. 1 abducts, toward the limits), .opposition (-1 .. 1, toward 0 / 90). Every control
-// used is reported; one that reaches a joint limit says so.
+// used is said in the diagnostics; one that reaches a joint limit says so. A control is used exactly as given, so it is
+// not a correction (the maintainer's decision on #97: corrections hold only what was corrected or limited); what the
+// solver then changes is (hand-folded, hand-thumb, ...). `corr` is kept for the callers.
 export function applyControls(A, controls, diag, corr) {
   const fc = controls?.fingers ?? {}, tc = controls?.thumb ?? {};
   const report = (path, value, changes, atLimit) => {
     diag.push(`control ${path} ${value}: ${changes.join(', ')}${atLimit ? ' (at the joint limit)' : ''}`);
-    corr.push({ rule: 'hand-control', path, asked: value, used: value, detail: changes.join(', ') + (atLimit ? '; at the joint limit' : '') });
   };
   for (const f of FINGERS) {
     const c = fc[f] ?? {};
@@ -765,9 +766,11 @@ function solveThumb(ctx, A, spec, obj, margin, diag, corr, label, seed = null) {
     // a fit that misses its own contact (the card, the phone: the mesh cannot meet it) is not searched again for a miss
     const holds = (j) => j.clear && (j.miss <= tolMiss || (seed.miss_m ?? 0) > CONTACT_TOLERANCE);
     const rank = (j) => (j.clear ? 2 : 0) + (j.miss <= tolMiss ? 1 : 0);
-    // on the same rank, the nearer contact when both are clear (by more than 0.5 mm, so that neighbouring hands keep
-    // neighbouring answers), else the smaller overlap (issue #97: a tie kept the local answer whatever it missed by)
-    const better = (a, b) => (rank(a) !== rank(b) ? rank(a) > rank(b) : a.clear ? a.miss < b.miss - 0.0005 * s : a.pen < b.pen);
+    // on the same rank, the nearer contact when both are clear, by more than the contact tolerance (a smaller gain is
+    // within what counts as meeting, and the search's answer can draw worse on the lower levels: HP04 on a 12-month
+    // hand, 1.3 mm off against the fit's 1.6 mm, drew level 1's thumb 0.45 mm into its palm), else the smaller overlap
+    // (issue #97: a tie kept the local answer whatever it missed by)
+    const better = (a, b) => (rank(a) !== rank(b) ? rank(a) > rank(b) : a.clear ? a.miss < b.miss - CONTACT_TOLERANCE * s : a.pen < b.pen);
     // a local search (fine steps, so neighbouring hands land on neighbouring answers) from a start: the thumb's angles
     // (the fit for this age by default) and the fit's curls of the fingers it moves
     const fromStart = (thumb, curls) => {
