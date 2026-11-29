@@ -554,8 +554,8 @@ node --expose-gc --test tests/test_hands.mjs         # the hands
 node tools/fit_hand_poses.mjs --check                # hands/fit.js is what the fit tool writes
 ```
 
-Plain Node (22 or newer), no install. `--expose-gc` lets the memory test measure the heap; without it that test passes
-without measuring. CI runs the four commands apart, on Node 22 and 24. `test_generator.mjs` (42 tests) checks the body
+Plain Node (22 or newer), no install. `--expose-gc` lets the memory test measure the heap; without it that test is
+reported as skipped. CI runs the four commands apart, on Node 22 and 24. `test_generator.mjs` (43 tests) checks the body
 and the hands' caches; `test_hand_dna.mjs` (13) the Hand DNA's contract and the direct API's refusals;
 `test_hands.mjs` (45) the hands and their integration, item by item of the hands' design, and lists two shortfalls as
 TODO (reported, not failed): level 0 has 332 triangles against the design's 160 to 260, and 'budget' does not close the

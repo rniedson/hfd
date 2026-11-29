@@ -754,19 +754,42 @@ test('performance on the CPU is measured (the GPU is not: see README.md)', (t) =
   assert.ok(cached < 10, `${cached.toFixed(2)} ms per character, hands cached`);
 });
 
-test('memory: generating thousands of characters keeps nothing', (t) => {
-  if (typeof globalThis.gc !== 'function') { t.diagnostic('run with node --expose-gc to measure the heap; checked instead that results hold no shared state'); }
+test('memory: a result holds no shared state: an edit of one changes no later character, its hands record included', () => {
   const a = make(dnaFromId('M_H05_C04')), b = make(dnaFromId('M_H05_C04'));
   assert.notEqual(a.positions.buffer, b.positions.buffer); assert.notEqual(a.dna, b.dna); assert.notEqual(a.bones[0].head, b.bones[0].head);
   a.positions.fill(0); a.dna.proportions.head_size = 1; a.resolved.proportions.head_size = 1;
   assert.deepEqual(make(dnaFromId('M_H05_C04')).positions, b.positions, 'a caller that edits a result does not change the next one');
-  if (typeof globalThis.gc === 'function') {
-    globalThis.gc(); const before = process.memoryUsage().heapUsed;
-    for (let i = 0; i < 4000; i++) generate(GRID[i % GRID.length]);
-    globalThis.gc(); const grown = (process.memoryUsage().heapUsed - before) / 1e6;
-    t.diagnostic(`heap after 4000 characters: ${grown.toFixed(2)} MB more`);
-    assert.ok(grown < 8, `${grown.toFixed(1)} MB kept`);
-  }
+  // the hands record is built from the hand library's caches, kept between characters: a gripping pose (a contact),
+  // its corrections, angles and body edited in place on both sides change nothing of the next character of that DNA
+  const options = { hands: { left: { pose: 'HP06' }, right: { pose: 'HP03' } } };
+  const build = () => { const c = generate(dnaFromId('M_H05_C04'), options); assert.ok(c.ok, JSON.stringify(c.errors)); return c; };
+  const read = (c) => clone({ solved: c.solved, corrections: c.corrections, hands: c.hands });
+  const g = build(), before = read(g);
+  assert.ok(g.hands.left.contact && g.hands.right.contact, 'both poses grip an object');
+  const scribble = (o) => {
+    if (Array.isArray(o)) { o.forEach(scribble); o.push({ rule: 'hand-collision', path: 'edited', detail: 'edited by the caller' }); return; }
+    if (o && typeof o === 'object') for (const k of Object.keys(o)) { if (typeof o[k] === 'number') o[k] = -1; else scribble(o[k]); }
+  };
+  for (const side of ['left', 'right']) for (const k of ['contact', 'corrections', 'angles', 'body']) scribble(g.hands[side][k]);
+  g.hands.right.corrections.push({ rule: 'hand-collision', path: 'fingers.index', detail: 'edited by the caller' });
+  assert.deepEqual(read(build()), before, 'a caller that edits a hands record does not change the next character');
+});
+
+test('memory: generating thousands of characters keeps nothing', { skip: typeof globalThis.gc !== 'function' && 'run with node --expose-gc to measure the heap' }, (t) => {
+  // The reading is the same inside this file and alone (#106): the hand caches emptied first (the tests before this
+  // one leave bodies in them), the code compiled on characters with hands, and each side read after several
+  // collections (one leaves dead compiled code behind). What is kept is then the caches' own, and the diagnostic says
+  // how much of it the caches hold: emptied after the loop, the heap is read again.
+  const heap = () => { for (let i = 0; i < 6; i++) globalThis.gc(); return process.memoryUsage().heapUsed; };
+  for (let k = 0; k < 10; k++) for (const d of GRID.slice(0, 20)) generate(d);   // compile the code: new hands, then cached
+  clearHandCaches();
+  const before = heap();
+  for (let i = 0; i < 4000; i++) generate(GRID[i % GRID.length]);
+  const grown = (heap() - before) / 1e6;
+  clearHandCaches();
+  const rest = (heap() - before) / 1e6;
+  t.diagnostic(`heap after 4000 characters: ${grown.toFixed(2)} MB more, of 8 MB allowed; ${(grown - rest).toFixed(2)} MB of it the hand caches, full, and ${rest.toFixed(2)} MB left once they are emptied`);
+  assert.ok(grown < 8, `${grown.toFixed(1)} MB kept`);
 });
 
 // The hands' caches are bounded (hands/rig.js, THE HAND CACHES). More bodies than any bound in bodies, more level-0

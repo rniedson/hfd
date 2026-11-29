@@ -96,8 +96,12 @@ All notable changes to this project are listed here. The format follows
   under 0.030 of the hand's length (a regression bound) and those three vertices.
 - Blocking studio, hands (#76, the maintainer's decision): the README's limits say what the drawn-shell check cannot
   see, a digit drawn under the palm's surface for most of its length, with the numbers measured on #76.
-- Blocking studio, hands (#77, the maintainer's decision): the same limits say the check does not report a digit's
-  base vertex left outside the palm, which no hand of 468 measured has.
+- Hands tests (#106, and the fourth item of #100): the memory test of `tests/test_generator.mjs` reads the same inside
+  its file and alone. It empties the hand caches first, compiles the code on 20 bodies, ten times, before the first
+  reading, and reads the heap after six collections; its diagnostic says how much of the 8 MB the full hand caches
+  take. Without `--expose-gc` it is reported as skipped, not passed, and what it checked then is a test of its own,
+  which now also edits a hands record in place (contact, corrections, angles, body) and compares the next character's
+  with a copy. `CONTRIBUTING.md` and the generator's README say that the heap test is skipped without the flag.
 - Blocking studio, hands (#141, the maintainer's decision on #52): level 1's default hand variant is `readable`
   (70 triangles a hand), not `budget` (40); the character at level of detail 1 has 532 triangles, not 472, and
   its topology version is 3. `handVariant: 'budget'` still gives the 40-triangle hand.
