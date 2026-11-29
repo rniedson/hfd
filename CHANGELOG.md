@@ -67,6 +67,12 @@ All notable changes to this project are listed here. The format follows
   `tests.yml`; `configure-pages` v6; `upload-pages-artifact` v5; `deploy-pages` v5).
 - `tools/check_repo.py` rejected `website/index.html` as an unreviewed top-level directory, which failed the "skill
   format and links" job on `main`: `website/` is now a reviewed top-level directory, and both READMEs list it.
+- Hands tests (#100, items 1 to 3): `tests/test_hand_dna.mjs` checks that every coordinate of a half-way blend is the
+  mean of the two hands' and that the wrist record's six points are its first six vertices, and that `buildHands`
+  returns a refused block's errors as `validateHands` gives them (its comment now says that the pose, controls and
+  grip branches of the path mapping are not reached through `buildHands`). The CPU performance test of
+  `tests/test_generator.mjs` asserts that every character it timed was built, the hand level 4 pass included, and
+  takes the triangle counts it prints from them.
 
 ### Changed
 

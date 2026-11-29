@@ -740,16 +740,22 @@ test('a raised arm leaves no gap at the shoulder: the ball stays with the trunk 
 // leave room for slower machines.
 test('performance on the CPU is measured (the GPU is not: see README.md)', (t) => {
   const dnas = GRID.slice(0, 100), noHands = { hands: { level: 4, left: { pose: 'HP01' }, right: { pose: 'HP01' } } };
-  const perCharacter = (options) => {
-    const start = process.hrtime.bigint();
-    for (const d of dnas) generate(d, options);
+  // each pass keeps what generate() gave (a refusal is { ok: false }, not a throw), read after the clock has stopped
+  const passes = [];
+  const perCharacter = (what, options) => {
+    const out = new Array(dnas.length), start = process.hrtime.bigint();
+    for (let i = 0; i < dnas.length; i++) out[i] = generate(dnas[i], options);
+    passes.push([what, out]);
     return Number(process.hrtime.bigint() - start) / 1e6 / dnas.length;
   };
   for (const d of GRID.slice(100, 110)) { generate(d); generate(d, noHands); }   // warm up the code, on other bodies
   clearHandCaches();
-  const fresh = perCharacter(), cached = perCharacter(), bare = perCharacter(noHands);
-  t.diagnostic(`${fresh.toFixed(2)} ms per character with hands new to the library (${gen.TRIANGLES[1]} triangles), ${Math.round(1000 / fresh)} a second`);
-  t.diagnostic(`${cached.toFixed(2)} ms per character with its hands cached, ${Math.round(1000 / cached)} a second; ${bare.toFixed(2)} ms without hand meshes (hand level 4)`);
+  const fresh = perCharacter('hands new'), cached = perCharacter('hands cached'), bare = perCharacter('hand level 4', noHands);
+  for (const [what, out] of passes) out.forEach((c, i) => assert.ok(c.ok, `${what}: ${dnas[i].id} was refused, not built: ${JSON.stringify(c.errors)}`));
+  const triangles = (what) => passes.find(([w]) => w === what)[1][0].measures.triangles;
+  for (const c of passes[2][1]) assert.deepEqual([c.hands.level, c.measures.hand_triangles], [4, { left: 0, right: 0 }], `${c.id}: the pass without hand meshes`);
+  t.diagnostic(`${fresh.toFixed(2)} ms per character with hands new to the library (${triangles('hands new')} triangles), ${Math.round(1000 / fresh)} a second`);
+  t.diagnostic(`${cached.toFixed(2)} ms per character with its hands cached, ${Math.round(1000 / cached)} a second; ${bare.toFixed(2)} ms without hand meshes (hand level 4, ${triangles('hand level 4')} triangles)`);
   assert.ok(fresh < 80, `${fresh.toFixed(2)} ms per character, hands new`);
   assert.ok(cached < 10, `${cached.toFixed(2)} ms per character, hands cached`);
 });
