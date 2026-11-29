@@ -732,6 +732,30 @@ test('a fist rests its little finger on the palm at every age, with no jump betw
   t.diagnostic(`HP04, the little finger's fold by age in months: ${rows.join(', ')}; the largest change between two ages sampled x${step.toFixed(3)} (bound 0.05)`);
 });
 
+// A fist's little finger with finger_length 0 on a newborn and on a child of 12 months (issue #151, the operator's
+// decision there: accept the overlap): its middle phalanx is in the palm at every curl, so no curl is clear. It rests
+// its distal phalanx on the palm with the middle phalanx's overlap allowed up to rig.FOLDED_OVERLAP_MAX (on the
+// reference hand, scaled with the hand) and said (hand-folded-overlap), where it was opened all the way (x0 at birth,
+// x0.184 at 12 months). No overlap is left as a collision at any level, and no hand of the sweep (the 24 poses on the
+// four bodies, the control sets) needs the allowance.
+test('a folded finger that cannot rest on the palm without its middle phalanx in it closes anyway, the overlap allowed and said', (t) => {
+  const rows = [];
+  for (const m of [0, 12]) for (const pose of ['HP04', 'HP23']) for (const level of [0, 1]) {
+    const h = build({ pose, body: bodyOf(presetDNA({ sex: 'male', age_months: m })), level, controls: { finger_length: 0 } }), s = h.dims.length / rig.REF_LENGTH, where = `${pose} at ${m} months, finger_length 0, level ${level}`;
+    const of = (rule) => h.corrections.filter((k) => k.rule === rule && k.path === 'fingers.pinky');
+    assert.equal(of('hand-folded').length, 1, `${where}: the little finger is not said folded: ${JSON.stringify(h.corrections.filter((k) => k.path === 'fingers.pinky'))}`);
+    assert.ok(of('hand-folded')[0].used > 0.9, `${where}: the little finger folded only to x${of('hand-folded')[0].used}`);
+    const o = of('hand-folded-overlap');
+    assert.equal(o.length, 1, `${where}: the overlap allowed is not said`);
+    assert.ok(o[0].used > 0 && o[0].used <= rig.FOLDED_OVERLAP_MAX * s + 1e-12, `${where}: overlap ${o[0].used} m, allowed ${rig.FOLDED_OVERLAP_MAX * s}`);
+    assert.deepEqual(h.corrections.filter((k) => k.rule === 'hand-collision' || k.rule === 'hand-collision-margin').map((k) => k.path), [], `${where}: an overlap left or the margin raised`);
+    if (level === 0) rows.push(`${pose} ${m} months x${of('hand-folded')[0].used}, the middle phalanx ${(o[0].used / s / MM).toFixed(2)} mm into the palm`);
+  }
+  const used = sweep().filter((it) => Object.values(it.hands).some((h) => h.corrections.some((k) => k.rule === 'hand-folded-overlap'))).map((it) => `${it.bodyName} ${it.pose}`);
+  assert.deepEqual(used, [], 'a hand of the sweep needs the folded overlap');
+  t.diagnostic(`${rows.join('; ')} (reference hand's scale; allowed ${(rig.FOLDED_OVERLAP_MAX / MM).toFixed(2)} mm)`);
+});
+
 // A folded finger whose joints all reach their limits before its tip meets the palm (issue #81): HP01 with the little
 // finger, or the index, authored at MCP 70, PIP 85 and a straight distal phalanx, spread to its limit away from the
 // hand. It is closed to its limits and said to have stopped there (hand-joint-limit, with the factor at which every
@@ -869,6 +893,32 @@ test('grip strength above 0.5 presses the fingers into the object, not into the 
   }
   for (const s of [0.55, 0.75]) assert.deepEqual(of(on('HP06', 0.003, s), 'hand-collision-margin'), [], `HP06 on 3 mm at ${s}: the margin raised`);
   t.diagnostic(`${wraps.join(' ')} on 3 and 6 mm at full strength: no overlap, no margin raised, no contact missed beyond the neutral's; finger flexion from 0.5 to 1: ${rows.join(', ')}`);
+});
+
+// A gripping finger that meets neither the object nor the palm by x3 of its authored curl (issue #89; the
+// operator's decision there: scan on to the joint limits): it curls on until the palm, the object or its joint limits
+// stop it, and the correction says which. Before, the scan ended at x3 and said 'limits' for all of them: HP03 (every
+// finger at MCP 20, PIP 35, DIP 15) at 20 and 3 mm, HP15 (the hook) at 3 mm. Measured on the reference hand: HP03's
+// index and little finger stop on the palm (x3.63 and x3.28), at 3 mm its ring finger too and its middle finger on the
+// ball (x3.02); HP15's middle and ring fingers are truly at their limits (PIP 110, DIP 85, x1.55).
+test('a gripping finger curls on until the palm, the object or its joint limits stop it, and the correction says which', (t) => {
+  const cases = [['HP03', 0.02, { index: 'palm', pinky: 'palm' }], ['HP03', 0.003, { index: 'palm', ring: 'palm', pinky: 'palm' }], ['HP15', 0.003, { middle: 'limits', ring: 'limits' }]];
+  const rows = [];
+  for (const [pose, R, want] of cases) {
+    const h = build({ pose, body: REF_HAND, level: 4, grip: { ...G0, grip_radius_m: R } }), where = `${pose} on ${R * 1000} mm`;
+    const said = Object.fromEntries(h.corrections.filter((k) => k.rule === 'hand-grip' && k.path.startsWith('fingers.')).map((k) => [k.path.slice(8), k.used]));
+    assert.deepEqual(said, want, `${where}: what stopped each finger that did not touch the object`);
+    const joints = rig.GRIP[getPose(pose).contact.type].joints ?? ['mcp', 'pip', 'dip'], authored = getPose(pose).fingers;
+    for (const [fn, by] of Object.entries(said)) {
+      const a = h.angles.fingers[fn], curled = joints.filter((j) => authored[fn][`${j}_flex_deg`] > 0), atLimit = curled.map((j) => a[`${j}_flex_deg`] === rig.LIMITS[j][1]);
+      if (by === 'limits') assert.ok(atLimit.every(Boolean), `${where}: ${fn} said at its joint limits, at ${curled.map((j) => `${j} ${a[`${j}_flex_deg`]}`).join(', ')}`);
+      else assert.ok(!atLimit.every(Boolean), `${where}: ${fn} said stopped by the ${by} with every joint it curls at its limit`);
+    }
+    const line = h.diagnostics.find((x) => x.startsWith('grip solved')) ?? '';
+    assert.ok(!/x3\.00 \(stopped by limits/.test(line), `${where}: the search's bound said as a stop: ${line}`);
+    rows.push(`${where}: ${line.slice(line.indexOf('curl ') + 5)}`);
+  }
+  t.diagnostic(rows.join('; '));
 });
 
 // A tilted cylinder or handle (issue #86): the thumb's target is over the point of the axis nearest the thumb's side

@@ -367,7 +367,9 @@ level 2); `handVariant` at a level other than 1, or a variant that does not exis
   object's axis; `grip_strength` closes or opens the contact curl by up to 12% (a look, not a force): a stronger grip
   presses the fingers into the object, never past the palm, where a finger the palm stopped stays. The fingers
   curl to the object and stop on it, a larger object curls them less, and what a pose cannot use (a radius on a pose
-  that holds nothing) is a `hand-grip-ignored` correction.
+  that holds nothing) is a `hand-grip-ignored` correction. A finger that does not reach the object (a shallow curl on
+  a small object) curls on until the palm or its joint limits stop it, and its `hand-grip` correction says which
+  (`used` `palm` or `limits`; `limits` only when every joint it curls is at its limit).
 
 ### The wrist interface
 
@@ -470,6 +472,13 @@ shorter, thicker fingers, eased to the adult's by 14 years), and age is not frai
   collar to what the palm does not hold leaves the worst at 4.27 mm, and moving the corners in alone makes the collar
   non-convex: the maintainer accepted it (#165). The test "the wrist: level 0's collar stands out of the palm only at
   ..." holds it under 0.030 of the hand's length, a regression bound.
+- **A folded finger whose middle phalanx goes into the palm.** A short, thick finger may be in the palm at every curl
+  of its fold: HP04's or HP23's little finger with `finger_length` 0 on a newborn and on a child of 12 months, where
+  the drawn middle phalanx and the drawn palm overlap from about a quarter of the fold on. Such a finger rests its
+  distal phalanx on the palm anyway, the middle phalanx's overlap allowed up to 1.3 mm on the reference hand, scaled
+  with the hand (a proposal, `FOLDED_OVERLAP_MAX`), and said: `hand-folded-overlap`, with the depth in `used`.
+  Measured on 2026-11-29: 1.24 mm on the newborn (x0.921 of the fold) and 0.31 mm at 12 months (x0.934), on the
+  reference hand's scale. The 24 poses on the tests' four bodies need none of it. The operator's decision on #151.
 - **The cost**, as the CPU test of `tests/test_generator.mjs` prints it (100 characters of the adult grid; `node
   --expose-gc --test --test-name-pattern="performance" tests/test_generator.mjs`), in ms a character:
 
@@ -497,7 +506,7 @@ shorter, thicker fingers, eased to the adult's by 14 years), and age is not frai
 | `hands/fit.js` | written by `tools/fit_hand_poses.mjs` from the poses and the mesh; `--check` says whether it is up to date |
 | legibility of the levels | not measured: looked at on the sheets (`tools/hand_sheets.mjs`) |
 | the 24 poses' angles | the maintainer's data ("experimental" in its own words) |
-| the hand's proportions, the age, sex and fat factors, the joint limits, the thumb's mapping, the grip objects' sizes, the controls' 15%, the contact tolerance, the caches' bounds | proposals of the hand rig (`hands/rig.js`), not measured |
+| the hand's proportions, the age, sex and fat factors, the joint limits, the thumb's mapping, the grip objects' sizes, the controls' 15%, the contact tolerance, the folded overlap allowed, the caches' bounds | proposals of the hand rig (`hands/rig.js`), not measured |
 | the hand's length and wrist ring | the body's own (this generator) |
 | the tolerances of the jump test, the bounds of the continuity test, the bounds of the wrist gaps | regression bounds of the tests: what was measured when each was written, rounded up |
 
