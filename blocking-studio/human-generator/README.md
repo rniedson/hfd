@@ -370,8 +370,9 @@ level 2); `handVariant` at a level other than 1, or a variant that does not exis
 - `size`, `palm_width`, `finger_length`, `finger_thickness`, and each finger's `length` and `thickness`: 0.5 is the
   body's own, 0 and 1 are 15% less and more (a proposal). `size` changes the hand's length, never its wrist ring.
 - Each finger's `curl` and `spread`, and the thumb's `flexion`, `abduction` and `opposition`: -1 to 1, from the pose
-  toward the joint's limit at -1 or 1; a finger's `twist` rolls it by up to 10 degrees. What each control did is a
-  `hand-control` correction, which says "at the joint limit" at the end of the range.
+  toward the joint's limit at -1 or 1; a finger's `twist` rolls it by up to 10 degrees. What each control did is said
+  in the side's `diagnostics` ("at the joint limit" at the end of the range), not in `corrections`: a control is used
+  as given (the maintainer's decision on #97); what the solver then changes is a correction of its own.
 - `grip_radius_m`: `null` is the pose's own object, scaled with the hand; a number is an absolute radius (the same 20
   mm on a child and on an adult). `object` changes the shape (cylinder, sphere, box, plane) and the tilt of the
   object's axis; `grip_strength` closes or opens the contact curl by up to 12% (a look, not a force): a stronger grip

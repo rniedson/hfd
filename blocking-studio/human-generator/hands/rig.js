@@ -298,12 +298,13 @@ const toward = (v, c, open, closed) => v + Math.abs(c) * ((c > 0 ? closed : open
 // from them): fingers.<f>.curl (-1 open .. 0 the pose's .. 1 closed to the limits), .spread (-1 .. 1 toward the lower /
 // upper spread limit), .twist (-1 .. 1, +-10 degrees); thumb.flexion (CMC, MCP and IP together, -1 straight .. 1 the
 // limits), .abduction (-1 adducts .. 1 abducts, toward the limits), .opposition (-1 .. 1, toward 0 / 90). Every control
-// used is reported; one that reaches a joint limit says so.
+// used is said in the diagnostics; one that reaches a joint limit says so. A control is used exactly as given, so it is
+// not a correction (the maintainer's decision on #97: corrections hold only what was corrected or limited); what the
+// solver then changes is (hand-folded, hand-thumb, ...). `corr` is kept for the callers.
 export function applyControls(A, controls, diag, corr) {
   const fc = controls?.fingers ?? {}, tc = controls?.thumb ?? {};
   const report = (path, value, changes, atLimit) => {
     diag.push(`control ${path} ${value}: ${changes.join(', ')}${atLimit ? ' (at the joint limit)' : ''}`);
-    corr.push({ rule: 'hand-control', path, asked: value, used: value, detail: changes.join(', ') + (atLimit ? '; at the joint limit' : '') });
   };
   for (const f of FINGERS) {
     const c = fc[f] ?? {};

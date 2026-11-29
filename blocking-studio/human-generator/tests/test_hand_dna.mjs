@@ -267,7 +267,9 @@ test('a pose object is read once, from its own data: it cannot take the place of
 // each solve, and before this an edit of a hand's corrections or contact reached every later build of the same solve.
 // Edited on both sides at every level, the next build of the same solve is what a clean cache builds.
 test('a hand returned is the caller\'s own: an edit of its corrections or its contact changes no later build', () => {
-  const ask = (side, level) => ({ pose: 'HP06', side, level, controls: { fingers: { index: { curl: 0.3 } } } });
+  // finger_thickness 1 cuts two finger widths (hand-finger-width): a correction at every level, now that a control used
+  // as given (the index curl) is none (#97, option A)
+  const ask = (side, level) => ({ pose: 'HP06', side, level, controls: { finger_thickness: 1, fingers: { index: { curl: 0.3 } } } });
   const keep = (h) => JSON.stringify({ corrections: h.corrections, contact: h.contact, angles: h.angles, positions: h.positions });
   const spoil = (h) => {
     h.corrections.push({ rule: 'mine' }); if (h.corrections[0]) { h.corrections[0].detail = 'edited'; h.corrections[0].used = -1; }
