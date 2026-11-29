@@ -60,6 +60,9 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
+- Blocking studio, hands (#141, the maintainer's decision on #52): level 1's default hand variant is `readable`
+  (70 triangles a hand), not `budget` (40); the character at level of detail 1 has 532 triangles, not 472, and
+  its topology version is 3. `handVariant: 'budget'` still gives the 40-triangle hand.
 - The repository is now `rniedson/hfd` (it was `rniedson/higgsfield-director-pro-skill`), named after `hfd.py`. GitHub
   redirects the old address, including `git clone`, `fetch` and `push`; the links in the repository use the new one.
   A clone made with the new address is a folder named `hfd`, so the install commands in both READMEs now use

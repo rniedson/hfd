@@ -26,10 +26,11 @@ import { quat as HQ, LIMITS as HAND_LIMITS } from './hands/rig.js';
 
 export { validate, blankDNA, stageOf, DNA_CONTRACT, STAGES, HEIGHTS, HEIGHT_LEVELS, GROUPS, ADULT_MONTHS };
 export const GENERATOR_VERSION = '0.3.0';
-export const TOPOLOGY_VERSION = { 1: 2 };   // per level of detail; a change of topology needs a new version (2: the hands)
+export const TOPOLOGY_VERSION = { 1: 3 };   // per level of detail; a change of topology needs a new version (2: the hands,
+                                            // 3: the default hands 'readable', #141)
 export const LOD_BUDGET = { 0: 1200, 1: 400, 2: 200, 3: 80, 4: 12 };   // proposed triangle budgets, not yet validated
 export const BODY_TRIANGLES = 392;          // the body without its hands (head, trunk, neck, arms, legs, ball joints)
-// What each level of detail has today, with its default hands (hand level 1, 'budget': 40 triangles a hand, measured
+// What each level of detail has today, with its default hands (hand level 1, 'readable': 70 triangles a hand, measured
 // by hands/mesh1.js). CHARACTER_TRIANGLES has the count for every hand level and variant.
 export const TRIANGLES = { 1: BODY_TRIANGLES + 2 * HANDS.HAND_LEVELS.find((l) => l.level === 1).triangles };
 
@@ -1079,7 +1080,7 @@ const fail = (code, path, message) => ({ ok: false, errors: [{ stage: 'generator
 // the generator all come back as explicit errors, and the caller keeps its last valid character.
 //   options.hands        the Hand DNA v1 block (hands/index.js, README.md "Hands"); left out: both hands in HP01, at
 //                        the hand level of the character's level of detail (LOD 1: level 1, 'preset')
-//   options.handVariant  a variant of the hand level (level 1: 'budget', the default, or 'readable'), or null
+//   options.handVariant  a variant of the hand level (level 1: 'readable', the default, or 'budget'), or null
 export function generate(input, options = {}) {
   const dna = snapshot(input);   // every value read once: what is checked below is what is built
   const checked = check(dna);

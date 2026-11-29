@@ -154,10 +154,11 @@ test('one topology: the same triangles, bone bindings and pieces for every chara
 });
 
 test('the triangle count is what the generator declares, and the gap to the proposed budget is known', () => {
-  // 392 for the body and 2 x 40 for the default hands (hand level 1 'budget', measured by hands/mesh1.js); before the
-  // hands it was 412, with a placeholder hand of 10 triangles on each arm
-  assert.equal(gen.TRIANGLES[1], 472);
-  assert.equal(gen.LOD_BUDGET[1], 400);   // the proposal; README.md says why level 1 has 472 and what 400 would cost
+  // 392 for the body and 2 x 70 for the default hands (hand level 1 'readable', the maintainer's decision on #52,
+  // measured by hands/mesh1.js); with 'budget' it was 472, and before the hands 412, with a placeholder hand of 10
+  // triangles on each arm
+  assert.equal(gen.TRIANGLES[1], 532);
+  assert.equal(gen.LOD_BUDGET[1], 400);   // the proposal; README.md says why level 1 has 532 and what 400 would cost
   const c = make(dnaFromId('M_H05_C04')), hands = c.pieces.filter((p) => p.name.startsWith('Hand_')).reduce((a, p) => a + p.t1 - p.t0, 0);
   assert.equal(c.measures.triangles - hands, 392);
 });
