@@ -59,6 +59,13 @@ class PublicBoundaryTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(check_public_path(path))
 
+    def test_the_price_chart_passes_and_nothing_beside_it(self):
+        self.assertEqual([], check_public_path("price-history/chart.svg"))
+        for path in ("price-history/chart.png", "price-history/other.svg", "price-history/2026/chart.svg",
+                     "docs/chart.svg"):
+            with self.subTest(path=path):
+                self.assertTrue(check_public_path(path))
+
     def test_blocking_studio_sheets_and_guide_images_pass_but_not_video(self):
         for path in (
             "blocking-studio/assets/characters/mannequin/mannequin.glb",
