@@ -95,7 +95,8 @@ actor and mesh); nothing yet keeps the original material to restore it, which #1
 Done for #195: [`config/smrs/`](../config/smrs/README.md) holds the map, its resolver and its test. Done for #196:
 the actors' [identities](../stage/README.md#actors-and-their-identity), with [`config/sais/`](../config/sais/identity_v1.json)
 for the palette. Done for #197: the [view modes](../stage/README.md#view-modes), on the stage and in the viewer. Done for #198: the
-[cues on the body](../stage/README.md#cues-on-the-body).
+[cues on the body](../stage/README.md#cues-on-the-body). Done for #199: twelve colours and their
+[check](../stage/README.md#actors-and-their-identity).
 
 
 - **#195 (SMRS map):** the aliases above; SHOULDER resolves to the upper arm; the exception list is `Root`,

@@ -1,18 +1,30 @@
 {
   "schema": "sais/1",
   "id": "IDENTITY_V1",
-  "version": 1,
-  "about": "The Semantic Actor Identification System's starting palette: each actor's colour and symbol, in the order they are handed out. Test proposals from the milestone's PDF (page 04 / SAIS), not a Seedance standard (#196).",
+  "version": 2,
+  "about": "The Semantic Actor Identification System's palette: each actor's colour, the colour's name in the prompt's legend, and a symbol, in the order they are handed out. Version 2 (#199, 2026-11-29): twelve colours chosen by search to stay apart in CIEDE2000 with normal vision and with simulated protanopia, deuteranopia and tritanopia, away from the HYBRID segment colours, the earliest actors taking the most distinct; version 1 had the PDF's six, whose yellow and green were almost one colour to a protanope (1.7). The symbol is kept in the record, but the body no longer shows it (2026-11-29): the plates carry the number.",
   "actor_id": "ACTOR_",
   "number_digits": 2,
   "default_group": "GROUP_A",
   "palette": [
-    { "color": "#EFC52E", "symbol": "circle" },
-    { "color": "#36D4B0", "symbol": "square" },
-    { "color": "#DA60D6", "symbol": "triangle" },
-    { "color": "#F28B35", "symbol": "diamond" },
-    { "color": "#6954DC", "symbol": "cross" },
-    { "color": "#9BCD3D", "symbol": "hexagon" }
+    { "color": "#FFDD00", "name": "yellow", "symbol": "circle" },
+    { "color": "#5533CC", "name": "indigo", "symbol": "square" },
+    { "color": "#884400", "name": "brown", "symbol": "triangle" },
+    { "color": "#00CCAA", "name": "turquoise", "symbol": "diamond" },
+    { "color": "#FF55EE", "name": "magenta", "symbol": "cross" },
+    { "color": "#779911", "name": "olive", "symbol": "hexagon" },
+    { "color": "#007755", "name": "dark green", "symbol": "star" },
+    { "color": "#EE4477", "name": "rose", "symbol": "pentagon" },
+    { "color": "#774477", "name": "plum", "symbol": "ring" },
+    { "color": "#EEAA55", "name": "light orange", "symbol": "heart" },
+    { "color": "#BB11FF", "name": "purple", "symbol": "arrow" },
+    { "color": "#BB1144", "name": "crimson", "symbol": "octagon" }
   ],
-  "beyond_palette": "Actor n takes colour (n-1) mod 6 and symbol ((n-1) + floor((n-1)/6)) mod 6, so the first 36 actors all differ in colour and symbol together, and the number tells every actor apart."
+  "check": {
+    "about": "The minimum CIEDE2000 difference palette_check.mjs accepts: between any two palette colours with normal vision, between them with each simulated colour-vision deficiency (Machado et al. 2009, severity 1), and between a palette colour and an SMRS segment colour (HYBRID paints both). Proposals of 2026-11-29, measured on this palette: 15.9, 9.6 and 10.2.",
+    "normal": 15,
+    "deficiency": 9,
+    "smrs": 10
+  },
+  "beyond_palette": "Actor n takes colour (n-1) mod 12 and symbol ((n-1) + floor((n-1)/12)) mod 12, so the first 144 actors all differ in colour and symbol together, and the number tells every actor apart."
 }

@@ -63,13 +63,16 @@ node --test blocking-studio/stage/tests/test_modes.mjs               # the view 
 node --test blocking-studio/stage/tests/test_modes_browser.mjs       # the view modes in Chrome (skipped without one)
 node --test blocking-studio/stage/tests/test_cues_browser.mjs        # the cues on the body in Chrome (skipped without one)
 node --test blocking-studio/config/smrs/tests/test_smrs.mjs         # the SMRS anatomy map (Node 22 or later)
+node --test blocking-studio/config/sais/tests/test_color.mjs        # the colour science of the palette check
+node --test blocking-studio/config/sais/tests/test_palette.mjs      # the actor palette stays distinguishable
 ```
 
 CI runs them on every pull request and on every push to `main`, with PyYAML installed so that the frontmatter is read
 as real YAML (`check_repo.py --require-yaml`). Without PyYAML, the local check reads it by pattern and says so. The
-last eleven lines need Node: the first five only matter for a change under `blocking-studio/human-generator/`, the
+last thirteen lines need Node: the first five only matter for a change under `blocking-studio/human-generator/`, the
 next five for a change under `blocking-studio/stage/`, `blocking-studio/viewer/` or `blocking-studio/config/`, the
-last one for a change to the SMRS map, its resolver, the mannequins or the generator. The browser tests also need
+next one for a change to the SMRS map, its resolver, the mannequins or the generator, and the last two for a change to
+the actor palette. The browser tests also need
 Chrome or Chromium and the network (Three.js comes from a CDN); they are skipped when no browser is found. `--expose-gc` is not
 optional there: without it the heap test of `test_generator.mjs` does not run and is reported as skipped.
 
