@@ -1,6 +1,6 @@
 # The skill: `higgsfield-director/`
 
-This folder **is** the skill, and the only folder you install: link it into a project's `.claude/skills/` (see the
+This folder **is** the skill, and the only folder you install: link it into a project's `.claude/skills/` or `.agents/skills/` (see the
 [Quick start](../README.md#quick-start)). The agent reads [`SKILL.md`](SKILL.md) first, on every request, and opens
 the rest only when a step needs it, so a quick prompt costs little.
 

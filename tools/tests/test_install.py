@@ -60,11 +60,12 @@ class Install(unittest.TestCase):
         self.assertFalse((self.home / ".claude").exists())
         self.assertIn("To remove:", r.stdout)
 
-    def test_claude_user_when_the_project_has_no_claude_folder(self):
+    def test_claude_project_by_default_even_without_a_claude_folder(self):
         self.agents("claude")
         r = self.run_install()
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertLinked(self.home / ".claude/skills/higgsfield-director")
+        self.assertLinked(self.project / ".claude/skills/higgsfield-director")
+        self.assertFalse((self.home / ".claude").exists())
 
     def test_claude_scope_user_by_flag(self):
         self.agents("claude"); (self.project / ".claude").mkdir()
@@ -72,18 +73,28 @@ class Install(unittest.TestCase):
         self.assertLinked(self.home / ".claude/skills/higgsfield-director")
         self.assertFalse((self.project / ".claude/skills").exists())
 
-    def test_codex(self):
+    def test_codex_project_by_default(self):
         self.agents("codex")
         r = self.run_install()
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertLinked(self.home / ".agents/skills/higgsfield-director")
+        self.assertLinked(self.project / ".agents/skills/higgsfield-director")
+        self.assertFalse((self.home / ".agents").exists())
         self.assertIn("codex mcp add higgsfield", r.stdout)
 
-    def test_codex_has_no_project_scope(self):
+    def test_codex_scope_user_by_flag(self):
         self.agents("codex")
-        r = self.run_install("--scope", "project")
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("--scope user", r.stderr)
+        r = self.run_install("--scope", "user")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertLinked(self.home / ".agents/skills/higgsfield-director")
+        self.assertFalse((self.project / ".agents").exists())
+
+    def test_the_home_folder_is_not_a_project(self):
+        self.agents("claude", "codex")
+        for agent in ("claude", "codex"):
+            r = self.run_install("--agent", agent, "--project", str(self.home))
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("home folder", r.stderr)
+        self.assertEqual(list(self.home.iterdir()), [])
 
     def test_both_agents_need_a_choice(self):
         self.agents("claude", "codex")
@@ -91,7 +102,7 @@ class Install(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("--agent", r.stderr)
         self.assertEqual(self.run_install("--agent", "codex").returncode, 0)
-        self.assertLinked(self.home / ".agents/skills/higgsfield-director")
+        self.assertLinked(self.project / ".agents/skills/higgsfield-director")
 
     def test_no_agent(self):
         r = self.run_install()
@@ -107,7 +118,7 @@ class Install(unittest.TestCase):
 
     def test_another_link_is_not_overwritten(self):
         self.agents("claude")
-        link = self.home / ".claude/skills/higgsfield-director"
+        link = self.project / ".claude/skills/higgsfield-director"
         link.parent.mkdir(parents=True); link.symlink_to(self.tmp)
         r = self.run_install()
         self.assertEqual(r.returncode, 1)
@@ -116,7 +127,7 @@ class Install(unittest.TestCase):
 
     def test_a_folder_is_not_overwritten(self):
         self.agents("claude")
-        folder = self.home / ".claude/skills/higgsfield-director"
+        folder = self.project / ".claude/skills/higgsfield-director"
         folder.mkdir(parents=True)
         r = self.run_install()
         self.assertEqual(r.returncode, 1)
@@ -129,6 +140,7 @@ class Install(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("would link", r.stdout)
         self.assertFalse((self.home / ".claude").exists())
+        self.assertFalse((self.project / ".claude").exists())
 
     def test_link_mentions_the_plugin(self):
         self.agents("claude")
@@ -137,7 +149,7 @@ class Install(unittest.TestCase):
 
     def test_plugin_claude_user(self):
         self.agents("claude")
-        r = self.run_install("--plugin")
+        r = self.run_install("--plugin", "--scope", "user")
         self.assertEqual(r.returncode, 0, r.stderr)
         root = str(SKILL.parent)
         self.assertEqual([c.split("|", 1)[1] for c in self.calls()],
@@ -146,8 +158,8 @@ class Install(unittest.TestCase):
         self.assertFalse((self.home / ".claude/skills").exists())
         self.assertIn("claude plugin uninstall higgsfield-director@hfd", r.stdout)
 
-    def test_plugin_claude_project_goes_in_local_settings(self):
-        self.agents("claude"); (self.project / ".claude").mkdir()
+    def test_plugin_claude_project_by_default_goes_in_local_settings(self):
+        self.agents("claude")
         r = self.run_install("--plugin")
         self.assertEqual(r.returncode, 0, r.stderr)
         calls = self.calls()
@@ -157,11 +169,19 @@ class Install(unittest.TestCase):
 
     def test_plugin_codex(self):
         self.agents("codex")
-        r = self.run_install("--plugin")
+        r = self.run_install("--plugin", "--scope", "user")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual([c.split("|", 1)[1] for c in self.calls()],
                          [f"codex plugin marketplace add {SKILL.parent}", "codex plugin add higgsfield-director@hfd"])
         self.assertFalse((self.home / ".agents").exists())
+
+    def test_plugin_codex_only_when_every_session_is_asked_for(self):
+        self.agents("codex")
+        for args in ((), ("--scope", "project")):
+            r = self.run_install("--plugin", *args)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("--scope user", r.stderr)
+        self.assertEqual(self.calls(), [])
 
     def test_plugin_not_beside_a_link(self):
         self.agents("claude")
@@ -178,6 +198,7 @@ class Install(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("load the skill twice", r.stderr)
         self.assertFalse((self.home / ".agents").exists())
+        self.assertFalse((self.project / ".agents").exists())
 
     def test_plugin_already_installed(self):
         self.agents("claude")
@@ -199,7 +220,7 @@ class Install(unittest.TestCase):
     def test_plugin_codex_not_over_another_marketplace_named_hfd(self):
         self.agents("codex")
         self.installed(".codex/config.toml", '[marketplaces.hfd]\nsource_type = "git"\nsource = "rniedson/hfd"\n')
-        r = self.run_install("--plugin")
+        r = self.run_install("--plugin", "--scope", "user")
         self.assertEqual(r.returncode, 1)
         self.assertIn("already added from rniedson/hfd", r.stderr)
         self.assertEqual(self.calls(), [])
