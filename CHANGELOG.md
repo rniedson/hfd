@@ -57,6 +57,11 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Blocking studio, hands (#151, after #178): the thumb's search of the whole range replaced the fit's answer on a tie of
+  rank when it was more than 0.5 mm nearer its contact (scaled to the hand); on HP04 on a 12-month hand with
+  `finger_length` 0 it took a thumb 1.3 mm off against the fit's 1.6 mm, which drew level 1's thumb 0.45 mm into its
+  palm (`hand-collision`, allowed 0.15 mm) and failed #151's test. The gain must now be more than the contact
+  tolerance (2 mm on the reference hand); HP06 on a sphere still goes from 24.9 to 4.3 mm off.
 - Blocking studio, hands (part of #97): the direct API (`hands/index.js`). `HAND_LEVELS` was not frozen and held the
   validator's mode lists by reference, so `HAND_LEVELS[1].modes.push('articulated')` widened what `validateHands`
   accepts; it is now a frozen copy, as are `BONE_NAMES`, the finger names the validator checks and `rig.FINGERS`.

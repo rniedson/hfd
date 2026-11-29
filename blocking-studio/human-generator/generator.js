@@ -730,8 +730,16 @@ function snapshotDeep(v, depth) {
 function resolveHands(options, lod) {
   const no = (stage, code, path, message) => ({ ok: false, errors: [{ stage, code, path, message }] });
   let opts;
-  try { opts = options === undefined || options === null ? {} : snapshotDeep(options, 8); }
-  catch (e) { return no('generator', 'TYPE', 'options', `the options could not be read: ${e && e.message}`); }
+  // the options are a plain object (its prototype Object.prototype or null), tested before the copy: the copy of a Map
+  // or a Date is a plain {} of its own keys, and what it carries would be dropped without a word
+  try {
+    if (options !== undefined && options !== null && !(isPlainObject(options) && [Object.prototype, null].includes(Object.getPrototypeOf(options)))) {
+      const name = isPlainObject(options) ? Object.getPrototypeOf(options)?.constructor?.name : null;
+      const what = Array.isArray(options) ? 'an array' : typeof options !== 'object' ? typeof options : name && name !== 'Object' ? `a ${name}` : 'an object with another prototype';
+      return no('generator', 'TYPE', 'options', `the options must be a plain object: { hands, handVariant } (got ${what})`);
+    }
+    opts = options === undefined || options === null ? {} : snapshotDeep(options, 8);
+  } catch (e) { return no('generator', 'TYPE', 'options', `the options could not be read: ${e && e.message}`); }
   if (!isPlainObject(opts)) return no('generator', 'TYPE', 'options', 'the options must be an object: { hands, handVariant }');
   for (const k of Reflect.ownKeys(opts)) {   // a symbol, or a string not allowed, is an unknown option
     if (typeof k !== 'string' || !['hands', 'handVariant'].includes(k)) return no('generator', 'UNKNOWN_KEY', `options.${String(k)}`, `unknown option ${typeof k === 'string' ? JSON.stringify(k) : String(k)} (allowed: hands, handVariant)`);
@@ -781,11 +789,11 @@ function characterHands(C, K, R, H) {
     const grip = { grip_radius_m: b.grip_radius_m ?? null, object: b.object ?? null, grip_strength: b.grip_strength ?? null };
     let h;
     if (H.level === 4) {
-      // no hand: nothing given for it is built, and each field given says so (the block's own fields once, with the
-      // left hand; a side's fields with that side)
+      // no hand: nothing given for it is built, and each field given says so with the value asked (the block's own
+      // fields once, with the left hand; a side's fields with that side; a pose other than the default HP01 too)
       const blockGiven = ['size', 'palm_width', 'finger_length', 'finger_thickness'].filter((k) => H.spec[k] !== undefined && H.spec[k] !== null);
-      const sideGiven = ['grip_radius_m', 'object', 'grip_strength', 'fingers', 'thumb'].filter((k) => b[k] !== undefined && b[k] !== null);
-      const ignored = (path, block) => ({ rule: 'hand-control-ignored', path, ...(block ? { block: true } : {}), asked: null, used: null, detail: 'hand level 4 has no hand: the forearm\'s end is closed and no pose is solved' });
+      const sideGiven = ['pose', 'grip_radius_m', 'object', 'grip_strength', 'fingers', 'thumb'].filter((k) => b[k] !== undefined && b[k] !== null && !(k === 'pose' && b[k] === 'HP01'));
+      const ignored = (path, block) => ({ rule: 'hand-control-ignored', path, ...(block ? { block: true } : {}), asked: plain(block ? H.spec[path] : b[path]), used: null, detail: 'hand level 4 has no hand: the forearm\'s end is closed and no pose is solved' });
       h = { ok: true, side, pose: b.pose, mode: null, level: 4, variant: null, positions: [], index: [], boneIndex: [], bones: [], pieces: [], angles: null, contact: null,
         corrections: [...(s === 'L' ? blockGiven.map((k) => ignored(k, true)) : []), ...sideGiven.map((k) => ignored(k, false))],
         diagnostics: [`hand level 4: no hand; the forearm's end is closed (no pose is solved)${blockGiven.length + sideGiven.length ? `; ignored: ${[...blockGiven, ...sideGiven].join(', ')}` : ''}`], triangles: 0, vertices: 0 };
@@ -1118,10 +1126,16 @@ function build(D, H) {
   const mesh = emit(K, R, sol, hands, boneIndexOf);
   if (!mesh.pos.every(Number.isFinite)) return fail('NON_FINITE', '', 'the geometry has a coordinate that is not a finite number');
   const bones = [...BONES.map(([name, parent]) => ({ name, parent, head: mesh.bind[name], rest: rest[name] ?? [0, 0, 0, 1] })), ...fingers];
-  // the hands' corrections join the body's, each with its side
-  const handCorrections = ['L', 'R'].flatMap((s) => hands[s].corrections.map((k) => ({ rule: k.rule,
-    channel: k.block ? `hands.${k.path}` : `hands.${SIDE_NAME[s]}${k.path ? '.' + k.path : ''}`,
-    asked: k.asked ?? null, used: k.used ?? null, detail: k.block ? `hands: ${k.detail}` : `hand ${SIDE_NAME[s]} (${hands[s].pose}): ${k.detail}` })));
+  // the hands' corrections join the body's, each with its side. A mirror's copied side is built from the source
+  // side's block: its corrections say so (mirrored_from, and in the detail), since the DNA's own block for that side
+  // was left out or replaced
+  const copiedSide = H.spec.mirror === 'right_to_left' ? 'L' : H.spec.mirror === 'left_to_right' ? 'R' : null;
+  const handCorrections = ['L', 'R'].flatMap((s) => hands[s].corrections.map((k) => {
+    const from = s === copiedSide && !k.block ? SIDE_NAME[s === 'L' ? 'R' : 'L'] : null;
+    return { rule: k.rule, channel: k.block ? `hands.${k.path}` : `hands.${SIDE_NAME[s]}${k.path ? '.' + k.path : ''}`,
+      asked: k.asked ?? null, used: k.used ?? null, ...(from ? { mirrored_from: `hands.${from}` } : {}),
+      detail: k.block ? `hands: ${k.detail}` : `hand ${SIDE_NAME[s]} (${hands[s].pose}${from ? `, mirrored from the ${from} hand's block` : ''}): ${k.detail}` };
+  }));
   const character = {
     ok: true, solved: true, generator: GENERATOR_VERSION, contract: DNA_CONTRACT,
     topology: { lod: D.lod, version: TOPOLOGY_VERSION[D.lod], hands: { level: H.level, mode: H.mode, variant: hands.L.variant ?? null } },
