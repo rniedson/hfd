@@ -14,10 +14,10 @@
 // of it in the test of neighbouring bodies.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, existsSync, realpathSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as gen from '../generator.js';
 import * as H from '../hands/index.js';
@@ -676,6 +676,57 @@ test('the ages sheet of tools/hand_sheets.mjs is written, each hand on the body 
   }
 });
 
+test('tools/hand_sheets.mjs refuses a folder inside the repository whatever its name, and the main checkout from a worktree (#97)', async (t) => {
+  // the check was !relative(repo, target).startsWith('..'), which let a folder named '..sheets' in, and the repository
+  // was the first folder up with a .git, which from a worktree kept in the main checkout is the worktree alone
+  const sheets = await import('../tools/hand_sheets.mjs');
+  assert.equal(typeof sheets.insideOf, 'function', 'tools/hand_sheets.mjs exports insideOf');
+  for (const [path, inside] of [['/r/repo', true], ['/r/repo/sheets', true], ['/r/repo/..sheets', true], ['/r/repo/...x/y', true],
+    ['/r/repo/a/../..sheets', true], ['/r', false], ['/r/other', false], ['/r/repo-2/sheets', false], ['/r/repo/../other', false]]) {
+    assert.equal(sheets.insideOf('/r/repo', path), inside, `${path} inside /r/repo`);
+  }
+  // a worktree kept inside the main checkout, as .claude/worktrees/<name> is
+  const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'hand-sheets-roots-')));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const main = join(tmp, 'main'), wt = join(main, 'worktrees', 'w'), meta = join(main, '.git', 'worktrees', 'w');
+  mkdirSync(meta, { recursive: true }); mkdirSync(join(wt, 'tools'), { recursive: true });
+  writeFileSync(join(meta, 'commondir'), '../..\n');
+  writeFileSync(join(wt, '.git'), `gitdir: ${meta}\n`);
+  assert.deepEqual(sheets.repositoryRoots(join(wt, 'tools')), [wt, main], 'a worktree and its main checkout');
+  assert.deepEqual(sheets.repositoryRoots(join(main, 'tools')), [main], 'the main checkout');
+  assert.deepEqual(sheets.repositoryRoots(join(tmp, 'elsewhere')), [], 'no repository');
+  // the tool itself: a folder of this repository named '..something' is refused and not created
+  const tool = fileURLToPath(new URL('../tools/hand_sheets.mjs', import.meta.url));
+  const [repo] = sheets.repositoryRoots(dirname(tool)), target = join(repo, `..hand-sheets-test-${process.pid}`);
+  t.after(() => rmSync(target, { recursive: true, force: true }));
+  const run = spawnSync(process.execPath, [tool, target, '--only', 'bones'], { encoding: 'utf8' });
+  assert.equal(run.status, 1, `exit ${run.status}: ${run.stdout.split('\n')[0]}`);
+  assert.match(run.stderr, /refused: .* is inside the repository/);
+  assert.ok(!existsSync(target), `${target} was created`);
+});
+
+test('tools/hand_sheets.mjs says a hand it could not build and a sheet that throws, each by its sheet\'s name, in its exit status too (#97)', async (t) => {
+  // a refused hand was drawn as red text in its cell only (one cell drew nothing) and the exit status was 0; a poses
+  // sheet that threw was said as "FAILED :", its job an arrow function with no name
+  const sheets = await import('../tools/hand_sheets.mjs');
+  assert.equal(typeof sheets.runJobs, 'function', 'tools/hand_sheets.mjs exports runJobs');
+  const out = mkdtempSync(join(tmpdir(), 'hand-sheets-jobs-'));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  const said = { log: [], error: [] }, log = { log: (s) => said.log.push(s), error: (s) => said.error.push(s) };
+  const sheet = (name) => ({ name, w: 1, h: 1, backPx: 0, svg: () => '<svg xmlns="http://www.w3.org/2000/svg"/>' });
+  const fine = { name: 'a fine sheet', run: () => { assert.equal(sheets.hand({ pose: 'HP01', level: 2 }).ok, true); return sheet('fine'); } };
+  assert.equal(sheets.runJobs([fine], out, log), 0, 'a sheet whose hands are built');
+  assert.deepEqual(said.error, []);
+  const refused = { name: 'a sheet with a refused hand', run: () => { assert.equal(sheets.hand({ pose: 'HP25', level: 2 }).ok, false); return sheet('refused'); } };
+  const thrown = { name: 'poses level 9', run: () => { throw new Error('a sheet that throws'); } };
+  assert.equal(sheets.runJobs([refused, fine, thrown], out, log), 1, 'a refused hand and a sheet that throws');
+  assert.ok(existsSync(join(out, 'hand_refused.svg')), 'the sheet with a refused hand is still written');
+  assert.equal(said.error.length, 2, said.error.join('\n'));
+  assert.match(said.error[0], /^NOT BUILT in a sheet with a refused hand: HP25 level 2: \w+: /);
+  assert.match(said.error[1], /^FAILED poses level 9: Error: a sheet that throws/);
+  assert.match(said.log.at(-1), /1 failed, 1 hand\(s\) not built$/);
+});
+
 // the joints of a built hand against rig.LIMITS, [] when every one is within
 function pastLimits(A) {
   const L = rig.LIMITS, out = [];
@@ -1295,6 +1346,24 @@ test('the library\'s fit check: a fit.js that differs from the fresh fit in anyt
   assert.deepEqual(checkFit(POSE_FIT, POSE_FIT, text), { ok: true, diff: 0, written: true });
   assert.equal(checkFit(POSE_FIT, POSE_FIT, text.replace('do not edit by hand', 'edit freely')).ok, false, 'a header edited by hand');
   assert.equal(checkFit(POSE_FIT, POSE_FIT, text.replace('},\n  HP02:', '},\n\n  HP02:')).ok, false, 'a line added between poses');
+});
+
+test('tools/fit_hand_poses.mjs refuses an argument it does not know before it fits or writes anything (#97)', () => {
+  // the only argument read was --check: --help, -h or a mistyped --chek ran the whole fit and rewrote hands/fit.js
+  const tool = fileURLToPath(new URL('../tools/fit_hand_poses.mjs', import.meta.url));
+  const file = fileURLToPath(new URL('../hands/fit.js', import.meta.url)), text = readFileSync(file, 'utf8'), mtime = statSync(file).mtimeMs;
+  for (const args of [['--chek'], ['--check', '--verbose'], ['check'], ['-c']]) {
+    const run = spawnSync(process.execPath, [tool, ...args], { encoding: 'utf8', timeout: 60000 });
+    assert.equal(run.status, 2, `${args.join(' ')}: exit ${run.status}, ${run.stdout.split('\n')[0]}`);
+    assert.match(run.stderr, /^unknown arguments? .*: nothing fitted, hands\/fit\.js not written\nusage: /, args.join(' '));
+  }
+  for (const flag of ['--help', '-h']) {
+    const run = spawnSync(process.execPath, [tool, flag], { encoding: 'utf8', timeout: 60000 });
+    assert.equal(run.status, 0, `${flag}: exit ${run.status}`);
+    assert.match(run.stdout, /^usage: node tools\/fit_hand_poses\.mjs \[--check\]/, flag);
+  }
+  assert.equal(readFileSync(file, 'utf8'), text, 'hands/fit.js was rewritten');
+  assert.equal(statSync(file).mtimeMs, mtime, 'hands/fit.js was written');
 });
 
 test('neighbouring bodies get neighbouring thumbs: no thumb angle of a pose changes by more than its bound between two neighbours', async (t) => {

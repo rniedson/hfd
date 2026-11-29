@@ -5,6 +5,8 @@
 //   node blocking-studio/human-generator/tools/fit_hand_poses.mjs           writes hands/fit.js
 //   node blocking-studio/human-generator/tools/fit_hand_poses.mjs --check   exits 1 if hands/fit.js is not what it writes:
 //     every field of every pose and knot (the measured ones within 1e-4), and the file's text
+//   node blocking-studio/human-generator/tools/fit_hand_poses.mjs --help    says this; any other argument is refused
+//     (exit 2) before anything is fitted or written, so a mistyped --check never rewrites hands/fit.js
 //
 // For each pose the solver runs from the authored angles at the adult knot ({ fit: false }), then at each younger knot
 // from the knot before it; where the thumb overlaps the palm or misses its contact on this mesh it moves the thumb, and
@@ -119,9 +121,23 @@ export function checkFit(fresh, file = POSE_FIT, text = readFileSync(FIT_FILE, '
   return { ok: written && diff <= 1e-4, diff, written };
 }
 
+// What the command line asks: 'write' with no argument, 'check' with --check alone, 'help' with --help or -h alone,
+// and 'refuse' (with the reason) for anything else.
+export function parseArgs(args) {
+  if (args.length === 0) return { action: 'write' };
+  if (args.length === 1 && args[0] === '--check') return { action: 'check' };
+  if (args.length === 1 && (args[0] === '--help' || args[0] === '-h')) return { action: 'help' };
+  return { action: 'refuse', reason: `unknown argument${args.length > 1 ? 's' : ''} ${args.join(' ')}` };
+}
+const USAGE = 'usage: node tools/fit_hand_poses.mjs [--check]\n  no argument: writes hands/fit.js\n'
+  + '  --check: exits 1 if hands/fit.js is not what this tool writes, and writes nothing\n  --help, -h: this';
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { action, reason } = parseArgs(process.argv.slice(2));
+  if (action === 'help') { console.log(USAGE); process.exit(0); }
+  if (action === 'refuse') { console.error(`${reason}: nothing fitted, hands/fit.js not written\n${USAGE}`); process.exit(2); }
   const t0 = performance.now(), fit = fitLibrary();
-  if (process.argv.includes('--check')) {
+  if (action === 'check') {
     const { ok, diff, written } = checkFit(fit);
     const text = written ? '' : '; its text is not the one this tool writes (edited by hand?)';
     console.log(`hands/fit.js is ${ok ? 'up to date' : 'out of date'} (largest difference ${diff}${text})${ok ? '' : ': run this tool again'}`);
