@@ -52,6 +52,11 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Blocking studio, editor (#96): `__hg.setHands` with a mirror and the copied side left out threw in the panel
+  (`hands.left.grip_radius_m`), did not rebuild, and left every control that refreshes the sliders throwing; a side
+  with only a pose showed `NaN mm`, and a block with no mode or level sent no level 1 variant. The page now completes
+  a block from `__hg.setHands` or `&hands=` before it keeps it (`editor_hands.js`, tested in `test_hand_dna.mjs`);
+  the README describes `__hg`.
 - Blocking studio, hands (#81): a folded finger whose joints all reach their limits before its tip meets the palm (a
   pose object with a straight distal phalanx, the little finger spread away from the hand) was said to rest on the
   palm (`hand-folded`, `used` 3: the search's bound). It is now closed to its limits and said as `hand-joint-limit`,
