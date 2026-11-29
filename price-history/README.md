@@ -52,15 +52,9 @@ The chart starts with the second weekly record: one week (2026-11-27) has no lin
 
 The index is the mean, over the rows quoted in both, of each row's credits against its credits on 2026-11-27: 100 means no change, 110 means 10% more on average.
 
-```mermaid
-xychart-beta horizontal
-    title "Credits for a 5 s video at 1080p, 2026-11-27"
-    x-axis ["magi_2", "wan3_0", "gemini_omni_flash_1_2", "kling4_0", "cinematic_studio_video_3_5", "cinematic_studio_video_4_0", "seedance_2_5"]
-    y-axis "credits" 0 --> 88
-    bar [12.5, 15, 16.25, 18.75, 65, 80, 80]
-```
+![Credits for a 5 s video on 2026-11-27, by model and resolution](chart.svg)
 
-The same request on every model that quotes it in the last record: a 5-second video at 1080p, cheapest first. A model without a 1080p tier is in the table only.
+The last record side by side: for each model, one bar per resolution, each from zero. A tier that is not a resolution (std, pro, basic) or a clip of another length is in the table only.
 
 | Model | Tier | Duration | Sound | 2026-11-27 | Since 2026-11-27 |
 |---|---|---|---|---:|---:|
