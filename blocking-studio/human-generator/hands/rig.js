@@ -1135,6 +1135,8 @@ function solvePose(ctx, pose, A, grip, diag, corr, fit = null) {
     // pairs meant to touch (the thumb and what its contact meets) may overlap: its soft pads 2.2 mm on the reference
     // hand; every other pair 0.3 mm
     const pens = penetrations(ctx, F, allow, 0.0003 * d.s).filter((p) => !(p.contact && p.depth < 0.0022 * d.s));
+    // a folded finger's middle phalanx in the palm where closeFolded allowed it (issue #151), as deep as it allowed
+    for (let i = pens.length - 1; i >= 0; i--) { const a = folded.overlaps.get(`${pens[i].i}-${pens[i].j}`) ?? folded.overlaps.get(`${pens[i].j}-${pens[i].i}`); if (a !== undefined && pens[i].depth <= a + 1e-9) pens.splice(i, 1); }
     if (!pens.length || round === 3) {
       diag.push(...local); corr.push(...lcorr);
       if (round > 0) { diag.push(`collision margin raised to ${mm(margin)} mm after the exact check`); corr.push({ rule: 'hand-collision-margin', path: 'pose', asked: mm(0.0005 * d.s), used: mm(margin), detail: 'the exact separating-axis check found an overlap; the pose was solved again with a larger clearance' }); }

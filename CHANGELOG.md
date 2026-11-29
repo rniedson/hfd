@@ -96,6 +96,53 @@ All notable changes to this project are listed here. The format follows
   inside a face, so it read 0.18 mm of an overlap of 0.85 mm. It now cuts each edge where it crosses the other shell
   and splits each face until the deepest point is found to within 1e-4 of the shells' extent (about 0.02 mm on
   the reference hand), never deeper than it is. No hand as built reports anything new.
+- Hands tests (#100, items 1 to 3): `tests/test_hand_dna.mjs` checks that every coordinate of a half-way blend is the
+  mean of the two hands' and that the wrist record's six points are its first six vertices, and that `buildHands`
+  returns a refused block's errors as `validateHands` gives them (its comment now says that the pose, controls and
+  grip branches of the path mapping are not reached through `buildHands`). The CPU performance test of
+  `tests/test_generator.mjs` asserts that every character it timed was built, the hand level 4 pass included, and
+  takes the triangle counts it prints from them.
+- Blocking studio, editor (#96): `__hg.setHands` with a mirror and the copied side left out threw in the panel
+  (`hands.left.grip_radius_m`), did not rebuild, and left every control that refreshes the sliders throwing; a side
+  with only a pose showed `NaN mm`, and a block with no mode or level sent no level 1 variant. The page now completes
+  a block from `__hg.setHands` or `&hands=` before it keeps it (`editor_hands.js`, tested in `test_hand_dna.mjs`);
+  the README describes `__hg`.
+- Hands (#94): the `ages` sheet of `tools/hand_sheets.mjs` was never written. Its bodies carried two keys the library
+  refuses (`source`, `height`), so no hand was built and the sheet threw; their fat was the arms' fat level, 8 to 14
+  times the share the generator gives the hand (0.487 to 0.647 against 0.047 to 0.080). Each hand of the sheet is now
+  built on `character.hands.right.body`, the body `generate()` gave it, and the comments of `hands/rig.js` say what
+  `body.fat` is.
+- Blocking studio, hands (#93): on a wrist ring too deep for its narrower side, level 0's collar cannot hold the
+  forearm's end over the wrist's range and nothing said so (`fit.closed` was written and read nowhere). The mesh is
+  unchanged; `buildHand` at level 0 now adds a `hand-wrist-open` correction (path `wrist`, `used` how far the ring
+  leaves the collar, in metres) only when the ring leaves it, and `generate()` passes it on. Measured on 2026-11-29:
+  1.21 mm on a 30/30/30 mm ring, 2.52 mm on 21/30/15; none on the 52 cases or the tests' bodies; on adults with the
+  fat all on the arms at `body_fat` 1, 66 of 162 female and 35 of 162 male bodies, by 0.01 to 0.22 mm.
+- Blocking studio, hands (#89, the operator's decision there: scan on to the joint limits): a gripping finger that met
+  neither the object nor the palm by x3 of its authored curl was posed at x3 (the search's bound) and said to have
+  stopped on its joint limits, whether its joints were at them or not. It now curls on until the palm, the object or its real joint
+  limits stop it, and `hand-grip` says which. On the reference hand: HP03 on a 20 mm ball, the index and little finger
+  stop on the palm (x3.63 and x3.28, not x3 "limits"); on 3 mm the middle finger meets the ball at x3.02; HP15 on a
+  3 mm bar leaves the middle and ring fingers at their limits (PIP 110, DIP 85), said at x1.55, not x3.00.
+- Blocking studio, hands (#151, the operator's decision there: accept the overlap): a fist's little finger with
+  `finger_length` 0 on a newborn or a child of 12 months has its middle phalanx in the palm at every curl, and was
+  opened all the way (x0 at birth, x0.184 at 12 months). It now rests its distal phalanx on the palm (x0.921 and
+  x0.934), its middle phalanx's overlap with the palm allowed up to 1.3 mm on the reference hand (`FOLDED_OVERLAP_MAX`,
+  a proposal) and said as `hand-folded-overlap`: 1.24 and 0.31 mm, measured on the reference hand's scale.
+- Blocking studio, hands (#89, the operator's decision there: scan on to the joint limits): a gripping finger that met
+  neither the object nor the palm by x3 of its authored curl was posed at x3 (the search's bound) and said to have
+  stopped on its joint limits, whether its joints were at them or not. It now curls on until the palm, the object or its real joint
+  limits stop it, and `hand-grip` says which. On the reference hand: HP03 on a 20 mm ball, the index and little finger
+  stop on the palm (x3.63 and x3.28, not x3 "limits"); on 3 mm the middle finger meets the ball at x3.02; HP15 on a
+  3 mm bar leaves the middle and ring fingers at their limits (PIP 110, DIP 85), said at x1.55, not x3.00.
+- Blocking studio, hands (#79): the thumb's search reuses what it already worked out (a point already costed, the
+  posed piece of a bone the step did not move, the exact check of the same two posed pieces); the separating-axis test
+  makes no array an axis and the angles are copied without JSON text. Every solve is the same to the last bit (232
+  solves compared: the 24 poses on the four test bodies and three presets, the control sets, four grip blocks) and the
+  fit is unchanged. A first solve costs 0.56 to 0.80 times what it did; HP12 on the reference hand 0.30 s, not
+  0.43 s. The comment above `HAND_LEVEL` said a new body costs about 15 ms a pose: that is the default pose, and the
+  README now gives the first solve of each of the 24 poses (up to 0.3 s on the bodies measured: the contacts the mesh
+  cannot quite meet).
 
 ### Changed
 
@@ -135,6 +182,8 @@ All notable changes to this project are listed here. The format follows
   redirects the old address, including `git clone`, `fetch` and `push`; the links in the repository use the new one.
   A clone made with the new address is a folder named `hfd`, so the install commands in both READMEs now use
   `R="$PWD/hfd/higgsfield-director"`.
+- Blocking studio, hands (#77, the maintainer's decision): the same limits say the check does not report a digit's
+  base vertex left outside the palm, which no hand of 468 measured has.
 
 ### Added
 
