@@ -56,6 +56,12 @@ All notable changes to this project are listed here. The format follows
   pose object with a straight distal phalanx, the little finger spread away from the hand) was said to rest on the
   palm (`hand-folded`, `used` 3: the search's bound). It is now closed to its limits and said as `hand-joint-limit`,
   `used` the factor at which every joint it curls is at its limit (x1.29 for MCP 70 and PIP 85).
+- Blocking studio, hands (#78): a folded finger already in the palm at its fold (a fist's little finger on a body up to
+  about two years) was opened to the first contact from the open hand, x0.414 of its fold at birth, then jumped to
+  x1.007 at 36 months. It now opens to the last clear curl below its fold, where its tip rests on the palm: x0.976 at
+  birth to x1.007 at 36 months, said as `hand-folded`. `hands/fit.js` is refitted (HP23 at 12 and 0 months: the
+  thumb on that finger misses it by 5.9 and 6.9 mm on the reference hand's scale, not 29.4 and 34.3), and HP23's
+  thumb changes by at most 6.8 degrees between neighbouring ages, not 25.0.
 - Hands tests (#98): four checks of `tests/test_hands.mjs` that could not fail now do. Mirroring compares the left
   hand with the right one reflected in x (`[-x, y, z]`, and `[q0, -q1, -q2, q3]` for each bone's rest and bind), not
   with the mirror functions the library itself applies; the age and sex factors are asked to go the way the test's
