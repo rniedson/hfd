@@ -317,6 +317,40 @@ test('the wrist: level 0 says when the forearm\'s end ring leaves its collar (ha
   t.diagnostic(`hand-wrist-open: ${rows.join('; ')}`);
 });
 
+// Issue #165, accepted by the maintainer: the collar's upper end is fitted to the forearm's ring, not to the palm, and
+// stands out of the palm wherever that ring does (hands/mesh0.js, the connector). Measured on 2026-11-29 by the
+// palm's face planes: the upper ring inside the palm on the tests' four bodies (by 0.51 mm at least); on 12 of the 52
+// cases its back edge (vertices 4 and 5) out, by 0.06 to 4.27 mm, and on 4 of them its palm-side ulnar corner
+// (vertex 2) too, by up to 2.45 mm; the largest is EXT_M_H01_C10's vertex 4 (0.0289 of the hand's length). The
+// bound, 0.030 L, is that largest rounded up: a regression bound, not a target.
+const COLLAR_CORNER_OUT_L = 0.030, COLLAR_VERTICES_OUT = [2, 4, 5];
+const collarUpperOut = (body) => {
+  const d = rig.handDimensions(body, {}), P = mesh0.pieces(d, rig.skeleton(d)), palm = rig.planesOf(P.bones[0].verts, P.bones[0].tris);
+  return { d, out: P.connector.verts.slice(12).map((v) => rig.sdPlanes(palm, v)) };
+};
+test('the wrist: level 0\'s collar stands out of the palm only at its upper back edge and palm-side ulnar corner, within the bound measured on the 52 cases', (t) => {
+  for (const B of BODIES()) {
+    const { out } = collarUpperOut(B.body);
+    assert.ok(Math.max(...out) < 0, `${B.name}: the collar's upper ring ${(Math.max(...out) / MM).toFixed(2)} mm out of the palm`);
+  }
+  const perVertex = [0, 0, 0, 0, 0, 0];
+  let worst = { L: -Infinity };
+  for (const dna of CASES) {
+    const c = make(dna, { hands: { level: 4, ...both('HP01') } });   // the forearm's ring is the same at every hand level
+    for (const side of ['left', 'right']) {
+      const { d, out } = collarUpperOut(c.hands[side].body);
+      out.forEach((s, k) => {
+        if (s <= 0) return;
+        assert.ok(COLLAR_VERTICES_OUT.includes(k), `${dna.id} ${side}: vertex ${k} of the collar's upper ring ${(s / MM).toFixed(2)} mm out of the palm`);
+        if (side === 'right') perVertex[k]++;
+        if (s / d.L > worst.L) worst = { L: s / d.L, mm: s / MM, at: `${dna.id} ${side}, vertex ${k}` };
+      });
+    }
+  }
+  t.diagnostic(`level 0's collar, the cases with each upper vertex out of the palm: ${perVertex.join(', ')} (vertices 0 to 5); the largest ${worst.mm.toFixed(2)} mm (${worst.L.toFixed(4)} L), ${worst.at}`);
+  assert.ok(worst.L <= COLLAR_CORNER_OUT_L, `${worst.at}: ${worst.L.toFixed(4)} L, bound ${COLLAR_CORNER_OUT_L} L`);
+});
+
 // the bounds on level 1's wrist gap, in hand lengths (measured for issue #54 on these bodies, 2026-11-28: 0.0465 L
 // for 'budget', the reference hand, and 0.0049 L for 'readable', the newborn)
 const L1_GAP = { budget: 0.047, readable: 0.006 };

@@ -388,7 +388,8 @@ level 2); `handVariant` at a level other than 1, or a variant that does not exis
   on 2026-11-29: never on the 52 cases (their largest w/f is 0.759) or the tests' four bodies; on adults with the fat
   all on the arms at `body_fat` 1, on 66 of 162 female and 35 of 162 male bodies, by 0.01 to 0.22 mm (5 female and
   no male bodies at 0.9, none at 0.8); on rings given to `buildHand`, 1.21 mm on 30/30/30 and 2.52 mm on 21/30/15
-  (w/f/b in mm, the reference hand's length). 'readable' to within 0.006 of the hand's
+  (w/f/b in mm, the reference hand's length). The collar itself stands out of the palm on broad builds (the limits
+  below, #165). 'readable' to within 0.006 of the hand's
   length. 'budget' leaves a gap at the ends of the range, which its one vertex under the ring cannot close: the tests
   hold it under 0.047 of the hand's length and under 0.29 of the ring's half-size toward the thumb (`f`), nothing at
   the neutral wrist. Measured on 2026-11-28 on the tests' four bodies: 0.279 to 0.285 `f`, at the full ulnar deviation
@@ -460,6 +461,15 @@ shorter, thicker fingers, eased to the adult's by 14 years), and age is not frai
   surface past half way along it in 283 pairs, up to 11.02 mm (level 2, HP16, the thumb under the palm for 0.85 of its
   length). Collisions are kept out by level 0's pieces, which the solver tests exactly; the drawn shells are a second
   look, not the guarantee. The maintainer's decision on #76.
+- **Level 0's wrist collar stands out of the palm.** Its upper end is fitted to the forearm's end ring, not to the
+  palm, and that ring itself leaves the palm above the pivot as the wrist turns (0.20 to 0.68 mm on the tests' four
+  bodies, 1.28 mm on the case EXT_M_H01_C10), so the collar stands out of the palm wherever the ring does. On the
+  tests' bodies that is below the collar's upper ring, which stays inside the palm. On broad builds the upper ring
+  stands out too: measured on 2026-11-29 on the 52 cases, its back edge on 12 of them, by 0.06 to 4.27 mm
+  (EXT_M_H01_C10, 0.029 of the hand's length), and its palm-side ulnar corner on 4, by up to 2.45 mm. Fitting the
+  collar to what the palm does not hold leaves the worst at 4.27 mm, and moving the corners in alone makes the collar
+  non-convex: the maintainer accepted it (#165). The test "the wrist: level 0's collar stands out of the palm only at
+  ..." holds it under 0.030 of the hand's length, a regression bound.
 - **The cost**, as the CPU test of `tests/test_generator.mjs` prints it (100 characters of the adult grid; `node
   --expose-gc --test --test-name-pattern="performance" tests/test_generator.mjs`), in ms a character:
 
