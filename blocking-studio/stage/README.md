@@ -48,7 +48,7 @@ for each frame at its exact time, and closes both. Out: `frames/`, `shot.mp4` (H
 `legend.txt` and `report.json` (frames, seconds taken, the GPU). It needs Node 22 or newer, Chrome or Chromium, and
 ffmpeg for the MP4; Three.js comes from the jsDelivr CDN, as in the viewer. `--swiftshader` draws on the CPU, for the
 same pixels on any machine. On an Apple M3 Pro, the 144 frames of the example took 2.6 s. `--mode` picks the
-[view mode](#view-modes); `report.json` records it.
+[view mode](#view-modes) and `--markers` shows the [markers](#cues-on-the-body); `report.json` records both.
 
 ## The shot file
 
@@ -73,6 +73,7 @@ same pixels on any machine. On an Apple M3 Pro, the 144 frames of the example to
 | units | metres; `y` is up; a mannequin faces `+z` at `yaw` 0, and `+x` is its left |
 | `set` | boxes, cylinders and spheres: `size` is the full width, height and depth; `at` is the centre; `rot` in degrees; optional `keys` with `at` and `rot` to move them |
 | `actors` | a mannequin from a GLB; each key may give `at` (the point between the feet), `yaw` and `pose` |
+| `markers` | `true` shows the pivot markers ([cues on the body](#cues-on-the-body)) in IDENTITY and HYBRID |
 | `view` | the [view mode](#view-modes) it renders in by default: `NEUTRAL`, `IDENTITY`, `ANATOMY` or `HYBRID` |
 | an actor's identity | `id` (`ACTOR_01`, written once and never changed or reused), `group` (`GROUP_A`), `identity` (`color`, `symbol`, `number`: the colour + symbol + number signature is unique in the shot) and `anatomy` (`HUMANOID_V1`, the [SMRS map](../config/smrs/README.md) its parts are named by). See [Actors and their identity](#actors-and-their-identity) |
 | `pose` | per bone, `[x, y, z]` in degrees, the same numbers as the viewer's sliders, so a pose found there is copied here |
@@ -84,7 +85,9 @@ same pixels on any machine. On an Apple M3 Pro, the 144 frames of the example to
 `node --test blocking-studio/stage/tests/test_shot.mjs` checks the format, the keys and the legend, and that every
 file in `shots/` is valid; `tests/test_actors.mjs` checks the identities and `tests/test_modes.mjs` the view modes. In a browser,
 `tests/test_modes_browser.mjs` takes a round trip through the four modes and checks that no transform, bone or camera
-value moved, that NEUTRAL comes back with its very materials and the same pixels, and that nothing a mode made is left. The page and the render refuse a shot with problems and name each one.
+value moved, that NEUTRAL comes back with its very materials and the same pixels, and that nothing a mode made is left;
+`tests/test_cues_browser.mjs` checks that every cue hangs from a bone and follows it, shows only in IDENTITY and HYBRID,
+and is seen from the right fixed views (the face band and sternum from the front, the spine dots from behind). The page and the render refuse a shot with problems and name each one.
 
 ## Actors and their identity
 
@@ -126,12 +129,33 @@ A mode changes materials only; switching never moves a block, a bone or the came
 | `ANATOMY` | each vertex in its [SMRS](../config/smrs/README.md) segment's colour, warm on the right, cool on the left; joints in the joints' gray | one actor in a complex action |
 | `HYBRID` | as ANATOMY, with the joints in the actor's colour | contact, partial occlusion |
 
+In IDENTITY and HYBRID the actors also carry their [cues on the body](#cues-on-the-body).
+
 Pick it with the shot's `"view"` field, `render_shot.mjs --mode`, `?mode=` in the page's address, or the selector in
 the panel; on the page, `stage.setViewMode('ANATOMY')`. The legend follows the mode, so a prompt quotes the colours
 that are on screen. NEUTRAL wears back the very material objects it was built with; what the other modes make is
 disposed of on the next change and when an actor is removed. The [viewer](../viewer/index.html) has the same selector
-for its one mannequin. The bands, symbols and front and back marks are
-[#198](https://github.com/rniedson/hfd/issues/198).
+for its one mannequin.
+
+## Cues on the body
+
+Identity and orientation signals bound to the bones ([#198](https://github.com/rniedson/hfd/issues/198)), so they
+survive any angle and follow every move. `cues.js` builds them from each mannequin's own triangles at rest (cross-sections
+for the bands, rays for the depth of the chest and back), so they fit any body the SMRS map can read.
+
+| Cue | What it says |
+|---|---|
+| bands | identity: a head band, and bands on the upper arms, wrists, thighs and ankles, each hugging its block (the actor's colour in HYBRID, a darker shade of it in IDENTITY, so it stands out from the body) |
+| plates | identity: the actor's number alone, in bold Verdana filling almost all of a wide, low white plate, on the chest and on the back; the colour says the rest, so the symbol is not on it |
+| face band | orientation: a dark band across the front half of the head; from the side it shows which way the head looks, from behind it is not seen |
+| sternum mark | orientation: a dark bar on the front of the chest, under the plate |
+| spine dots | orientation: four dark dots down the back |
+| markers | optional: small white spheres on the pivots (head, neck, pelvis, shoulders, elbows, wrists, hips, knees, ankles), on the surface, as a mocap suit carries them |
+
+They show in IDENTITY and HYBRID and are hidden in NEUTRAL and ANATOMY; no floating label. Markers are off until the
+shot says `"markers": true`, `render_shot.mjs --markers`, `?markers=1`, or the panel's box. The legend names the
+plates and bands. On the page, `stage.frameFrom(id, 'front' | 'back' | 'left' | 'right')` renders an actor alone from a
+fixed view, and `stage.cuePixels(id, view)` counts the pixels each kind of cue covers there.
 
 ## Not yet
 

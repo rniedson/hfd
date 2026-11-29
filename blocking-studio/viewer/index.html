@@ -56,6 +56,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadMap } from '../config/smrs/smrs.js';
 import { MODES, pickMode } from '../stage/modes.js';
 import { Painter, remember } from '../stage/paint.js';
+import { buildCues } from '../stage/cues.js';
 
 // ?glb=<path> loads another file; the default is the approved mannequin
 const params = new URLSearchParams(location.search);
@@ -64,7 +65,9 @@ const url = params.get('glb') || '../assets/characters/mannequin/mannequin.glb';
 const readJson = (u) => fetch(u, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(`${u}: HTTP ${r.status}`); return r.json(); });
 const smrsReady = readJson('../config/smrs/humanoid_v1.json').then(loadMap);
 const saisReady = readJson('../config/sais/identity_v1.json');
-const bodyMeshes = []; let painter = null, identityColor = null;
+// ?markers=1 shows the pivot markers in IDENTITY and HYBRID, as on the stage
+const bodyMeshes = []; let painter = null, identityColor = null, cues = null;
+const showMarkers = params.get('markers') === '1';
 const view = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -118,6 +121,9 @@ new GLTFLoader().load(url, (gltf) => {
   buildBonePanel();
   Promise.all([smrsReady, saisReady]).then(([smrs, sais]) => {
     painter = new Painter(smrs); identityColor = sais.palette[0].color;
+    root.updateMatrixWorld(true);
+    cues = buildCues({ bones: new Map(bones.map((b) => [b.name, b])), meshes: bodyMeshes, identity: { ...sais.palette[0], number: '01' },
+      isJoint: (n) => smrs.jointMaterials.has(n.userData.glbMaterial) });
     const sel = document.getElementById('mode');
     sel.replaceChildren(...MODES.map((m) => Object.assign(document.createElement('option'), { value: m, textContent: m })));
     sel.onchange = () => setViewMode(sel.value);
@@ -128,6 +134,7 @@ new GLTFLoader().load(url, (gltf) => {
 
 function setViewMode(m) {
   const mode = painter.paint([{ id: 'ACTOR_01', identityColor, meshes: bodyMeshes }], pickMode(m, null));
+  if (cues) cues.setMode(mode, showMarkers);
   document.getElementById('mode').value = mode; window.__mannequin.mode = mode;
   return mode;
 }

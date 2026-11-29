@@ -11,6 +11,7 @@
 //             (actors.js) }
 //   camera    keys: { t, at, look, lens, ease, cut }
 //   view      the view mode it renders in by default: NEUTRAL, IDENTITY, ANATOMY or HYBRID (modes.js)
+//   markers   true to show the pivot markers (cues.js) in IDENTITY and HYBRID
 // A key holds a time t and any of the channels it changes: at [x, y, z], rot [x, y, z] in degrees, yaw in degrees,
 // pose { bone: [x, y, z] degrees }, look, lens (mm). A channel a key leaves out keeps its course from the keys around.
 // Units are metres; y is up; a mannequin faces +z at yaw 0, and +x is its left.
@@ -90,6 +91,7 @@ export function validateShot(shot) {
   });
   errors.push(...validateIdentities(shot));
   if (shot.view !== undefined && !MODES.includes(shot.view)) err('view', `one of ${MODES.join(', ')}`);
+  if (shot.markers !== undefined && typeof shot.markers !== 'boolean') err('markers', 'true or false');
   if (!Array.isArray(shot.camera) || !shot.camera.length) err('camera', 'at least one key');
   else {
     keys('camera', shot.camera, ['at', 'look', 'lens']);
@@ -169,10 +171,12 @@ const SHAPE_WORD = { box: 'box', cylinder: 'cylinder', sphere: 'ball' };
 export function legend(shot, mode = 'NEUTRAL') {
   const lines = [];
   const actorWords = (a) => {
-    const id = a.id ? ` (${a.id})` : '', own = a.identity ? colorName(a.identity.color) : null;
-    if (mode === 'IDENTITY' && own) return `${own} mannequin "${a.name}"${id}`;
-    if (mode === 'ANATOMY') return `mannequin "${a.name}"${id} coloured by body segment, warm on its right, cool on its left`;
-    if (mode === 'HYBRID') return `mannequin "${a.name}"${id} coloured by body segment${own ? `, with ${own} joints` : ''}`;
+    const own = a.identity ? colorName(a.identity.color) : null;
+    // in IDENTITY and HYBRID the body carries its plates (the number) and its bands: the legend names them
+    const tag = a.identity ? ` (${a.id || 'no id'}: number ${a.identity.number} on chest and back, ${own} bands)` : a.id ? ` (${a.id})` : '';
+    if (mode === 'IDENTITY' && own) return `${own} mannequin "${a.name}"${tag}`;
+    if (mode === 'ANATOMY') return `mannequin "${a.name}"${a.id ? ` (${a.id})` : ''} coloured by body segment, warm on its right, cool on its left`;
+    if (mode === 'HYBRID') return `mannequin "${a.name}"${tag} coloured by body segment${own ? `, with ${own} joints` : ''}`;
     return `${a.color ? colorName(a.color) + ' ' : ''}mannequin "${a.name}"`;
   };
   for (const a of shot.actors || []) {

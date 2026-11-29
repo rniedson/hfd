@@ -7,6 +7,12 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Blocking studio, cues on the body (#198): identity bands (head, upper arms, wrists, thighs, ankles), the actor's
+  number, large and bold on wide chest and back plates, a face band across the front of the head, a sternum mark, spine dots,
+  and optional pivot markers on the surface. `stage/cues.js` builds them from each mannequin's triangles at rest and
+  binds each to its bone; they show in IDENTITY and HYBRID only, on the stage and in the viewer; the legend names them.
+  `stage.frameFrom` renders an actor alone from the four fixed views and `stage.cuePixels` counts what each cue covers
+  there; a browser test in CI checks binding, visibility per mode, the four views and that the cues follow the pose.
 - Blocking studio, view modes (#197): NEUTRAL, IDENTITY, ANATOMY and HYBRID paint the same actors, pose and camera
   four ways (the stage's look; each actor's SAIS colour; each vertex's SMRS segment colour; segments with the joints
   in the actor's colour). Picked by the shot's `view` field, `render_shot.mjs --mode`, `?mode=` or the panel's
