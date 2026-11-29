@@ -51,6 +51,10 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Blocking studio, hands (#81): a folded finger whose joints all reach their limits before its tip meets the palm (a
+  pose object with a straight distal phalanx, the little finger spread away from the hand) was said to rest on the
+  palm (`hand-folded`, `used` 3: the search's bound). It is now closed to its limits and said as `hand-joint-limit`,
+  `used` the factor at which every joint it curls is at its limit (x1.29 for MCP 70 and PIP 85).
 - `.github/workflows/static.yml`, the GitHub Pages deploy, never ran: `paths` and its list were indented under
   `branches`, so the file was not valid YAML and every push to `main` showed a failed run with no job. It now runs on
   pushes that change `website/` or the workflow, with the actions' current major versions (`checkout` v7, as in

@@ -543,8 +543,16 @@ function curl(base, c, joints = ['mcp', 'pip', 'dip']) {
   return g;
 }
 
-// the first contact as the finger curls (its joints in proportion); it also stops at the palm
-function curlToContact(ctx, A, fn, obj, joints = ['mcp', 'pip', 'dip'], margin, cmin = 0) {
+// the curl factor at which every joint the curl moves (authored above 0) is at its upper limit: past it nothing moves
+function limitCurl(base, joints = ['mcp', 'pip', 'dip']) {
+  let c = 0;
+  for (const j of joints) if (base[j] > 0) c = Math.max(c, LIMITS[j][1] / base[j]);
+  return c;
+}
+
+// the first contact as the finger curls (its joints in proportion); it also stops at the palm. The scan ends at cmax
+// (3 by default; closeFolded passes limitCurl, where every curled joint is at its limit)
+function curlToContact(ctx, A, fn, obj, joints = ['mcp', 'pip', 'dip'], margin, cmin = 0, cmax = 3) {
   const base = A[fn];
   const test = (c) => {
     const B = cloneA(A); B[fn] = curl(base, c, joints);
@@ -555,7 +563,6 @@ function curlToContact(ctx, A, fn, obj, joints = ['mcp', 'pip', 'dip'], margin, 
   const r0 = test(cmin);
   if (hit(r0)) return { c: cmin, by: r0.obj <= 0 ? 'object' : 'palm', start: true };
   let prev = cmin, c = cmin, found = null;
-  const cmax = 3;
   while (c < cmax) {
     c = Math.min(cmax, c + 0.02);
     const r = test(c);
@@ -805,15 +812,22 @@ function clampAuthored(A, diag, corr) {
 }
 
 // fingers authored as folded (MCP >= 70 and PIP >= 85: the fist, the thumbs, the folded fingers of the gestures) close
-// until the fingertip rests on the palm
+// until the fingertip rests on the palm. One whose joints all reach their limits first (a straight distal phalanx,
+// issue #81) is closed to its limits and said to have stopped there (hand-joint-limit), not to rest on the palm
 function closeFolded(ctx, A, margin, diag, corr, skip) {
-  const out = [];
+  const out = [], stopped = [];
   for (const fn of FINGERS) {
     if (skip.has(fn) || !(A[fn].mcp >= 70 && A[fn].pip >= 85)) continue;
-    const r = curlToContact(ctx, A, fn, null, ['mcp', 'pip', 'dip'], margin, 1);
-    if (r.c > 1.0005) { A[fn] = curl(A[fn], r.c); out.push(`${fn} x${r.c.toFixed(2)}`); corr.push({ rule: 'hand-folded', path: `fingers.${fn}`, asked: 1, used: +r.c.toFixed(3), detail: 'a folded finger closed until its tip rests on the palm' }); }
+    const r = curlToContact(ctx, A, fn, null, ['mcp', 'pip', 'dip'], margin, 1, Math.max(1, limitCurl(A[fn])));
+    if (r.by === 'limits') {
+      const before = A[fn]; A[fn] = curl(before, r.c);
+      const detail = `a folded finger closed to its joint limits before its tip reached the palm: x${r.c.toFixed(2)} (MCP ${f1(before.mcp)}->${f1(A[fn].mcp)}, PIP ${f1(before.pip)}->${f1(A[fn].pip)}, DIP ${f1(before.dip)}->${f1(A[fn].dip)})`;
+      stopped.push(`${fn} x${r.c.toFixed(2)}`);
+      corr.push({ rule: 'hand-joint-limit', path: `fingers.${fn}`, asked: 1, used: +r.c.toFixed(3), detail });
+    } else if (r.c > 1.0005) { A[fn] = curl(A[fn], r.c); out.push(`${fn} x${r.c.toFixed(2)}`); corr.push({ rule: 'hand-folded', path: `fingers.${fn}`, asked: 1, used: +r.c.toFixed(3), detail: 'a folded finger closed until its tip rests on the palm' }); }
   }
   if (out.length) diag.push(`folded fingers closed onto the palm: ${out.join(', ')}`);
+  if (stopped.length) diag.push(`folded fingers stopped on their joint limits before the palm: ${stopped.join(', ')}`);
 }
 
 // fingers against the palm, then neighbouring fingers against each other
