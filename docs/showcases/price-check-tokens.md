@@ -1,7 +1,7 @@
 # The day's prices without the model
 
 The skill writes no price: on each day of use it makes a table of that day's free quotes. The quotes cost no credits,
-but whoever makes them spends tokens. Record: [the README's measurement](../../README.md#what-a-price-check-costs-in-tokens)
+but whoever makes them spends tokens. Record: [the measurement](#what-was-measured)
 of 2026-11-27, in a long Claude Code session, with the same 29 prices each way.
 
 ## The request
