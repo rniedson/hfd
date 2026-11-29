@@ -1163,6 +1163,8 @@ function solvePose(ctx, pose, A, grip, diag, corr, fit = null) {
     // pairs meant to touch (the thumb and what its contact meets) may overlap: its soft pads 2.2 mm on the reference
     // hand; every other pair 0.3 mm
     const pens = penetrations(ctx, F, allow, 0.0003 * d.s).filter((p) => !(p.contact && p.depth < 0.0022 * d.s));
+    // a folded finger's middle phalanx in the palm where closeFolded allowed it (issue #151), as deep as it allowed
+    for (let i = pens.length - 1; i >= 0; i--) { const a = folded.overlaps.get(`${pens[i].i}-${pens[i].j}`) ?? folded.overlaps.get(`${pens[i].j}-${pens[i].i}`); if (a !== undefined && pens[i].depth <= a + 1e-9) pens.splice(i, 1); }
     if (!pens.length || round === 3) {
       diag.push(...local); corr.push(...lcorr);
       if (round > 0) { diag.push(`collision margin raised to ${mm(margin)} mm after the exact check`); corr.push({ rule: 'hand-collision-margin', path: 'pose', asked: +(0.0005 * d.s).toPrecision(6), used: +margin.toPrecision(6), detail: `the exact separating-axis check found an overlap; the pose was solved again with a larger clearance (${mm(margin)} mm, from ${mm(0.0005 * d.s)} mm)` }); }
@@ -1242,17 +1244,22 @@ export const CACHE_BOUNDS = Object.freeze({ geometry: 8, bindMeshes: 32, bodies:
 // hit sets its entry again, so the first key is always the one unused for longest, and that one leaves when a new entry
 // would pass the bound. The values are objects (a miss reads undefined); `name` is the cache's name in cacheSizes. A
 // bound that is not a whole number of 1 or more is refused: a mistyped name in CACHE_BOUNDS would give no bound at all.
+// lruCache registers the cache under its name (cacheSizes, clearCaches); boundedCache makes one that is not registered,
+// for the tests of the rule itself (tests/test_generator.mjs).
 const CACHES = new Map();
-export function lruCache(name, max) {
-  if (CACHES.has(name)) throw new Error(`lruCache: there is already a cache named ${name}`);
+export function boundedCache(max, name = 'an unregistered cache') {
   if (!(Number.isInteger(max) && max >= 1)) throw new Error(`lruCache: the bound of ${name} is ${max}, not a whole number of 1 or more`);
   const map = new Map();
-  const cache = {
+  return {
     get(key) { const hit = map.get(key); if (hit !== undefined) { map.delete(key); map.set(key, hit); } return hit; },
     set(key, value) { map.delete(key); while (map.size >= max) map.delete(map.keys().next().value); map.set(key, value); return value; },
     clear() { map.clear(); },
     sizes: () => ({ size: map.size, max }),
   };
+}
+export function lruCache(name, max) {
+  if (CACHES.has(name)) throw new Error(`lruCache: there is already a cache named ${name}`);
+  const cache = boundedCache(max, name);
   CACHES.set(name, cache);
   return cache;
 }

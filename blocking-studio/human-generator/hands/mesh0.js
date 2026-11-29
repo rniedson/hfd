@@ -301,12 +301,21 @@ function fitPalm(d, bones, starts) {
 // ------------------------------------------------------------------------------------------------- the connector
 // A closed hexagonal collar around the pivot, bound to the hand bone, shaped like a chamfered nut: its middle ring is
 // the wrist ring scaled out a little (at the pivot's height), and it tapers to a smaller ring below (inside the
-// forearm's end at rest, so only a short band shows) and above (inside the palm). Its ends are fitted so that the
-// forearm's open end, seen from the hand, stays inside it for every wrist flexion and deviation within SHAPE.wrist:
-// no gap opens and no open end shows. That holds where the middle ring is wide enough: on a ring deep for its width
-// (w near f or b, or past it) the widest collar it makes (both ends at scale 1) cannot hold the swept ring, and the
-// ring leaves it by fit.excess (issue #93; buildHand says it, 'hand-wrist-open'). Measured on 2026-11-29: never on
-// the tests' bodies and 52 cases (largest w/f 0.759); on fat-armed adults at body_fat 1, by 0.01 to 0.22 mm.
+// forearm's end at rest, so only a short band shows) and above (into the palm, as far as the forearm's end lets it: see
+// below). Its ends are fitted so that the forearm's open end, seen from the hand, stays inside it for every wrist
+// flexion and deviation within SHAPE.wrist: no gap opens and no open end shows. That holds where the middle ring is
+// wide enough: on a ring deep for its width (w near f or b, or past it) the widest collar it makes (both ends at scale
+// 1) cannot hold the swept ring, and the ring leaves it by fit.excess (issue #93; buildHand says it,
+// 'hand-wrist-open'). Measured on 2026-11-29: never on the tests' bodies and 52 cases (largest w/f 0.759); on fat-armed
+// adults at body_fat 1, by 0.01 to 0.22 mm. The upper end is fitted to the forearm's ring alone, not to the palm, and
+// the forearm's swept end ring itself leaves the palm above the pivot (0.20 to 0.68 mm on the tests' four bodies, 1.28
+// mm on the case EXT_M_H01_C10 at flexion -5 and deviation +30): the collar holds it there, so it stands out of the
+// palm wherever that ring does. On the tests' bodies that is between the middle and the upper ring, and the upper ring
+// is inside the palm (by 0.51 to 1.34 mm); on broad builds the upper ring stands out too: its back edge (vertices 4 and
+// 5) on 12 of the 52 cases, by 0.06 to 4.27 mm (EXT_M_H01_C10's vertex 4, 0.029 of the hand's length), and its
+// palm-side ulnar corner (vertex 2) on 4 of them, by up to 2.45 mm; measured on 2026-11-29 by the palm's face planes.
+// The maintainer accepted it (#165): fitting k1 to what the palm does not hold leaves the worst at 4.27 mm, and moving
+// the corners in alone makes the collar non-convex.
 export function forearmRingAt(d, flexDeg, devDeg) {
   // the forearm's end ring seen from the hand: the inverse of the hand's wrist rotation (flexion about +X, then ulnar
   // deviation about +Z: positive deviation moves the fingers toward the little finger)
