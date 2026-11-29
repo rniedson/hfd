@@ -550,10 +550,12 @@ function limitCurl(base, joints = ['mcp', 'pip', 'dip']) {
   return c;
 }
 
-// the first contact as the finger curls (its joints in proportion); it also stops at the palm. The scan ends at cmax
-// (3 by default; closeFolded passes limitCurl, where every curled joint is at its limit)
-function curlToContact(ctx, A, fn, obj, joints = ['mcp', 'pip', 'dip'], margin, cmin = 0, cmax = 3) {
-  const base = A[fn];
+// the first contact as the finger curls (its joints in proportion); it also stops at the palm. The scan goes on to
+// limitCurl, where every joint it curls is at its limit: 'limits' is returned only there, with that factor, never a
+// bound of the search (issue #89: the bound was 3, which cut off contacts with the palm or the object past x3 and
+// said 'limits' for them)
+function curlToContact(ctx, A, fn, obj, joints = ['mcp', 'pip', 'dip'], margin, cmin = 0) {
+  const base = A[fn], cmax = Math.max(cmin, limitCurl(base, joints));
   const test = (c) => {
     const B = cloneA(A); B[fn] = curl(base, c, joints);
     const F = fk(ctx.bones, restFromAngles(ctx.d, B));
@@ -833,7 +835,7 @@ function closeFolded(ctx, A, margin, diag, corr, skip) {
   const out = [], stopped = [];
   for (const fn of FINGERS) {
     if (skip.has(fn) || !(A[fn].mcp >= 70 && A[fn].pip >= 85)) continue;
-    const r = curlToContact(ctx, A, fn, null, ['mcp', 'pip', 'dip'], margin, 1, Math.max(1, limitCurl(A[fn])));
+    const r = curlToContact(ctx, A, fn, null, ['mcp', 'pip', 'dip'], margin, 1);
     if (r.start) {
       const back = lastClearBelow(ctx, A, fn, margin);
       if (back?.tip) { A[fn] = curl(A[fn], back.c); out.push(`${fn} x${back.c.toFixed(2)}`); corr.push({ rule: 'hand-folded', path: `fingers.${fn}`, asked: 1, used: +back.c.toFixed(3), detail: 'a folded finger in the palm at its fold opened until its tip rests on the palm' }); }
@@ -1009,8 +1011,8 @@ function solvePose(ctx, pose, A, grip, diag, corr, fit = null) {
           (c > r.c + 1e-9 ? pressed : held).push(fn);
         }
         B[fn] = curl(before, c, g.joints);
-        cs.push(`${fn} x${r.c.toFixed(2)}${r.by !== 'object' ? ` (stopped by ${r.by}${r.start ? ' at the start' : ''})` : ''}`);
-        if (r.by !== 'object') lcorr.push({ rule: 'hand-grip', path: `fingers.${fn}`, asked: 'contact', used: r.by, detail: `the finger stopped on the ${r.by} before touching the object` });
+        cs.push(`${fn} x${r.c.toFixed(2)}${r.by !== 'object' ? ` (stopped by ${r.by}${r.start ? ' at the start' : ''}${r.by === 'limits' ? ': every joint it curls at its limit, the object not reached' : ''})` : ''}`);
+        if (r.by !== 'object') lcorr.push({ rule: 'hand-grip', path: `fingers.${fn}`, asked: 'contact', used: r.by, detail: r.by === 'palm' ? 'the finger stopped on the palm before touching the object' : 'the finger curled until every joint it curls is at its limit and did not touch the object' });
       }
       const size = obj.type === 'box' ? `${mm(2 * obj.h[0])} x ${mm(2 * obj.h[1])} x ${mm(2 * obj.h[2])} mm box` : `${obj.type} of radius ${mm(G.R)} mm`;
       local.push(`grip solved on a ${size}${G.R !== G.own ? ` (the pose's own ${G.own === null ? 'none' : mm(G.own) + ' mm'})` : ''}, axis tilt ${f1(g.tilt)} deg: curl ${cs.join(', ')}${k !== 1 ? `; grip strength ${G.strength}: curl x${k.toFixed(3)} (a look, not a force${k > 1 ? `: ${pressed.length ? `${pressed.join(', ')} pressed into the object` : 'no finger pressed into the object'}${held.length ? `; ${held.join(', ')} held where the palm stops ${held.length > 1 ? 'them' : 'it'}` : ''}` : ': the fingers stand off the object'})` : ''}`);

@@ -805,6 +805,32 @@ test('grip strength above 0.5 presses the fingers into the object, not into the 
   t.diagnostic(`${wraps.join(' ')} on 3 and 6 mm at full strength: no overlap, no margin raised, no contact missed beyond the neutral's; finger flexion from 0.5 to 1: ${rows.join(', ')}`);
 });
 
+// A gripping finger that meets neither the object nor the palm by x3 of its authored curl (issue #89; the
+// operator's decision there: scan on to the joint limits): it curls on until the palm, the object or its joint limits
+// stop it, and the correction says which. Before, the scan ended at x3 and said 'limits' for all of them: HP03 (every
+// finger at MCP 20, PIP 35, DIP 15) at 20 and 3 mm, HP15 (the hook) at 3 mm. Measured on the reference hand: HP03's
+// index and little finger stop on the palm (x3.63 and x3.28), at 3 mm its ring finger too and its middle finger on the
+// ball (x3.02); HP15's middle and ring fingers are truly at their limits (PIP 110, DIP 85, x1.55).
+test('a gripping finger curls on until the palm, the object or its joint limits stop it, and the correction says which', (t) => {
+  const cases = [['HP03', 0.02, { index: 'palm', pinky: 'palm' }], ['HP03', 0.003, { index: 'palm', ring: 'palm', pinky: 'palm' }], ['HP15', 0.003, { middle: 'limits', ring: 'limits' }]];
+  const rows = [];
+  for (const [pose, R, want] of cases) {
+    const h = build({ pose, body: REF_HAND, level: 4, grip: { ...G0, grip_radius_m: R } }), where = `${pose} on ${R * 1000} mm`;
+    const said = Object.fromEntries(h.corrections.filter((k) => k.rule === 'hand-grip' && k.path.startsWith('fingers.')).map((k) => [k.path.slice(8), k.used]));
+    assert.deepEqual(said, want, `${where}: what stopped each finger that did not touch the object`);
+    const joints = rig.GRIP[getPose(pose).contact.type].joints ?? ['mcp', 'pip', 'dip'], authored = getPose(pose).fingers;
+    for (const [fn, by] of Object.entries(said)) {
+      const a = h.angles.fingers[fn], curled = joints.filter((j) => authored[fn][`${j}_flex_deg`] > 0), atLimit = curled.map((j) => a[`${j}_flex_deg`] === rig.LIMITS[j][1]);
+      if (by === 'limits') assert.ok(atLimit.every(Boolean), `${where}: ${fn} said at its joint limits, at ${curled.map((j) => `${j} ${a[`${j}_flex_deg`]}`).join(', ')}`);
+      else assert.ok(!atLimit.every(Boolean), `${where}: ${fn} said stopped by the ${by} with every joint it curls at its limit`);
+    }
+    const line = h.diagnostics.find((x) => x.startsWith('grip solved')) ?? '';
+    assert.ok(!/x3\.00 \(stopped by limits/.test(line), `${where}: the search's bound said as a stop: ${line}`);
+    rows.push(`${where}: ${line.slice(line.indexOf('curl ') + 5)}`);
+  }
+  t.diagnostic(rows.join('; '));
+});
+
 // A tilted cylinder or handle (issue #86): the thumb's target is over the point of the axis nearest the thumb's side
 // (hands/rig.js objectSpec), so at every tilt it stays within the hand, where the axis's crossing of that plane ran off
 // to 7e14 m at 90 degrees. On the reference hand the tilts that missed their contact by 3.9 to 30.8 mm meet it, and 90

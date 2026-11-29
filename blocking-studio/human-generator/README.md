@@ -367,7 +367,9 @@ level 2); `handVariant` at a level other than 1, or a variant that does not exis
   object's axis; `grip_strength` closes or opens the contact curl by up to 12% (a look, not a force): a stronger grip
   presses the fingers into the object, never past the palm, where a finger the palm stopped stays. The fingers
   curl to the object and stop on it, a larger object curls them less, and what a pose cannot use (a radius on a pose
-  that holds nothing) is a `hand-grip-ignored` correction.
+  that holds nothing) is a `hand-grip-ignored` correction. A finger that does not reach the object (a shallow curl on
+  a small object) curls on until the palm or its joint limits stop it, and its `hand-grip` correction says which
+  (`used` `palm` or `limits`; `limits` only when every joint it curls is at its limit).
 
 ### The wrist interface
 

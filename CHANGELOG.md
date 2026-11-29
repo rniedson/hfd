@@ -52,6 +52,12 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Blocking studio, hands (#89, the operator's decision there: scan on to the joint limits): a gripping finger that met
+  neither the object nor the palm by x3 of its authored curl was posed at x3 (the search's bound) and said to have
+  stopped on its joint limits, whether its joints were at them or not. It now curls on until the palm, the object or its real joint
+  limits stop it, and `hand-grip` says which. On the reference hand: HP03 on a 20 mm ball, the index and little finger
+  stop on the palm (x3.63 and x3.28, not x3 "limits"); on 3 mm the middle finger meets the ball at x3.02; HP15 on a
+  3 mm bar leaves the middle and ring fingers at their limits (PIP 110, DIP 85), said at x1.55, not x3.00.
 - Blocking studio, hands (#81): a folded finger whose joints all reach their limits before its tip meets the palm (a
   pose object with a straight distal phalanx, the little finger spread away from the hand) was said to rest on the
   palm (`hand-folded`, `used` 3: the search's bound). It is now closed to its limits and said as `hand-joint-limit`,
