@@ -60,6 +60,9 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
+- Blocking studio, hands (#141, the maintainer's decision on #52): level 1's default hand variant is `readable`
+  (70 triangles a hand), not `budget` (40); the character at level of detail 1 has 532 triangles, not 472, and
+  its topology version is 3. `handVariant: 'budget'` still gives the 40-triangle hand.
 - Both READMEs are shorter (from about 780 lines to about 130): what the skill does, why, how to install it, what is
   in the repository, and the disclaimer. The rest moved, word for word, to where it belongs: the five examples to
   `docs/examples.md` (the site's Examples page now comes from there), the quality and security results to

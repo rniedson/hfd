@@ -443,7 +443,7 @@ test('blending: hands of one topology blend and meet their ends; other pairs are
   const code = (r) => (r.ok ? 'ok' : `${r.errors[0].code} ${r.errors[0].path}`);
   assert.equal(code(H.blendHands(A, B1, 0.5)), 'BLEND_INCOMPATIBLE level');
   assert.equal(code(H.blendHands(A, build({ pose: 'HP04', side: 'left', level: 0, mode: 'articulated', body }), 0.5)), 'BLEND_INCOMPATIBLE side');
-  assert.equal(code(H.blendHands(B1, build({ pose: 'HP04', side: 'right', level: 1, variant: 'readable', body }), 0.5)), 'BLEND_INCOMPATIBLE index');
+  assert.equal(code(H.blendHands(B1, build({ pose: 'HP04', side: 'right', level: 1, variant: 'budget', body }), 0.5)), 'BLEND_INCOMPATIBLE index');
   assert.equal(code(H.blendHands(A, build({ pose: 'HP04', side: 'right', level: 0, mode: 'preset', body }), 0.5)), 'BLEND_INCOMPATIBLE level');
   assert.equal(code(H.blendHands(A, A, 1.5)), 'RANGE t'); assert.equal(code(H.blendHands(A, A, NaN)), 'TYPE t');
 });
@@ -1044,7 +1044,7 @@ const LEVEL_OPTIONS = [
 const handTriangles = (c, s) => c.pieces.filter((p) => p.name.startsWith('Hand_') && p.name.endsWith('_' + s)).reduce((n, p) => n + p.t1 - p.t0, 0);
 
 test('the character\'s triangles are the body\'s plus the hands\', at every level and variant', (t) => {
-  assert.equal(gen.TRIANGLES[1], gen.CHARACTER_TRIANGLES['1']); assert.equal(gen.TRIANGLES[1], 472);
+  assert.equal(gen.TRIANGLES[1], gen.CHARACTER_TRIANGLES['1']); assert.equal(gen.TRIANGLES[1], 532);
   assert.equal(gen.BODY_TRIANGLES, 392);
   const rows = [];
   for (const [key, options] of LEVEL_OPTIONS) {
@@ -1244,7 +1244,7 @@ test('corrections: the hands\' join the body\'s with their side; a joint limit i
 
 test('the defaults: both hands in HP01 at the level of the character\'s level of detail; a mode not built there takes its own level, with a note', () => {
   const c = make(WOMAN);
-  assert.deepEqual(c.topology.hands, { level: 1, mode: 'preset', variant: 'budget' });
+  assert.deepEqual(c.topology.hands, { level: 1, mode: 'preset', variant: 'readable' });   // #52, item 2
   assert.equal(c.hands.given, false); assert.deepEqual(c.hands.notes, []); assert.equal(c.hands.mirror, 'none');
   assert.equal(c.hands.left.pose, 'HP01'); assert.equal(c.hands.right.pose, 'HP01');
   for (const side of ['left', 'right']) for (const k of ['pose', 'angles', 'contact', 'triangles', 'wrist', 'body', 'corrections', 'diagnostics']) assert.ok(k in c.hands[side], `${side}.${k}`);

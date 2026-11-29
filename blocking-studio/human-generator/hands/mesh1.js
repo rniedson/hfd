@@ -175,7 +175,7 @@ const SPECS = {
   budget: { palm: 'box', base: 'pyramid', fingers: { index: 'tetra', middle: 'tetra', ring: 'tetra', pinky: 'tetra' }, thumb: 'bent' },
   readable: { palm: 'thenar', base: 'skirt', fingers: { index: 'tube', middle: 'bent', ring: 'bent', pinky: 'bent' }, thumb: 'tube' },
 };
-export const DEFAULT_VARIANT = 'budget';
+export const DEFAULT_VARIANT = 'readable';   // the maintainer's decision on #52 (item 2)
 
 const DIGIT_SHELL = {
   tetra: { verts: 4, tris: [...capStart([0, 1, 2]), ...fan([0, 1, 2], 3)] },

@@ -101,7 +101,7 @@ const characters = [];   // { char, mesh, bones, rest, item }
 const clone = (o) => JSON.parse(JSON.stringify(o));
 // The hands: the Hand DNA block and the level 1 variant, handed to every generate() of the page (lineups included).
 let hands = { mode: null, level: null, mirror: 'none', left: { pose: 'HP01', grip_radius_m: null }, right: { pose: 'HP01', grip_radius_m: null } };
-let handVariant = 'budget';
+let handVariant = 'readable';
 const MODE_LEVEL = { articulated: 0, preset: 1, simplified: 2 };   // where a mode lands at LOD 1 when the level is left null (generator.js)
 const handLevel = () => hands.level ?? (hands.mode === null ? 1 : MODE_LEVEL[hands.mode]);
 const handOptions = () => ({ hands: clone(hands), handVariant: handLevel() === 1 ? handVariant : null });

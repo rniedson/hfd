@@ -242,8 +242,9 @@ hand's own solver checks its pieces exactly).
 
 ## Triangles
 
-Level of detail 1 has **472 triangles**: 392 for the body and 40 for each hand (hand level 1, 'budget', the default).
-The proposed budget is 400: the body alone holds it (392); with the hands it does not.
+Level of detail 1 has **532 triangles**: 392 for the body and 70 for each hand (hand level 1, 'readable', the default
+since the maintainer's decision on #52). The proposed budget is 400: the body alone holds it (392); with the hands it
+does not, not even with 'budget' (472).
 
 | Piece | Triangles |
 |---|---|
@@ -251,7 +252,7 @@ The proposed budget is 400: the body alone holds it (392); with the hands it doe
 | chest, abdomen, pelvis | 46, 32, 44 |
 | neck | 12 |
 | each arm: upper arm, forearm | 12, 12 (the forearm is open at the wrist, where the hand's base closes it) |
-| each hand (hand level 1 'budget': a palm and five digits) | 40 |
+| each hand (hand level 1 'readable': a palm and five digits with bent fingers) | 70 |
 | each leg: thigh, shin (with the calf), foot | 12, 24, 14 |
 | six ball joints (shoulders, elbows, knees) | 48 |
 
@@ -260,8 +261,8 @@ The whole character at each hand level (measured, `CHARACTER_TRIANGLES`):
 | Hand level | A hand | The character |
 |---|---|---|
 | 0 (articulated or preset) | 332 | 1,056 |
-| 1 'budget' (the default) | 40 | 472 |
-| 1 'readable' | 70 | 532 |
+| 1 'readable' (the default) | 70 | 532 |
+| 1 'budget' | 40 | 472 |
 | 2 | 20 | 432 |
 | 3 | 12 | 416 |
 | 4 (no hand: each forearm closed by 4) | 0 | 400 |
@@ -282,8 +283,8 @@ is no hand). Nothing is stored per character: the same DNA and the same hands gi
 |---|---|---|---|---|---|
 | 0 | A `articulated` | 16 | 332 | 200 | the full hand: a faceted palm with its thenar (40), a wrist connector (32), three chamfered segments a finger (20 each, the tips 12), the thumb's metacarpal and two phalanges; the pose is the bones' rest rotations |
 | 0 | B `preset` | 1 | 332 | 200 | the same mesh, posed and baked on the hand bone |
-| 1 | B `preset`, variant `budget` (default) | 1 | 40 | 32 | a palm and five rigid digits, baked from the same solved skeleton |
-| 1 | B `preset`, variant `readable` | 1 | 70 | 47 | the same with bent fingers: tells the 24 poses apart (below) |
+| 1 | B `preset`, variant `budget` | 1 | 40 | 32 | a palm and five rigid digits, baked from the same solved skeleton |
+| 1 | B `preset`, variant `readable` (default) | 1 | 70 | 47 | the same with bent fingers: tells the 24 poses apart (below) |
 | 2 | C `simplified` | 1 | 20 | 14 | the four fingers in one volume, the thumb apart |
 | 3 | C `simplified` | 1 | 12 | 8 | a mitten |
 | 4 | none | 0 | 0 | 0 | no hand: the forearm's end is closed |
@@ -298,12 +299,13 @@ is no hand). Nothing is stored per character: the same DNA and the same hands gi
   of each digit the child of `Hand_L`. Their rest rotations hold the pose. Modes B and C add no bone: the 23 bones stay,
   so the mannequins' poses and clips still fit.
 - **The default** is both hands in HP01 at the hand level of the character's level of detail (LOD 1: hand level 1,
-  mode B, 'budget'). A `null` level takes that level when the mode is built there, otherwise the mode's own (A: level
+  mode B, 'readable'). A `null` level takes that level when the mode is built there, otherwise the mode's own (A: level
   0, C: level 2), and `character.hands.notes` says so.
-- **Two variants of level 1.** 'budget' is the maintainer's 24 to 40 triangles; 'readable' (70) bends the fingers so
-  that the 24 poses can be told apart, which 'budget' and the lower levels cannot always do. No test measures how well
-  a level reads: look at it on the sheets, `node tools/hand_sheets.mjs <a folder outside the repository> --only
-  poses,lod` (from `blocking-studio/human-generator/`).
+- **Two variants of level 1.** 'readable' (70, the default by the maintainer's decision on #52) bends the fingers so
+  that the 24 poses can be told apart, which 'budget' and the lower levels cannot always do; 'budget' is the brief's
+  24 to 40 triangles, kept by name (`handVariant: 'budget'`). No test measures how well a level reads: look at it on
+  the sheets, `node tools/hand_sheets.mjs <a folder outside the repository> --only poses,lod` (from
+  `blocking-studio/human-generator/`).
 
 ### The Hand DNA
 
@@ -522,7 +524,7 @@ the adult grid of 200 and 14 invalid DNAs.
 | extreme combinations | the 16 extremes and the grid of 200: solved, or reported as corrections |
 | feet on the floor | every case within 0.5 mm |
 | deterministic regeneration | the same DNA gives the same arrays; a value set and set back leaves no trace |
-| triangle count | 472 at level 1 (392 for the body, 40 a hand), against the proposed 400 |
+| triangle count | 532 at level 1 (392 for the body, 70 a hand, 'readable'), against the proposed 400 |
 | performance | CPU time a character with hands new to the library, with them cached and with no hand mesh, under bounds of 80 and 10 ms (the figures are in "How the hands are built on a body") |
 | memory | 4,000 characters keep less than 8 MB of heap (1.39 MB on Node 22 and 1.29 MB on Node 24 in CI on 2026-11-28); the hands' caches hold their bounds |
 | fallback on failure | an invalid DNA returns errors and throws nothing |
