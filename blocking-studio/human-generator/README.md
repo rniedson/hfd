@@ -43,6 +43,13 @@ Then go to <http://localhost:8766/blocking-studio/human-generator/index.html>.
 - **URL:** `?id=F_H05_C05` or `?id=F_A05_H05_C04`, `&mode=ages`, `&view=front|three_quarter|side|back|top`,
   `&pose=test|neutral`, `&pieces=1`, `&colliders=1`, `&panel=0`, `&cases=PAIR_`, `&hands=<Hand DNA JSON>`,
   `&handVariant=readable`.
+- **Script:** `window.__hg` drives the page from the console or a script: `set(dna, mode, view)`,
+  `setHands(block, variant)` (returns whether the generator accepted the block; a refused one is undone), `hands()`
+  (the options every character of the page is built with) and `characters`. A block from `setHands` or `&hands=` is
+  completed before it is kept ([`editor_hands.js`](editor_hands.js)): `mode`, `level` and `mirror` when left out as
+  the panel's defaults (`null`, `null`, `none`), `grip_radius_m` `null` on a side without one, and a mirror's copied
+  side, when left out, a copy of the source side. The hands built are the same; a block the generator refuses is not
+  completed.
 - **Three.js:** loaded from the jsDelivr CDN (`three@0.170.0`). No build step and no install.
 
 ## The DNA
@@ -367,7 +374,9 @@ level 2); `handVariant` at a level other than 1, or a variant that does not exis
   object's axis; `grip_strength` closes or opens the contact curl by up to 12% (a look, not a force): a stronger grip
   presses the fingers into the object, never past the palm, where a finger the palm stopped stays. The fingers
   curl to the object and stop on it, a larger object curls them less, and what a pose cannot use (a radius on a pose
-  that holds nothing) is a `hand-grip-ignored` correction.
+  that holds nothing) is a `hand-grip-ignored` correction. A finger that does not reach the object (a shallow curl on
+  a small object) curls on until the palm or its joint limits stop it, and its `hand-grip` correction says which
+  (`used` `palm` or `limits`; `limits` only when every joint it curls is at its limit).
 
 ### The wrist interface
 
@@ -382,7 +391,13 @@ level 2); `handVariant` at a level other than 1, or a variant that does not exis
   axes in the body (`fingers`, `palm`, `thumb`) and both rings in the bind pose.
 - **Wrist flexion and deviation** (about the hand's X, and about the palm's normal toward the little finger): level 0's
   connector keeps the forearm's end inside the hand from -70 to +70 degrees of flexion and -20 to +30 of deviation
-  (tested on four bodies, and on a character through the interface above); 'readable' to within 0.006 of the hand's
+  (tested on four bodies, on the 52 cases, and on a character through the interface above) where the ring is not too
+  deep for its narrower side. On a ring that is, the widest collar it makes cannot hold the forearm's end, the mesh is
+  left as fitted, and the hand says how far the ring leaves it: `hand-wrist-open`, `used` in metres (#93). Measured
+  on 2026-11-29: never on the 52 cases (their largest w/f is 0.759) or the tests' four bodies; on adults with the fat
+  all on the arms at `body_fat` 1, on 66 of 162 female and 35 of 162 male bodies, by 0.01 to 0.22 mm (5 female and
+  no male bodies at 0.9, none at 0.8); on rings given to `buildHand`, 1.21 mm on 30/30/30 and 2.52 mm on 21/30/15
+  (w/f/b in mm, the reference hand's length). 'readable' to within 0.006 of the hand's
   length. 'budget' leaves a gap at the ends of the range, which its one vertex under the ring cannot close: the tests
   hold it under 0.047 of the hand's length and under 0.29 of the ring's half-size toward the thumb (`f`), nothing at
   the neutral wrist. Measured on 2026-11-28 on the tests' four bodies: 0.279 to 0.285 `f`, at the full ulnar deviation
@@ -409,13 +424,14 @@ The hands' corrections join `corrections` with rules named `hand-*` and the chan
 `hands.right.<path>`: `hand-thumb`, `hand-folded`, `hand-palm-clearance`, `hand-finger-spread`, `hand-grip`,
 `hand-grip-ignored`, `hand-control`, `hand-control-ignored`, `hand-joint-limit`, `hand-collision-margin` (the solver
 moved or stopped something, or did not use what was given, and says what), `hand-contact-missed` (a contact the mesh
-cannot meet, below), and `hand-collision`: an overlap inside a hand that the hand's solver could not clear, which makes
-`solved` false. A joint limit is not a failure. `hand-folded` is said only for a folded finger whose tip rests on the
-palm: closed onto it, or, when the finger is already in the palm at its fold (a small child's little finger), opened to
-the last curl clear of it below the fold (`used` under 1). One whose joints all reach their limits first is closed to
+cannot meet, below), `hand-wrist-open` (level 0: the forearm's end ring leaves the wrist connector somewhere in the
+wrist's range, channel `hands.<side>.wrist`, `used` how far in metres; see the wrist interface; `solved` stays as it is:
+a gap, not an overlap), and `hand-collision`: an overlap inside a hand that the hand's solver could not clear, which
+makes `solved` false. A joint limit is not a failure. `hand-folded` is said only for a folded finger whose tip rests on
+the palm: closed onto it, or, when the finger is already in the palm at its fold (a small child's little finger), opened
+to the last curl clear of it below the fold (`used` under 1). One whose joints all reach their limits first is closed to
 them and said as `hand-joint-limit`, with the factor in `used`. Where the library's fit moves a pose's thumb (HP01's,
-for one), that is said in the side's `diagnostics`, not as a correction: a default character has no `hand-*`
-correction.
+for one), that is said in the side's `diagnostics`, not as a correction: a default character has no `hand-*` correction.
 
 ### How the hands are built on a body
 
@@ -453,6 +469,9 @@ shorter, thicker fingers, eased to the adult's by 14 years), and age is not frai
   surface past half way along it in 283 pairs, up to 11.02 mm (level 2, HP16, the thumb under the palm for 0.85 of its
   length). Collisions are kept out by level 0's pieces, which the solver tests exactly; the drawn shells are a second
   look, not the guarantee. The maintainer's decision on #76.
+  Nor does it report a digit's base vertex left outside the palm (a gap at the digit's root, not an overlap): measured
+  on 468 hands (the 24 poses on six bodies, both control sets, levels 1 'budget', 1 'readable' and 2), none is. The
+  maintainer's decision on #77.
 - **The cost**, as the CPU test of `tests/test_generator.mjs` prints it (100 characters of the adult grid; `node
   --expose-gc --test --test-name-pattern="performance" tests/test_generator.mjs`), in ms a character:
 
@@ -462,8 +481,28 @@ shorter, thicker fingers, eased to the adult's by 14 years), and age is not frai
   | CI, `ubuntu-latest`, Node 24 | 17.51 | 2.45 | 1.04 |
   | an 8 GB MacBook Air under load, Node 24 | 12.45 | 1.35 | 0.59 |
 
-  The test's bounds are 80 and 10 ms, for slower machines. Those characters hold HP01; a pose new to a body costs its
-  solver from a few milliseconds to over a second, by the pose and the body (#79).
+  The test's bounds are 80 and 10 ms, for slower machines. Those characters hold HP01, whose solve is 5 to 7 ms of
+  that on the bodies below. Another pose costs its own solve the first time a body meets it, by the pose and the
+  body: in ms of CPU, the median and the slowest of six bodies (the four of `tests/test_hands.mjs` and the presets of
+  a man of 30 and a boy of 8), each body's geometry built first, at level 1 with the generator's grip block (measured
+  on 2026-11-29 on the same MacBook Air with load averages of 9 to 10, Node 24, the lower of two runs, #79):
+
+  | pose | median | slowest | pose | median | slowest | pose | median | slowest |
+  |---|---|---|---|---|---|---|---|---|
+  | HP01 | 5.4 | 7.4 | HP09 | 21 | 26 | HP17 | 4.8 | 5.7 |
+  | HP02 | 4.1 | 4.5 | HP10 | 3.7 | 6.5 | HP18 | 2.3 | 6.2 |
+  | HP03 | 8.5 | 22 | HP11 | 8.8 | 15 | HP19 | 96 | 153 |
+  | HP04 | 26 | 52 | HP12 | 38 | 296 | HP20 | 8.6 | 12 |
+  | HP05 | 5.9 | 7.2 | HP13 | 13 | 22 | HP21 | 12 | 21 |
+  | HP06 | 10 | 20 | HP14 | 5.7 | 8.2 | HP22 | 61 | 143 |
+  | HP07 | 15 | 56 | HP15 | 7.0 | 8.5 | HP23 | 71 | 283 |
+  | HP08 | 11 | 21 | HP16 | 3.0 | 6.0 | HP24 | 16 | 30 |
+
+  The slowest are contacts the mesh cannot quite meet (the thumb on a finger): on every one of these bodies the
+  search from the library's fit holds, but it creeps toward the contact in steps of a degree and less until its bound
+  of 4000 evaluations, or close to it (HP12 on the reference hand and the man, HP19 on the adults and the boy, HP23 on
+  the newborn). A thumb control searches the whole range and costs more, about 1.2 s for HP11 with the test's thumb
+  controls on the reference hand.
 - **What the library keeps.** Solved hands and what building them needs are kept in caches bounded in two tiers, the
   least recently used leaving first: 512 solves; what a solved hand reads for 320 bodies; a body's own geometry (its
   rig and pieces, which only the solver and a body's first mesh read) for 8; level 0's bind mesh for 32. The bounds are
@@ -480,7 +519,7 @@ shorter, thicker fingers, eased to the adult's by 14 years), and age is not frai
 | `hands/fit.js` | written by `tools/fit_hand_poses.mjs` from the poses and the mesh; `--check` says whether it is up to date |
 | legibility of the levels | not measured: looked at on the sheets (`tools/hand_sheets.mjs`) |
 | the 24 poses' angles | the maintainer's data ("experimental" in its own words) |
-| the hand's proportions, the age, sex and fat factors, the joint limits, the thumb's mapping, the grip objects' sizes, the controls' 15%, the contact tolerance, the caches' bounds | proposals of the hand rig (`hands/rig.js`), not measured |
+| the hand's proportions, the age, sex and fat factors, the joint limits, the thumb's mapping, the grip objects' sizes, the controls' 15%, the contact tolerance, the folded overlap allowed, the caches' bounds | proposals of the hand rig (`hands/rig.js`), not measured |
 | the hand's length and wrist ring | the body's own (this generator) |
 | the tolerances of the jump test, the bounds of the continuity test, the bounds of the wrist gaps | regression bounds of the tests: what was measured when each was written, rounded up |
 
