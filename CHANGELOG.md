@@ -7,6 +7,15 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Blocking studio, procedural hands (#44, closed by #56): the human generator's hands are one library that adapts to
+  every body (`blocking-studio/human-generator/hands/`). It has the maintainer's 24 poses (Hand DNA v1), three modes
+  (articulated bones, a baked preset, simplified meshes) and levels of detail 0 to 4 (332, 70 or 40, 20, 16 and 0
+  triangles a hand). A pose solver on level 0's convex pieces keeps the contacts, the joint limits and the fingers out
+  of each other, grips adapt to an object's radius, shape and tilt, and the library's fit (`hands/fit.js`, written by
+  `tools/fit_hand_poses.mjs`) holds neighbouring bodies on neighbouring thumbs. Orthographic sheets come from
+  `tools/hand_sheets.mjs`. What the hands cannot do yet is listed, measured, in the generator's README, and every
+  correction the solver makes is reported (`hand-*`). The work-in-progress folder `human-generator/handoff/` is removed:
+  its tasks are the issues of the "Procedural hands" milestone.
 - Blocking studio, actor palette check (#199): `config/sais/palette_check.mjs` measures the smallest CIEDE2000
   difference between palette colours, with normal vision and with simulated protanopia, deuteranopia and
   tritanopia, and against the HYBRID segment colours, and fails under the palette's own thresholds; `--sheet` writes a
