@@ -865,6 +865,76 @@ test('the drawn shells of levels 1 and 2 are checked against each other: a shell
   }
 });
 
+// The drawn-shell check reads the deepest point wherever it lies (issue #75). Before, it read the vertices and 8
+// points along each edge: on HP01's 'budget' ring finger moved into the middle finger it read 0.18 mm of an overlap
+// of 0.85 mm, under the 0.3 mm allowed, and nothing of one whose deepest point lies inside a face.
+// pieces for SHELLS.overlaps from shells given as { name, V, T }
+function asPieces(list) {
+  const positions = [], index = [], pieces = [];
+  for (const { name, V, T } of list) {
+    const firstVertex = positions.length / 3, firstTriangle = index.length / 3;
+    for (const v of V) positions.push(...v);
+    for (const t of T) index.push(...t.map((i) => i + firstVertex));
+    pieces.push({ name, firstVertex, vertices: V.length, firstTriangle, triangles: T.length });
+  }
+  return { positions, index, pieces };
+}
+// a tetrahedron's four faces, turned to face outward
+const tetrahedron = (V) => { const T = [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]]; return { V, T: signedVolume(V, T) > 0 ? T : T.map(([a, b, c]) => [a, c, b]) }; };
+test('the drawn-shell check finds an overlap\'s deepest point at a vertex, along an edge and inside a face, to within its tolerance', (t) => {
+  // a cube of half-size 5 mm, and a tetrahedron that goes 0.6 mm into it, its deepest point at one of its vertices,
+  // on one of its edges (the edge 100 mm long: none of 8 points along it is in the cube) or inside one of its faces
+  // (every vertex and edge outside the cube). The depth of a point of the cube: its distance to the nearest face.
+  const h = 0.005, d = 0.0006;
+  const cube = { V: [], T: [] };
+  for (const x of [-h, h]) for (const y of [-h, h]) for (const z of [-h, h]) cube.V.push([x, y, z]);
+  for (const q of [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]) cube.T.push([q[0], q[1], q[2]], [q[0], q[2], q[3]]);
+  assert.deepEqual(shellIssues([{ name: 'cube', ...cube }], 1e-12), []);
+  const cases = {
+    vertex: tetrahedron([[h - d, 0, 0], [h + 0.01, -0.004, -0.004], [h + 0.01, 0.004, -0.004], [h + 0.01, 0, 0.004]]),
+    edge: tetrahedron([[h - d, -0.05, 0], [h - d, 0.05, 0], [h + 0.01, 0, -0.004], [h + 0.01, 0, 0.004]]),
+    face: tetrahedron([[-0.03, -0.03, h - d], [0.03, -0.03, h - d], [0, 0.03, h - d], [0, 0, h + 0.02]]),
+  };
+  for (const [where, A] of Object.entries(cases)) {
+    const { positions, index, pieces } = asPieces([{ name: 'A', ...A }, { name: 'cube', ...cube }]);
+    const box = [Math.min, Math.max].map((f) => [0, 1, 2].map((k) => f(...positions.filter((_, i) => i % 3 === k)))), tol = 1e-4 * len(sub(box[1], box[0]));   // the check's own tolerance
+    const got = SHELLS.overlaps(positions, index, pieces).find((o) => o.a === 'A' && o.b === 'cube')?.depth ?? 0;
+    const said = `the deepest point ${{ vertex: 'at a vertex', edge: 'along an edge', face: 'inside a face' }[where]}: ${(d / MM).toFixed(2)} mm, read ${(got / MM).toFixed(3)} mm (tolerance ${(tol / MM).toFixed(4)} mm)`;
+    t.diagnostic(said);
+    assert.ok(got >= d - tol && got <= d + 1e-12, said);
+  }
+  // the case of the issue: HP01, level 1 'budget', the ring finger's shell but its base ring moved by 1.5 times the
+  // distance between its centre and the middle finger's, and the whole shell moved by half of it. What it is: a grid
+  // of points 0.2 mm apart on the faces of the shell that goes in (the deepest of them is at most 0.2 mm too shallow).
+  const hb = build({ pose: 'HP01', body: REF_HAND, level: 1, variant: 'budget' }), pc = (n) => hb.pieces.find((p) => p.name === n);
+  const centre = (n) => { const p = pc(n), c = [0, 0, 0]; for (let v = p.firstVertex; v < p.firstVertex + p.vertices; v++) for (let k = 0; k < 3; k++) c[k] += hb.positions[3 * v + k] / p.vertices; return c; };
+  const whole = sub(centre('L1_Middle'), centre('L1_Ring')), g = 0.0002;
+  const grid = (A, B) => {
+    const lo = [0, 1, 2].map((k) => Math.min(...B.V.map((p) => p[k]))), hi = [0, 1, 2].map((k) => Math.max(...B.V.map((p) => p[k])));
+    let m = 0;
+    for (const [i, j, k] of A.T) {
+      const a = A.V[i], b = A.V[j], c = A.V[k], n = Math.ceil(Math.max(len(sub(b, a)), len(sub(c, a)), len(sub(c, b))) / g);
+      for (let u = 0; u <= n; u++) for (let v = 0; u + v <= n; v++) {
+        const p = add(a, add(scl(sub(b, a), u / n), scl(sub(c, a), v / n)));
+        if (p.every((x, q) => x >= lo[q] && x <= hi[q])) m = Math.max(m, meshSd(p, B.V, B.T));
+      }
+    }
+    return m;
+  };
+  for (const [what, f, from] of [['every vertex but the base ring moved 1.5 x', 1.5, 3], ['the whole shell moved 0.5 x', 0.5, 0]]) {
+    const P = hb.positions.slice(), r = pc('L1_Ring');
+    for (let v = r.firstVertex + from; v < r.firstVertex + r.vertices; v++) for (let k = 0; k < 3; k++) P[3 * v + k] += f * whole[k];
+    const sh = shells(hb, P), ring = sh.find((x) => x.name === 'L1_Ring'), middle = sh.find((x) => x.name === 'L1_Middle'), got = SHELLS.overlaps(P, hb.index, hb.pieces, { palm: 'L1_Palm' });
+    for (const [A, B] of [[ring, middle], [middle, ring]]) {
+      const is = grid(A, B), read = got.find((o) => o.a === A.name && o.b === B.name)?.depth ?? 0;
+      const said = `'budget' HP01, ${what}: ${A.name} in ${B.name} ${(is / MM).toFixed(3)} mm on the grid, read ${(read / MM).toFixed(3)} mm`;
+      t.diagnostic(said);
+      assert.ok(read >= is - 0.00003 && read <= is + g, said);   // 0.03 mm: the check's tolerance on this hand, and a margin
+      assert.ok(read > 0.0003, `${said}: not beyond the 0.3 mm allowed`);
+    }
+  }
+});
+
 test('finger bones on the character: each one\'s axes are in the body\'s frame, and turning about its flexion axis curls the finger toward the palm', () => {
   const c = make(WOMAN, { hands: { mode: 'articulated', ...both('HP01') } }), P = posedPositions(c);
   for (const [s, side] of [['L', 'left'], ['R', 'right']]) {

@@ -57,6 +57,10 @@ All notable changes to this project are listed here. The format follows
   `tests.yml`; `configure-pages` v6; `upload-pages-artifact` v5; `deploy-pages` v5).
 - `tools/check_repo.py` rejected `website/index.html` as an unreviewed top-level directory, which failed the "skill
   format and links" job on `main`: `website/` is now a reviewed top-level directory, and both READMEs list it.
+- Hands (#75): the drawn-shell check (`hands/shells.js`) read an overlap at the vertices and 8 points an edge, never
+  inside a face, so it read 0.18 mm of an overlap of 0.85 mm. It now cuts each edge where it crosses the other shell
+  and splits each face until the deepest point is found to within 1e-4 of the shells' extent (about 0.02 mm on
+  the reference hand), never deeper than it is. No hand as built reports anything new.
 
 ### Changed
 
