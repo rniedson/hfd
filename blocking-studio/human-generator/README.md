@@ -264,7 +264,7 @@ The whole character at each hand level (measured, `CHARACTER_TRIANGLES`):
 | 1 'readable' (the default) | 70 | 532 |
 | 1 'budget' | 40 | 472 |
 | 2 | 20 | 432 |
-| 3 | 12 | 416 |
+| 3 | 16 | 424 |
 | 4 (no hand: each forearm closed by 4) | 0 | 400 |
 
 Until the hands, level 1 had 412: 20 triangles for two placeholder hands (a closed tube each). The body's other levels
@@ -286,7 +286,7 @@ is no hand). Nothing is stored per character: the same DNA and the same hands gi
 | 1 | B `preset`, variant `budget` | 1 | 40 | 32 | a palm and five rigid digits, baked from the same solved skeleton |
 | 1 | B `preset`, variant `readable` (default) | 1 | 70 | 47 | the same with bent fingers: tells the 24 poses apart (below) |
 | 2 | C `simplified` | 1 | 20 | 14 | the four fingers in one volume, the thumb apart |
-| 3 | C `simplified` | 1 | 12 | 8 | a mitten |
+| 3 | C `simplified` | 1 | 16 | 12 | a mitten, the thumb apart (level 2's thumb; the maintainer's decision on #52) |
 | 4 | none | 0 | 0 | 0 | no hand: the forearm's end is closed |
 
 - **One topology a level.** The index is the same for every pose, size, age, side and control; poses move vertices
@@ -531,7 +531,7 @@ the adult grid of 200 and 14 invalid DNAs.
 | the A/B pairs | each pair differs only in the channel it names; what moves and what stays is checked piece by piece |
 | age | proportions of the age, no jump at a stage boundary or at 18, the gates for minors measured on the mesh, age without frailty, an infant resting on the floor |
 | nothing silent | the seed changes nothing; what is checked is what is built; every overlap and every value not used as given is a correction |
-| the hands (`test_hands.mjs`) | one topology a level; the wrist ring, the pivot and the connector; collisions by an exact separating-axis check; closed shells and no jump between levels; mirroring, blending, controls, grips; the Hand DNA and its refusals; the triangles, the forearms on the 52 cases, every pose at every level, the thigh, the infant's pose, mode A's bones and their axes, the corrections, the defaults, levels 1 to 3 built for each body, the library's fit, neighbouring thumbs, the contacts missed, the drawn shells of levels 1 and 2, the budget |
+| the hands (`test_hands.mjs`) | one topology a level; the wrist ring, the pivot and the connector; collisions by an exact separating-axis check; closed shells and no jump between levels; mirroring, blending, controls, grips; the Hand DNA and its refusals; the triangles, the forearms on the 52 cases, every pose at every level, the thigh, the infant's pose, mode A's bones and their axes, the corrections, the defaults, levels 1 to 3 built for each body, the library's fit, neighbouring thumbs, the contacts missed, the drawn shells of levels 1 to 3, the budget |
 
 **Not covered:** performance on the GPU (one draw call a character is by construction, not a measurement), export to
 GLB or FBX and reimport, compatibility between the body's levels of detail (only one exists), animation and inverse
