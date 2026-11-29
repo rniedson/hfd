@@ -30,6 +30,8 @@ import { HAND_POSE_LIBRARY, getPose } from '../hands/poses.js';
 import * as SHELLS from '../hands/shells.js';
 import { POSE_FIT } from '../hands/fit.js';
 import { fitLibrary, fitDifference, fitText, checkFit, FIT_KNOTS } from '../tools/fit_hand_poses.mjs';
+// the levels' measure of a jump, the one the levels sheet prints: what a hand draws above the wrist plane, no connector
+import { levelJump } from '../tools/hand_sheets.mjs';
 
 const { generate, presetDNA, dnaFromId, posedPositions, boneWorld, collisions, inspect } = gen;
 const fixture = (name) => JSON.parse(readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)), 'utf8'));
@@ -125,27 +127,6 @@ function unionGap(p, sh) {
   return out;
 }
 
-// The hand above the wrist plane (the levels' measure of a jump): the bounding box of the vertices with y >= 0 of
-// every shell but level 0's connector, and the volume centroid of the triangles above the wrist plane.
-function extent(sh) {
-  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-  let vol = 0, mom = [0, 0, 0];
-  for (const { name, V, T } of sh) {
-    if (/Connector/.test(name)) continue;
-    for (const v of V) if (v[1] >= -1e-9) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); }
-    for (const [a, b, c] of T) {
-      if (V[a][1] < -1e-9 || V[b][1] < -1e-9 || V[c][1] < -1e-9) continue;
-      const v = dot(V[a], cross(V[b], V[c])) / 6;
-      vol += v; mom = add(mom, scl(add(V[a], add(V[b], V[c])), v / 4));
-    }
-  }
-  return { lo, hi, c: scl(mom, 1 / vol) };
-}
-function jump(e1, e0) {
-  let bbox = 0; for (let k = 0; k < 3; k++) bbox = Math.max(bbox, Math.abs(e1.lo[k] - e0.lo[k]), Math.abs(e1.hi[k] - e0.hi[k]));
-  return { bbox, centroid: len(sub(e1.c, e0.c)) };
-}
-
 // The wrist joint in the hand frame: the forearm's end ring as the hand sees it at each flexion and deviation of the
 // design's range (hands/mesh0.js forearmRingAt), sampled along its six edges; the gap is the largest distance by which
 // a point of it lies outside every piece of the hand (0: the joint is closed).
@@ -201,12 +182,15 @@ const BODIES = () => (BODIES_ ??= [
 const CONFIGS = [
   { key: '0 A', level: 0, mode: 'articulated', variant: null },
   { key: '0 B', level: 0, mode: 'preset', variant: null },
-  { key: '1 budget', level: 1, mode: 'preset', variant: 'budget', target: [24, 40], jump: { bbox: 0.13, centroid: 0.07 } },
-  { key: '1 readable', level: 1, mode: 'preset', variant: 'readable', target: [41, 82], jump: { bbox: 0.10, centroid: 0.05 } },
-  { key: '2', level: 2, mode: 'simplified', variant: null, target: [12, 20], jump: { bbox: 0.19, centroid: 0.11 } },
+  // jump: regression bounds in hand lengths on this file's sweep, by tools/hand_sheets.mjs levelJump (above the wrist
+  // plane, without the connector, #185); measured on 2026-11-29 (bounding box / centroid): 1 budget 0.113 / 0.054,
+  // 1 readable 0.070 / 0.040, 2 0.151 / 0.079, 3 0.151 / 0.139; each rounded up to the next 0.01
+  { key: '1 budget', level: 1, mode: 'preset', variant: 'budget', target: [24, 40], jump: { bbox: 0.12, centroid: 0.06 } },
+  { key: '1 readable', level: 1, mode: 'preset', variant: 'readable', target: [41, 82], jump: { bbox: 0.08, centroid: 0.04 } },
+  { key: '2', level: 2, mode: 'simplified', variant: null, target: [12, 20], jump: { bbox: 0.16, centroid: 0.08 } },
   // level 3's target was the brief's 6 to 12; the thumb the maintainer asked for on #52 (item 3) adds level 2's 4
-  // with the thumb its bounding box came within 0.167 L of level 0's (0.386 L without), as level 2's
-  { key: '3', level: 3, mode: 'simplified', variant: null, target: [6, 16], jump: { bbox: 0.19, centroid: 0.16 } },
+  // with the thumb its bounding box jumps as level 2's does (0.151 L above; 0.386 L without the thumb on #52)
+  { key: '3', level: 3, mode: 'simplified', variant: null, target: [6, 16], jump: { bbox: 0.16, centroid: 0.14 } },
 ];
 // controls at their ends, on a few poses of the reference hand: the hand's own, then the fingers' and the thumb's
 const CONTROL_SETS = [{ size: 0, palm_width: 1, finger_length: 0, finger_thickness: 1 },
@@ -516,9 +500,13 @@ test('no jump: levels 1 to 3 stay within their tolerance of level 0 for every po
   for (const C of CONFIGS.filter((x) => x.jump)) {
     let wb = 0, wbAt = '', wc = 0, wcAt = '';
     for (const it of sweep()) {
-      const h0 = it.hands['0 B|right'], h = it.hands[`${C.key}|right`], L = h0.dims.length, j = jump(extent(shells(h)), extent(shells(h0)));
-      if (j.bbox / L > wb) { wb = j.bbox / L; wbAt = `${it.bodyName} ${it.pose}`; }
-      if (j.centroid / L > wc) { wc = j.centroid / L; wcAt = `${it.bodyName} ${it.pose}`; }
+      const h0 = it.hands['0 B|right'], h = it.hands[`${C.key}|right`], L = h0.dims.length, j = levelJump(h, h0);
+      const at = `${it.bodyName}${it.controlSet == null ? '' : ` controls ${it.controlSet}`} ${it.pose}`;
+      // what only level 0 draws below the pivot (its connector) is not in the measure: it read 26.6 mm for levels 2 and
+      // 3 in every pose of the reference hand (#185)
+      assert.ok(j.e0.lo[1] >= -1e-9 && j.e.lo[1] >= -1e-9, `level ${C.key} ${at}: the measure reaches below the wrist plane`);
+      if (j.bbox / L > wb) { wb = j.bbox / L; wbAt = `${at}, face ${j.face}`; }
+      if (j.centroid / L > wc) { wc = j.centroid / L; wcAt = at; }
     }
     t.diagnostic(`level ${C.key}: bounding box within ${wb.toFixed(3)} L of level 0 (${wbAt}), centroid within ${wc.toFixed(3)} L (${wcAt}); tolerance ${C.jump.bbox} / ${C.jump.centroid} L (regression bounds, CONFIGS.jump; every hand of this sweep is built for its own body, at every level)`);
     assert.ok(wb <= C.jump.bbox, `level ${C.key}: bounding box ${wb.toFixed(3)} L at ${wbAt}`);
