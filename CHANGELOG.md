@@ -65,13 +65,8 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
-- `install.sh` links the skill into the project by default, for both agents: Claude Code's `.claude/skills/` and
-  Codex's `.agents/skills/` (Codex reads a project's skills there, from the folder it starts in up to the
-  repository's root). Every session gets it only when asked for, with `--scope user` or `u` at the question; before,
-  a project without a `.claude/` folder got `~/.claude/skills/`, and Codex always got `~/.agents/skills/`. A project
-  that is the home folder is refused, since its skills folder is every session's. A Codex plugin, which loads in
-  every Codex session, needs `--scope user` (or a yes at the question). The READMEs' Claude Code plugin line installs
-  for the project (`--scope project`).
+- Blocking studio, hands (#76, the maintainer's decision): the README's limits say what the drawn-shell check cannot
+  see, a digit drawn under the palm's surface for most of its length, with the numbers measured on #76.
 - Blocking studio, hands (#141, the maintainer's decision on #52): level 1's default hand variant is `readable`
   (70 triangles a hand), not `budget` (40); the character at level of detail 1 has 532 triangles, not 472, and
   its topology version is 3. `handVariant: 'budget'` still gives the 40-triangle hand.
