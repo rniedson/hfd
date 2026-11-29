@@ -209,6 +209,13 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
+- Block before generating, the maintainer's rule of 2026-11-29: before an image or a video of a scene is
+  generated, the scene is blocked in `blocking-studio/` (gray mannequins and blocks, camera and timing, rendered on
+  the machine, no credit), shown to the operator before the quote and sent with the generation as its reference.
+  A non-negotiable rule in `SKILL.md`, step 2 of the workflow, step 3 of the pre-production order, and a section of
+  `AGENTS.md`. Edits of the operator's own footage, upscales and Soul training need none; without the studio, the
+  skill says so and asks.
+
 - The README, the README.pt-BR and the site open with what the project stands for: "Great productions plan first,
   test small, then spend", the same sentence as the repository's description. The badges now update themselves
   (the latest release instead of a version typed by hand, the last commit, the repository's size) and say what a

@@ -9,12 +9,16 @@ plus a fraction of a credit for the sketch.
 1. **Idea:** one sentence (who, what, the twist), plus format, duration and destination.
 2. **Script draft:** a short table with shot, duration, what is seen and what is heard. No prose. List the coverage
    too: the cutaways and B-roll the edit will need, so a missing shot is not improvised later.
-3. **Sketch storyboard:** Phase A and then Phase B (below). Pose, action, camera and who is who.
-4. **Refinement:** idea, script and sketch change together. Rewrite only the part that changed; redo only the frame
+3. **Blocking:** the scene in the repository's `blocking-studio/`: a shot file with gray mannequins and blocks,
+   the camera and the timing, rendered on the machine (no credit) and seen by the operator. Every generation after
+   it, the sketch below included, takes the render as its reference (`SKILL.md`, "Block the scene before generating
+   it").
+4. **Sketch storyboard:** Phase A and then Phase B (below). Pose, action, camera and who is who.
+5. **Refinement:** idea, script and sketch change together. Rewrite only the part that changed; redo only the frame
    that changed.
-5. **Official script:** the operator locks the version. From here on, changing costs credits.
-6. **Audio:** ask where to generate it (below) before any spending on voice.
-7. **Final storyboard** with bibles and references (`references/workflow.md` §4), then the video test and the final.
+6. **Official script:** the operator locks the version. From here on, changing costs credits.
+7. **Audio:** ask where to generate it (below) before any spending on voice.
+8. **Final storyboard** with bibles and references (`references/workflow.md` §4), then the video test and the final.
 
 
 ## Review page

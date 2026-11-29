@@ -29,6 +29,15 @@ step that `hfd.py` takes for it costs nothing. Before adding an instruction that
 the command and make the instruction call it. Leave to the model only what needs judgement: the operator's request,
 the plan, the prompt, reading a result.
 
+## Block before generating
+
+The maintainer's rule (2026-11-29). Before an image or a video of a scene is generated for this project, the scene
+is blocked in the [blocking studio](blocking-studio/README.md): gray mannequins and blocks, the camera and the timing,
+played and rendered on the machine with Three.js and the agent. Blocking costs no Higgsfield credit; only the
+generation does. The operator sees the render before the quote, and the render goes with the generation as its
+reference: the video as a video reference, a frame as an image reference. The skill states the same rule for its
+users in [`SKILL.md`](higgsfield-director/SKILL.md#non-negotiable-rules).
+
 ## Also
 
 - Everything in the repository is in English, file names included
