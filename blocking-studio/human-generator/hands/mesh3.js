@@ -3,8 +3,8 @@
 //
 //   'Main'   12 / 8: the wrist ring W (the six points exactly, closed flat underneath) to one end edge T (a radial and
 //            an ulnar corner): T follows the finger mass's end (mesh2's fingerEnds), but never comes lower than the
-//            back knuckles, and its depth is the mean of the finger mass's and the knuckles' (a fist reads as a block,
-//            an open hand as a paddle).
+//            back knuckles, and its depth is SHAPE.depth (0.15) of the way from the finger mass's end to the back
+//            knuckles (a fist reads as a block, an open hand as a paddle).
 //   'Thumb'   4 / 4: level 2's thumb tetrahedron (mesh2's thumbPoints), from a base inside the mitten to the thumb's
 //            far end. The maintainer's decision on #52 (item 3): level 3 has a thumb.
 // Faces (Main, 0-5 W, 6 T radial, 7 T ulnar): the cap under the ring, the palm side W1 W2 -> T, the back W5 W4 -> T,
