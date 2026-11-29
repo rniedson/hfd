@@ -463,15 +463,36 @@ shorter, thicker fingers, eased to the adult's by 14 years), and age is not frai
   poses or to the mesh, run the tool again. `node tools/fit_hand_poses.mjs --check` says whether the file is what the
   tool would write (CI runs it).
 - **Neighbouring bodies get neighbouring thumbs.** A test holds the largest change of any thumb angle between two
-  neighbouring bodies under 9 degrees along the ages and 6 between adult neighbours, except two poses whose contact
-  the mesh cannot meet on some bodies: HP12 (17.5 and 13.5 degrees) and HP21 (32 and 9.3).
+  neighbouring bodies under 9 degrees along the ages and 6 between adult neighbours, except two poses named with their
+  own bounds: HP21, whose contact the mesh cannot meet (32 and 9.3 degrees), and HP12 between adults (8.2; 8.9 along
+  the ages since its tripod is met, issue #53).
   The test samples the ages around the knots; `node tools/hand_continuity.mjs` prints the whole sweep (several
   minutes; `--poses HP12,HP21` limits it, `--no-seed` shows the search without the fit).
 - **Contacts the mesh cannot meet.** When a pose's contact (the thumb on a finger or on the palm, or the thumb's pad on
   the object held) is farther than the tolerance (2 mm on the reference hand, scaled with the hand: a proposal,
   `CONTACT_TOLERANCE`), the hand is built as close as the solver gets and says so: `hand-contact-missed`, with the
-  distance. On the reference hand at level 0, 7 of the 24 poses miss: HP04, HP07, HP12, HP19, HP21, HP22 and HP24
-  (2026-11-28). The test "a contact the mesh cannot meet is said ..." prints the misses on its four bodies.
+  distance. How a contact is measured (issue #53, the maintainer's decisions): the thumb on a folded finger (HP07,
+  HP22, HP23) is met when its distal piece touches the middle phalanx of each finger it holds (their exact
+  separation); the thumb on the palm (HP24) and on the phone's screen (HP19) is measured at 0.85 of its distal piece's
+  pad (`PAD_POINT`), the part that meets them; the tripod's middle fingertip may be 6 mm farther from the pinch than
+  the pencil's diameter (`TRIPOD_MIDDLE_SLACK`); every other contact is measured at the pad's 0.62 point or the
+  fingertips. On the four bodies of the test "a contact the mesh cannot meet is said ..." at level 0, 13 of the 96
+  hands still miss (2026-11-29, mm on the reference hand's scale; 31 before #53), for these reasons:
+  - HP21, the card: 7.6 to 13.0 on all four. The authored index (15/25/10) is nearly straight, and the solver curls a
+    finger the thumb meets to at most x2.2 of its authored angles: the card's edge on the index stays where the thumb
+    cannot reach (with collisions ignored and every thumb limit widened, still 7.6 to 10.1 off). A cap of x3 meets it
+    on three of the bodies (the newborn stays 9.9 off, its short, thick thumb against the index), but two heavy adult
+    builds next to each other (`M_H05_C09`, `M_H05_C10`) then land on thumbs 34 degrees apart: not taken until they
+    can be kept together.
+  - HP04, the fist: 3.3 on the reference hand and 2.3 on the woman. The folded fingers rest on the palm, and there the
+    thumb's pad reaches the marked point on the index and middle fingers only 2.0 to 2.3 mm into the middle finger,
+    past the 2.0 mm allowed. Opening the two fingers by 1 to 5% meets it but lifts their tips about 2 mm off the palm:
+    the folded fingers stay on the palm.
+  - HP24, four fingers: 3.5 to 4.0 on all four. The thumb meets the palm near its tip, 24 to 30 degrees from lying
+    flat; its MCP limit (75 degrees) keeps it from lying flatter (with 90 to 100 the whole range comes to 3.2 to 4.6,
+    a limit with no source).
+  - HP19, the phone: 2.1 on the reference hand and the newborn, 2.2 on the woman (the child of 6 meets it), just over
+    the tolerance where the thumb meets the screen.
 - **What the drawn-shell check cannot see.** Levels 1 to 3 draw a digit from inside the palm (or the finger mass), and
   the check of their drawn shells (`hands/shells.js`) does not count a digit's base ring against the palm, nor what
   stays inside it before the digit first leaves. So a digit that runs under the palm's surface for most of its length
@@ -546,7 +567,7 @@ shorter, thicker fingers, eased to the adult's by 14 years), and age is not frai
 | `hands/fit.js` | written by `tools/fit_hand_poses.mjs` from the poses and the mesh; `--check` says whether it is up to date |
 | legibility of the levels | not measured: looked at on the sheets (`tools/hand_sheets.mjs`) |
 | the 24 poses' angles | the maintainer's data ("experimental" in its own words) |
-| the hand's proportions, the age, sex and fat factors, the joint limits, the thumb's mapping, the grip objects' sizes, the controls' 15%, the contact tolerance, the folded overlap allowed, the caches' bounds | proposals of the hand rig (`hands/rig.js`), not measured |
+| the hand's proportions, the age, sex and fat factors, the joint limits, the thumb's mapping, the grip objects' sizes, the controls' 15%, the contact tolerance, the pad's contact points, the tripod's slack, the folded overlap allowed, the caches' bounds | proposals of the hand rig (`hands/rig.js`), not measured |
 | the hand's length and wrist ring | the body's own (this generator) |
 | the tolerances of the jump test, the bounds of the continuity test, the bounds of the wrist gaps | regression bounds of the tests: what was measured when each was written, rounded up |
 
