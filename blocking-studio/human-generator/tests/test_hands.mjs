@@ -14,10 +14,10 @@
 // of it in the test of neighbouring bodies.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync, cpSync, realpathSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, existsSync, cpSync, realpathSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as gen from '../generator.js';
 import * as H from '../hands/index.js';
@@ -1544,6 +1544,24 @@ test('tools/fit_hand_poses.mjs writes hands/fit.js again when it is missing or d
   const run = spawnSync(process.execPath, [join(tmp, 'tools', 'fit_hand_poses.mjs')], { encoding: 'utf8' });
   assert.equal(run.status, 0, `the tool with no fit.js: exit ${run.status} ${run.stderr.split('\n')[0]}`);
   assert.equal(readFileSync(fit, 'utf8'), text, 'the fit.js it writes is this one');
+});
+
+test('tools/fit_hand_poses.mjs refuses an argument it does not know before it fits or writes anything (#97)', () => {
+  // the only argument read was --check: --help, -h or a mistyped --chek ran the whole fit and rewrote hands/fit.js
+  const tool = fileURLToPath(new URL('../tools/fit_hand_poses.mjs', import.meta.url));
+  const file = fileURLToPath(new URL('../hands/fit.js', import.meta.url)), text = readFileSync(file, 'utf8'), mtime = statSync(file).mtimeMs;
+  for (const args of [['--chek'], ['--check', '--verbose'], ['check'], ['-c']]) {
+    const run = spawnSync(process.execPath, [tool, ...args], { encoding: 'utf8', timeout: 60000 });
+    assert.equal(run.status, 2, `${args.join(' ')}: exit ${run.status}, ${run.stdout.split('\n')[0]}`);
+    assert.match(run.stderr, /^unknown arguments? .*: nothing fitted, hands\/fit\.js not written\nusage: /, args.join(' '));
+  }
+  for (const flag of ['--help', '-h']) {
+    const run = spawnSync(process.execPath, [tool, flag], { encoding: 'utf8', timeout: 60000 });
+    assert.equal(run.status, 0, `${flag}: exit ${run.status}`);
+    assert.match(run.stdout, /^usage: node tools\/fit_hand_poses\.mjs \[--check\]/, flag);
+  }
+  assert.equal(readFileSync(file, 'utf8'), text, 'hands/fit.js was rewritten');
+  assert.equal(statSync(file).mtimeMs, mtime, 'hands/fit.js was written');
 });
 
 test('neighbouring bodies get neighbouring thumbs: no thumb angle of a pose changes by more than its bound between two neighbours', async (t) => {
