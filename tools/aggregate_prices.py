@@ -127,6 +127,36 @@ def _index(records):
     return out
 
 
+BAR_TIER, BAR_SECONDS = "1080p", 5
+
+
+def _bar(last):
+    """The last record's 5 s videos at 1080p, cheapest first, one bar per model: the same request side by side."""
+    cheapest = {}
+    for r in last["rows"]:
+        if r["type"] == "video" and str(r["tier"]).lower() == BAR_TIER and r["duration"] == BAR_SECONDS:
+            if r["model"] not in cheapest or r["credits"] < cheapest[r["model"]]:
+                cheapest[r["model"]] = r["credits"]
+    if len(cheapest) < 2:
+        return []
+    bars = sorted(cheapest.items(), key=lambda kv: (kv[1], kv[0]))
+    # 10% of headroom, rounded first: 3000 * 1.1 is 3300.0000000000005, whose ceiling is 3301
+    top = math.ceil(round(max(v for _, v in bars) * 1.1, 6)) or 1
+    return [
+        "```mermaid",
+        "xychart-beta horizontal",   # the models' names are long: on the vertical axis they do not overlap
+        f'    title "Credits for a {BAR_SECONDS} s video at {BAR_TIER}, {last["date"]}"',
+        "    x-axis [" + ", ".join(f'"{m}"' for m, _ in bars) + "]",
+        f'    y-axis "credits" 0 --> {top}',
+        "    bar [" + ", ".join(f"{v:g}" for _, v in bars) + "]",
+        "```",
+        "",
+        f"The same request on every model that quotes it in the last record: a {BAR_SECONDS}-second video at "
+        f"{BAR_TIER}, cheapest first. A model without a {BAR_TIER} tier is in the table only.",
+        "",
+    ]
+
+
 def page(records):
     """The generated part of price-history/README.md."""
     if not records:
@@ -154,6 +184,7 @@ def page(records):
         f"{first['date']}: 100 means no change, 110 means 10% more on average.",
         "",
     ]
+    lines += _bar(last)
     if len(records) > 1:
         prev = {_key(r): r["credits"] for r in records[-2]["rows"]}
         changed = sum(1 for r in last["rows"] if _key(r) in prev and prev[_key(r)] != r["credits"])

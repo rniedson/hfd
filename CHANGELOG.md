@@ -7,6 +7,9 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- `price-history/README.md` draws the last weekly record side by side: a bar chart of the same request, a 5 s
+  video at 1080p, on every model that quotes it, cheapest first (`tools/aggregate_prices.py`, with a test). The
+  week-on-week line still starts with the second record.
 - Characters (#115, on the decision of #114: an Element by default): a bible can carry `element_id` (an Element's
   UUID), `soul_id` and `sheet` (the approved character sheet's job). `validate` checks their form and says they are
   not verified offline; `compile` opens a shot with `<<<element_id>>>` and the fixed attributes on a model whose

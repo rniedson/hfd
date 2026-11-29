@@ -85,6 +85,19 @@ class PriceHistory(unittest.TestCase):
         self.assertIn("| `kling` | std | 5 s | — | — | 1000 | new |", page)
         self.assertIn("Since 2026-11-23: 1 of 3 rows changed price, 1 new.", page)
 
+    def test_the_last_week_is_drawn_side_by_side_at_1080p(self):
+        week = _table("2026-11-23", _row("cs4", "1080p", 3000), _row("wan", "1080p", 1000), _row("wan", "480p", 0),
+                      _row("kling", "4k", 9000), _row("seed", "1080p", 2000, audio=False),
+                      {**_row("seed", "1080p", 2000), "duration": 10})
+        text = ap.page([week])
+        self.assertIn("```mermaid\nxychart-beta horizontal\n", text)
+        self.assertIn('title "Credits for a 5 s video at 1080p, 2026-11-23"', text)
+        self.assertIn('x-axis ["wan", "seed", "cs4"]', text)          # cheapest first; 4k, 480p and 10 s left out
+        self.assertIn("bar [1000, 2000, 3000]", text)
+        self.assertIn('y-axis "credits" 0 --> 3300', text)
+        one = ap.page([_table("2026-11-23", _row("cs4", "1080p", 3000), _row("cs4", "480p", 1000))])
+        self.assertNotIn("bar [", one)                                  # one model is no comparison
+
     def test_a_stale_page_or_a_misnamed_record_fails_the_check(self):
         self._add(_table("2026-11-23", _row("cs4", "480p", 1000)))
         problems = []
