@@ -23,7 +23,7 @@ import * as mesh0 from '../hands/mesh0.js';
 import { HAND_POSE_LIBRARY, getPose } from '../hands/poses.js';
 import * as SHELLS from '../hands/shells.js';
 import { POSE_FIT } from '../hands/fit.js';
-import { fitLibrary, fitDifference, FIT_KNOTS } from '../tools/fit_hand_poses.mjs';
+import { fitLibrary, fitDifference, fitText, checkFit, FIT_KNOTS } from '../tools/fit_hand_poses.mjs';
 
 const { generate, presetDNA, dnaFromId, posedPositions, boneWorld, collisions, inspect } = gen;
 const fixture = (name) => JSON.parse(readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)), 'utf8'));
@@ -972,9 +972,41 @@ test('hand level 4: what is given for a hand that is not built is said, the bloc
 
 test('the library\'s fit: hands/fit.js is what tools/fit_hand_poses.mjs writes for these poses on this mesh', (t) => {
   for (const id of POSES) assert.equal(POSE_FIT[id]?.source, rig.poseHash(getPose(id)), `${id}: the pose changed since the fit (run node tools/fit_hand_poses.mjs)`);
-  const start = process.hrtime.bigint(), diff = fitDifference(fitLibrary(), POSE_FIT), sec = Number(process.hrtime.bigint() - start) / 1e9;
+  const start = process.hrtime.bigint(), { ok, diff, written } = checkFit(fitLibrary()), sec = Number(process.hrtime.bigint() - start) / 1e9;
   t.diagnostic(`the 24 poses refitted at ${FIT_KNOTS.length} knots in ${sec.toFixed(1)} s: largest difference ${diff} (bound 1e-4)`);
-  assert.ok(diff <= 1e-4, `hands/fit.js is out of date (largest difference ${diff}): run node tools/fit_hand_poses.mjs`);
+  assert.ok(written, 'the text of hands/fit.js is not the one tools/fit_hand_poses.mjs writes for its data (edited by hand?)');
+  assert.ok(ok, `hands/fit.js is out of date (largest difference ${diff}): run node tools/fit_hand_poses.mjs`);
+});
+
+test('the library\'s fit check: a fit.js that differs from the fresh fit in anything the tool writes is out of date, either way round', () => {
+  // #95: the check read only the source, the months, changed, the thumb, the movers of the fresh fit, miss_m and error_m
+  const changed = (change) => { const f = structuredClone(POSE_FIT); Object.values(f).forEach((p) => p.knots.forEach((k) => change(k, p))); return f; };
+  const cases = {
+    'the weight of the 12-month knot 0.86 -> 0.5': (k) => { if (k.months === 12) k.weight = 0.5; },
+    'the detail': (k) => { k.detail = 'anything'; },
+    'the authored block': (k, p) => { p.authored = {}; },
+    'one authored angle': (k, p) => { p.authored.mcp_flex_deg += 1; },
+    'one mover more': (k) => { k.movers?.push(7); },
+    'one mover fewer': (k) => { k.movers?.pop(); },
+    'changed': (k) => { k.changed = !k.changed; },
+    'a field added to a knot': (k) => { k.extra = 1; },
+    'a thumb angle 0.001 deg off': (k) => { k.thumb.opposition += 1e-3; },
+  };
+  for (const [name, change] of Object.entries(cases)) {
+    const f = changed(change);
+    for (const diff of [fitDifference(POSE_FIT, f), fitDifference(f, POSE_FIT)]) {
+      assert.ok(diff > 1e-4 && !Number.isNaN(diff), `${name}: largest difference ${diff}, bound 1e-4`);
+    }
+    assert.equal(checkFit(POSE_FIT, f, fitText(f)).ok, false, `${name}: checkFit passes`);
+  }
+  // within the bound, a measured field may differ (another machine's rounding); the text must be the tool's own
+  const near = changed((k) => { k.thumb.opposition += 1e-5; });
+  assert.ok(fitDifference(POSE_FIT, near) <= 1e-4 && fitDifference(near, POSE_FIT) <= 1e-4);
+  assert.equal(checkFit(near).ok, true);
+  const text = fitText(POSE_FIT);
+  assert.deepEqual(checkFit(POSE_FIT, POSE_FIT, text), { ok: true, diff: 0, written: true });
+  assert.equal(checkFit(POSE_FIT, POSE_FIT, text.replace('do not edit by hand', 'edit freely')).ok, false, 'a header edited by hand');
+  assert.equal(checkFit(POSE_FIT, POSE_FIT, text.replace('},\n  HP02:', '},\n\n  HP02:')).ok, false, 'a line added between poses');
 });
 
 test('neighbouring bodies get neighbouring thumbs: no thumb angle of a pose changes by more than its bound between two neighbours', async (t) => {

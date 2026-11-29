@@ -52,6 +52,11 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Blocking studio, hands (#95): `node tools/fit_hand_poses.mjs --check` and the fit test compare everything the tool
+  writes. A `hands/fit.js` whose knot weight, detail, `changed`, authored block, number of movers or keys differ from
+  the fresh fit was said to be up to date (largest difference 0), or gave `NaN` with a mover fewer; such a file is now
+  out of date (Infinity) whichever fit comes first. Only the thumb, the movers, `miss_m` and `error_m` are measured
+  against the bound 1e-4, and the file's text must be the one the tool writes for its own data.
 - Blocking studio, hands (#81): a folded finger whose joints all reach their limits before its tip meets the palm (a
   pose object with a straight distal phalanx, the little finger spread away from the hand) was said to rest on the
   palm (`hand-folded`, `used` 3: the search's bound). It is now closed to its limits and said as `hand-joint-limit`,
