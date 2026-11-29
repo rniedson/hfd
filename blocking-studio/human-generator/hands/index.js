@@ -8,7 +8,8 @@
 //
 // The wrist interface: the hand's base is the forearm's six-point wrist ring { w, f, b } at y = 0, exactly (see
 // wristRing); the pivot is the origin and never moves; the connector (levels 0 and 1) closes the joint for wrist
-// flexion -70..+70 and deviation -20..+30 degrees.
+// flexion -70..+70 and deviation -20..+30 degrees where it can: on a ring too deep for its narrower side level 0's
+// collar cannot hold the forearm's end, and buildHand says by how much ('hand-wrist-open', issue #93).
 //
 // Levels of detail and modes (HAND_LEVELS has the measured counts):
 //   level 0  'articulated' (mode A: 16 bones, the bind mesh plus rest rotations) or 'preset' (mode B: the same mesh
@@ -508,6 +509,13 @@ export function buildHand(args = {}) {
       positions = mesh0.posePositions(m, bind, solved.rest); index = m.index.slice(); boneIndex = new Array(positions.length / 3).fill(0);
       bones = [{ name: 'Hand' + sfx, parent: null, parentIndex: -1, head: [0, 0, 0], bind: rig.quat.id(), rest: rig.quat.id() }];
       pieces = pieces.map((p) => ({ ...p, bone: 'Hand' + sfx }));
+    }
+    // the forearm's end ring leaving the collar somewhere in the wrist's range (mesh0.js, the connector): said, with
+    // how far, once the ring is out; a margin missed with the ring still inside is not (issue #93)
+    if (m.wrist.excess > 0) {
+      const r = d.ring, detail = `level 0: the forearm's end ring leaves the wrist connector by ${(m.wrist.excess * 1000).toFixed(2)} mm at flexion ${m.wrist.at.flexion} and deviation ${m.wrist.at.deviation} degrees; the ring (w/f/b ${[r.w, r.f, r.b].map((x) => (x * 1000).toFixed(1)).join('/')} mm) is too deep for its narrower side for the collar to hold it over flexion -70..70 and deviation -20..30 (the mesh is as fitted)`;
+      diagnostics.push(detail);
+      base.corrections.push({ rule: 'hand-wrist-open', path: 'wrist', asked: 0, used: +m.wrist.excess.toPrecision(6), detail });
     }
   } else {
     const mod = LOWER[ml.level].mod;

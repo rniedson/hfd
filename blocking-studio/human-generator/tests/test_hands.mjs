@@ -14,7 +14,10 @@
 // of it in the test of neighbouring bodies.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as gen from '../generator.js';
 import * as H from '../hands/index.js';
@@ -283,6 +286,38 @@ test('the wrist: level 0\'s connector closes the joint at flexion -70..+70 and d
     assert.ok(g.gap <= 1e-6 * h.dims.length, `${B.name} ${pose} ${side}: a gap of ${(g.gap / MM).toFixed(3)} mm at ${JSON.stringify(g.at)}`);
   }
   t.diagnostic('level 0: no point of the forearm\'s end ring outside the hand at any flexion and deviation of the range (5 degree steps), 4 bodies, 3 poses, both sides');
+});
+
+// Issue #93: on a ring deep for its narrower side the widest collar level 0 makes cannot hold the forearm's swept end,
+// and buildHand says so ('hand-wrist-open', `used` how far the ring leaves it, by the collar's face planes). Measured
+// on 2026-11-29: 1.21 mm on 30/30/30 and 2.52 mm on 21/30/15 (w/f/b, the reference hand's length), the tests' own
+// wristGap the same; 26/30/30 misses the collar's margin with the ring still inside (-0.05 mm), and is not said.
+const wristOpen = (h) => h.corrections.filter((k) => k.rule === 'hand-wrist-open');
+test('the wrist: level 0 says when the forearm\'s end ring leaves its collar (hand-wrist-open), and only then', (t) => {
+  const ring = (w, f, b) => ({ w: w * MM, f: f * MM, b: b * MM }), rows = [];
+  for (const [r, mm] of [[ring(30, 30, 30), 1.21], [ring(21, 30, 15), 2.52]]) for (const side of ['right', 'left']) {
+    const h = build({ pose: 'HP01', side, level: 0, mode: 'preset', body: { ring: r } }), said = wristOpen(h), g = wristGap(shells(h), r, side);
+    assert.equal(said.length, 1, `${JSON.stringify(r)} ${side}: ${JSON.stringify(h.corrections)}`);
+    assert.equal(said[0].path, 'wrist'); assert.equal(said[0].asked, 0);
+    assert.ok(Math.abs(said[0].used / MM - mm) < 0.01, `${JSON.stringify(r)} ${side}: used ${said[0].used / MM} mm, measured ${mm} mm`);
+    assert.ok(Math.abs(said[0].used - g.gap) < 0.05 * MM, `${JSON.stringify(r)} ${side}: used ${said[0].used / MM} mm, wristGap ${g.gap / MM} mm`);
+    assert.ok(h.diagnostics.includes(said[0].detail), 'the detail is in the diagnostics too');
+    if (side === 'right') rows.push(`${Object.values(r).map((x) => x / MM).join('/')}: ${(said[0].used / MM).toFixed(2)} mm (wristGap ${(g.gap / MM).toFixed(2)})`);
+  }
+  // a margin missed, the ring still inside: not said; nor at the reference ring, the tests' bodies or any other level
+  assert.deepEqual(wristOpen(build({ pose: 'HP01', level: 0, mode: 'articulated', body: { ring: ring(26, 30, 30) } })), []);
+  for (const B of BODIES()) for (const mode of ['articulated', 'preset']) assert.deepEqual(wristOpen(build({ pose: 'HP01', level: 0, mode, body: B.body })), [], `${B.name} ${mode}`);
+  for (const level of [1, 2, 3]) assert.deepEqual(wristOpen(build({ pose: 'HP01', level, body: { ring: ring(30, 30, 30) } })), [], `level ${level}`);
+  // through generate(): an adult woman with the arms full of fat (body_fat 1, the fat all on the arms; 0.22 mm on
+  // 2026-11-29), each hand with its side's channel; `solved` is not changed by it (a gap, not an overlap)
+  const fat = { ...presetDNA({ sex: 'female', level: 1 }), body_fat: 1, bone_structure: 0, muscle_mass: 1,
+    fat_distribution: { abdomen: 0, chest: 0, arms: 1, hips: 0, glutes: 0, thighs: 0, calves: 0 } };
+  const c = make(fat, { hands: { mode: 'preset', level: 0, ...both('HP01') } }), onC = c.corrections.filter((k) => k.rule === 'hand-wrist-open');
+  assert.deepEqual(onC.map((k) => k.channel).sort(), ['hands.left.wrist', 'hands.right.wrist'], JSON.stringify(c.corrections.map((k) => k.rule)));
+  for (const k of onC) assert.ok(k.used > 0 && k.used < 0.5 * MM, `${k.channel}: ${k.used} m`);
+  assert.ok(c.solved, 'hand-wrist-open does not make the character unsolved');
+  rows.push(`the fat-armed woman through generate(): ${(onC[0].used / MM).toFixed(2)} mm`);
+  t.diagnostic(`hand-wrist-open: ${rows.join('; ')}`);
 });
 
 // the bounds on level 1's wrist gap, in hand lengths (measured for issue #54 on these bodies, 2026-11-28: 0.0465 L
@@ -593,6 +628,30 @@ test('a child\'s hand is not an adult\'s scaled down, and the female preset\'s i
   assert.match(make(presetDNA({ sex: 'female', age_months: 0 })).hands.right.diagnostics.join(' '), /child factors at weight 1\.00/);
 });
 
+test('the ages sheet of tools/hand_sheets.mjs is written, each hand on the body generate() gave it', (t) => {
+  // the sheet once took a body of its own: two keys the library refuses (no hand built, the sheet not written) and the
+  // arms' fat level, 8 to 14 times the share the generator gives the hand (#94)
+  const out = mkdtempSync(join(tmpdir(), 'hand-sheets-'));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  const tool = fileURLToPath(new URL('../tools/hand_sheets.mjs', import.meta.url));
+  const run = spawnSync(process.execPath, [tool, out, '--only', 'ages'], { encoding: 'utf8' });
+  assert.equal(run.status, 0, `hand_sheets.mjs --only ages exited ${run.status}: ${run.stderr.split('\n')[0]}`);
+  const file = join(out, 'hand_ages.svg');
+  assert.ok(existsSync(file), 'hand_ages.svg was not written');
+  const svg = readFileSync(file, 'utf8');
+  assert.doesNotMatch(svg, /UNKNOWN_KEY|THROWN/, 'a hand of the sheet was not built');
+  // the six bodies of the sheet: what each card says is the body the generator gave the hand
+  const SHEET_BODIES = [['male', 0], ['female', 72], ['male', 180], ['female', 360], ['male', 360], ['male', 960]];
+  for (const [sex, months] of SHEET_BODIES) {
+    const body = make(presetDNA({ sex, age_months: months })).hands.right.body, f = rig.handDimensions(body).factors;
+    const card = `${sex}, ${months} months, fem ${body.fem.toFixed(2)}, arm fat ${body.fat.toFixed(3)}`;
+    assert.ok(svg.includes(`>${card}<`), `the sheet does not say "${card}"`);
+    const palmK = f.age.palmThickness * f.fat.palmThickness;   // the fat's share is in here
+    const palm = `palm thickness x${palmK.toFixed(3)}, thumb length x${f.age.thumbLength.toFixed(3)}`;
+    assert.ok(svg.includes(`>${palm}<`), `${sex} ${months}: the sheet does not say "${palm}"`);
+  }
+});
+
 // the joints of a built hand against rig.LIMITS, [] when every one is within
 function pastLimits(A) {
   const L = rig.LIMITS, out = [];
@@ -664,6 +723,30 @@ test('a fist rests its little finger on the palm at every age, with no jump betw
     assert.deepEqual(h.corrections.filter((x) => x.rule === 'hand-folded').map((x) => x.path), rig.FINGERS.map((f) => `fingers.${f}`), `HP04 with finger_length 0 at ${m} months`);
   }
   t.diagnostic(`HP04, the little finger's fold by age in months: ${rows.join(', ')}; the largest change between two ages sampled x${step.toFixed(3)} (bound 0.05)`);
+});
+
+// A fist's little finger with finger_length 0 on a newborn and on a child of 12 months (issue #151, the operator's
+// decision there: accept the overlap): its middle phalanx is in the palm at every curl, so no curl is clear. It rests
+// its distal phalanx on the palm with the middle phalanx's overlap allowed up to rig.FOLDED_OVERLAP_MAX (on the
+// reference hand, scaled with the hand) and said (hand-folded-overlap), where it was opened all the way (x0 at birth,
+// x0.184 at 12 months). No overlap is left as a collision at any level, and no hand of the sweep (the 24 poses on the
+// four bodies, the control sets) needs the allowance.
+test('a folded finger that cannot rest on the palm without its middle phalanx in it closes anyway, the overlap allowed and said', (t) => {
+  const rows = [];
+  for (const m of [0, 12]) for (const pose of ['HP04', 'HP23']) for (const level of [0, 1]) {
+    const h = build({ pose, body: bodyOf(presetDNA({ sex: 'male', age_months: m })), level, controls: { finger_length: 0 } }), s = h.dims.length / rig.REF_LENGTH, where = `${pose} at ${m} months, finger_length 0, level ${level}`;
+    const of = (rule) => h.corrections.filter((k) => k.rule === rule && k.path === 'fingers.pinky');
+    assert.equal(of('hand-folded').length, 1, `${where}: the little finger is not said folded: ${JSON.stringify(h.corrections.filter((k) => k.path === 'fingers.pinky'))}`);
+    assert.ok(of('hand-folded')[0].used > 0.9, `${where}: the little finger folded only to x${of('hand-folded')[0].used}`);
+    const o = of('hand-folded-overlap');
+    assert.equal(o.length, 1, `${where}: the overlap allowed is not said`);
+    assert.ok(o[0].used > 0 && o[0].used <= rig.FOLDED_OVERLAP_MAX * s + 1e-12, `${where}: overlap ${o[0].used} m, allowed ${rig.FOLDED_OVERLAP_MAX * s}`);
+    assert.deepEqual(h.corrections.filter((k) => k.rule === 'hand-collision' || k.rule === 'hand-collision-margin').map((k) => k.path), [], `${where}: an overlap left or the margin raised`);
+    if (level === 0) rows.push(`${pose} ${m} months x${of('hand-folded')[0].used}, the middle phalanx ${(o[0].used / s / MM).toFixed(2)} mm into the palm`);
+  }
+  const used = sweep().filter((it) => Object.values(it.hands).some((h) => h.corrections.some((k) => k.rule === 'hand-folded-overlap'))).map((it) => `${it.bodyName} ${it.pose}`);
+  assert.deepEqual(used, [], 'a hand of the sweep needs the folded overlap');
+  t.diagnostic(`${rows.join('; ')} (reference hand's scale; allowed ${(rig.FOLDED_OVERLAP_MAX / MM).toFixed(2)} mm)`);
 });
 
 // A folded finger whose joints all reach their limits before its tip meets the palm (issue #81): HP01 with the little
@@ -803,6 +886,32 @@ test('grip strength above 0.5 presses the fingers into the object, not into the 
   }
   for (const s of [0.55, 0.75]) assert.deepEqual(of(on('HP06', 0.003, s), 'hand-collision-margin'), [], `HP06 on 3 mm at ${s}: the margin raised`);
   t.diagnostic(`${wraps.join(' ')} on 3 and 6 mm at full strength: no overlap, no margin raised, no contact missed beyond the neutral's; finger flexion from 0.5 to 1: ${rows.join(', ')}`);
+});
+
+// A gripping finger that meets neither the object nor the palm by x3 of its authored curl (issue #89; the
+// operator's decision there: scan on to the joint limits): it curls on until the palm, the object or its joint limits
+// stop it, and the correction says which. Before, the scan ended at x3 and said 'limits' for all of them: HP03 (every
+// finger at MCP 20, PIP 35, DIP 15) at 20 and 3 mm, HP15 (the hook) at 3 mm. Measured on the reference hand: HP03's
+// index and little finger stop on the palm (x3.63 and x3.28), at 3 mm its ring finger too and its middle finger on the
+// ball (x3.02); HP15's middle and ring fingers are truly at their limits (PIP 110, DIP 85, x1.55).
+test('a gripping finger curls on until the palm, the object or its joint limits stop it, and the correction says which', (t) => {
+  const cases = [['HP03', 0.02, { index: 'palm', pinky: 'palm' }], ['HP03', 0.003, { index: 'palm', ring: 'palm', pinky: 'palm' }], ['HP15', 0.003, { middle: 'limits', ring: 'limits' }]];
+  const rows = [];
+  for (const [pose, R, want] of cases) {
+    const h = build({ pose, body: REF_HAND, level: 4, grip: { ...G0, grip_radius_m: R } }), where = `${pose} on ${R * 1000} mm`;
+    const said = Object.fromEntries(h.corrections.filter((k) => k.rule === 'hand-grip' && k.path.startsWith('fingers.')).map((k) => [k.path.slice(8), k.used]));
+    assert.deepEqual(said, want, `${where}: what stopped each finger that did not touch the object`);
+    const joints = rig.GRIP[getPose(pose).contact.type].joints ?? ['mcp', 'pip', 'dip'], authored = getPose(pose).fingers;
+    for (const [fn, by] of Object.entries(said)) {
+      const a = h.angles.fingers[fn], curled = joints.filter((j) => authored[fn][`${j}_flex_deg`] > 0), atLimit = curled.map((j) => a[`${j}_flex_deg`] === rig.LIMITS[j][1]);
+      if (by === 'limits') assert.ok(atLimit.every(Boolean), `${where}: ${fn} said at its joint limits, at ${curled.map((j) => `${j} ${a[`${j}_flex_deg`]}`).join(', ')}`);
+      else assert.ok(!atLimit.every(Boolean), `${where}: ${fn} said stopped by the ${by} with every joint it curls at its limit`);
+    }
+    const line = h.diagnostics.find((x) => x.startsWith('grip solved')) ?? '';
+    assert.ok(!/x3\.00 \(stopped by limits/.test(line), `${where}: the search's bound said as a stop: ${line}`);
+    rows.push(`${where}: ${line.slice(line.indexOf('curl ') + 5)}`);
+  }
+  t.diagnostic(rows.join('; '));
 });
 
 // A tilted cylinder or handle (issue #86): the thumb's target is over the point of the axis nearest the thumb's side
@@ -1160,15 +1269,23 @@ test('the hands meet the forearms on the 52 cases, newborn to 100 (level 1), and
     }
     assert.ok(c.solved, `${what}: ${JSON.stringify(c.corrections.filter((k) => !k.rule.startsWith('hand-')))}`);
   };
-  for (const d of CASES) check(make(d), d.id);
-  for (const d of CASES.filter((_, i) => i % 4 === 0)) check(make(d, { hands: { mode: 'preset', level: 0, ...both('HP01') } }), `${d.id} level 0`);
+  let worstExcess = -Infinity;   // level 0's collar on each case's rings (issue #93): the forearm's end stays inside
+  for (const d of CASES) {
+    const c = make(d); check(c, d.id);
+    for (const side of ['left', 'right']) worstExcess = Math.max(worstExcess, mesh0._internal.connectorPiece(rig.handDimensions(c.hands[side].body, {})).fit.excess);
+  }
+  assert.ok(worstExcess <= 0, `the forearm's end ring leaves level 0's collar by ${worstExcess / MM} mm on a case`);
+  for (const d of CASES.filter((_, i) => i % 4 === 0)) {
+    const c = make(d, { hands: { mode: 'preset', level: 0, ...both('HP01') } }); check(c, `${d.id} level 0`);
+    assert.deepEqual(c.corrections.filter((k) => k.rule === 'hand-wrist-open'), [], `${d.id} level 0`);
+  }
   // a posed arm carries both rings together
   const c = make(WOMAN), P = posedPositions(c, { UpperArm_L: qaxis([0, 0, 1], -30), LowerArm_L: qaxis([1, 0, 0], 70), UpperArm_R: qaxis([1, 0, 0], 40) });
   for (const s of ['L', 'R']) {
     const fore = c.pieces.find((p) => p.name === 'Forearm_' + s), palm = c.pieces.find((p) => p.name === 'Hand_' + s);
     for (let k = 0; k < 6; k++) worst = Math.max(worst, len(sub(V3(P, fore.v1 - 6 + k), V3(P, palm.v0 + k))));
   }
-  t.diagnostic(`the hand's base against the forearm's end: worst ${worst.toExponential(2)} m (float32 positions); the ring's centre against the pivot: ${worstCentre.toExponential(2)} m`);
+  t.diagnostic(`the hand's base against the forearm's end: worst ${worst.toExponential(2)} m (float32 positions); the ring's centre against the pivot: ${worstCentre.toExponential(2)} m; level 0's collar holds the forearm's swept end by ${(-worstExcess / MM).toFixed(2)} mm at least`);
   assert.ok(worst < 1e-6, `${worst} m`); assert.ok(worstCentre < 1e-6, `${worstCentre} m`);
 });
 

@@ -52,6 +52,12 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Blocking studio, hands (#93): on a wrist ring too deep for its narrower side, level 0's collar cannot hold the
+  forearm's end over the wrist's range and nothing said so (`fit.closed` was written and read nowhere). The mesh is
+  unchanged; `buildHand` at level 0 now adds a `hand-wrist-open` correction (path `wrist`, `used` how far the ring
+  leaves the collar, in metres) only when the ring leaves it, and `generate()` passes it on. Measured on 2026-11-29:
+  1.21 mm on a 30/30/30 mm ring, 2.52 mm on 21/30/15; none on the 52 cases or the tests' bodies; on adults with the
+  fat all on the arms at `body_fat` 1, 66 of 162 female and 35 of 162 male bodies, by 0.01 to 0.22 mm.
 - Blocking studio, hands (#81): a folded finger whose joints all reach their limits before its tip meets the palm (a
   pose object with a straight distal phalanx, the little finger spread away from the hand) was said to rest on the
   palm (`hand-folded`, `used` 3: the search's bound). It is now closed to its limits and said as `hand-joint-limit`,
@@ -61,6 +67,11 @@ All notable changes to this project are listed here. The format follows
   with the mirror functions the library itself applies; the age and sex factors are asked to go the way the test's
   name says, not only to match their tables; `rig.satDepth` is checked on two cubes of known overlap and gap; and the
   half-way blend frame is the mean of the two hands to 1e-12 m, or in mode A each bone's rest half-way along the arc.
+- Hands (#94): the `ages` sheet of `tools/hand_sheets.mjs` was never written. Its bodies carried two keys the library
+  refuses (`source`, `height`), so no hand was built and the sheet threw; their fat was the arms' fat level, 8 to 14
+  times the share the generator gives the hand (0.487 to 0.647 against 0.047 to 0.080). Each hand of the sheet is now
+  built on `character.hands.right.body`, the body `generate()` gave it, and the comments of `hands/rig.js` say what
+  `body.fat` is.
 - `.github/workflows/static.yml`, the GitHub Pages deploy, never ran: `paths` and its list were indented under
   `branches`, so the file was not valid YAML and every push to `main` showed a failed run with no job. It now runs on
   pushes that change `website/` or the workflow, with the actions' current major versions (`checkout` v7, as in
@@ -70,6 +81,12 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
+- Blocking studio, hands (#165, the maintainer's decision): level 0's wrist collar stands out of the palm wherever the
+  forearm's end ring does, and the connector's header in `hands/mesh0.js` and the README's limits now say so, where
+  the header said its upper end was inside the palm. The mesh is unchanged. Measured on 2026-11-29: inside on the
+  tests' four bodies; on 12 of the 52 cases the upper ring's back edge stands out, by 0.06 to 4.27 mm (EXT_M_H01_C10,
+  0.029 of the hand's length), and on 4 of them its palm-side ulnar corner too, by up to 2.45 mm. A test holds it
+  under 0.030 of the hand's length (a regression bound) and those three vertices.
 - Blocking studio, hands (#76, the maintainer's decision): the README's limits say what the drawn-shell check cannot
   see, a digit drawn under the palm's surface for most of its length, with the numbers measured on #76.
 - Blocking studio, hands (#77, the maintainer's decision): the same limits say the check does not report a digit's
