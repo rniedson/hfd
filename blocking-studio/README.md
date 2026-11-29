@@ -27,8 +27,9 @@ reference a video model follows for the camera and the timing. This folder is no
 | `human-generator/` | a procedural generator: from a character's DNA (sex, age, height, build, proportions) to an articulated low-poly mannequin on the same bones, with an editor and tests ([README](human-generator/README.md)) |
 | `stage/` | the stage: a shot file's set, actors and camera keys, played in the browser and rendered to frames and an MP4 with the colour legend for the prompt ([README](stage/README.md)) |
 | `tools/blender/` | Blender scripts, run headless, that build and check the assets |
+| `tools/inspect_glb.mjs` | reads a mannequin GLB without Three.js: materials, the vertices each bone moves, rigid skinning, rest positions, the measured front axis and sides |
 | `viewer/` | a single-page Three.js viewer to load a GLB, pose its bones and test it |
-| `docs/` | images referenced by the READMEs |
+| `docs/` | images referenced by the READMEs, and the plan for [semantic references](docs/semantic-references.md) (who moves, which segment, which way), with its diagnosis |
 
 ## Look at a mannequin
 

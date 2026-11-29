@@ -7,6 +7,13 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Blocking studio, semantic references (#194, the diagnosis of milestone 6): `blocking-studio/docs/semantic-references.md`
+  maps every proposed SMRS segment to the bones and pieces of both mannequins and of the generator, answers the open
+  questions (CHEST is `Spine_03`, ABDOMEN `Spine_01`, SHOULDER has no block of its own), lists the bones that move no
+  vertex, measures the front axis (+Z) and the sides (the character's own), and says what the viewer, the stage and
+  the generator do with materials and export today. `blocking-studio/tools/inspect_glb.mjs` reads a GLB without
+  Three.js and gives those numbers: both mannequins are one skinned mesh with two materials and 100 % rigid
+  skinning, so a vertex's bone is its segment.
 - `blocking-studio/stage/`: the first stage of the blocking studio. A shot file (`blocking-shot/1`: set blocks,
   mannequins with keyed position, heading and per-bone pose, props that follow a bone, camera keys with lens in mm,
   eases and cuts) plays in the browser with a timeline, frame numbers, a free camera, a PNG of the current frame and
