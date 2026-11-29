@@ -4,13 +4,16 @@
 
 # HIGGSFIELD DIRECTOR PRO
 
-### Um processo passo a passo para vídeo gerado por IA · Claude Code e Codex
+### Grandes produções planejam primeiro, testam pequeno e só então gastam
 
-**O seu pedido como você disse · Prévia barata antes do vídeo · Cada crédito à vista · Geração só depois do seu ok**
+**Uma skill aberta que leva isso ao vídeo com IA no Higgsfield: as ferramentas gratuitas fazem o que podem, e cada crédito tem preço à vista e espera o seu ok.**
 
-![Versão](https://img.shields.io/badge/vers%C3%A3o-6.0.0-475569)
+![Versão](https://img.shields.io/github/v/release/rniedson/hfd?label=vers%C3%A3o)
+![Funciona com](https://img.shields.io/badge/funciona%20com-Claude%20Code%20%7C%20Codex-D97757)
 ![Python](https://img.shields.io/badge/python-3.9%2B-3776AB)
+![Dependências](https://img.shields.io/badge/depend%C3%AAncias-nenhuma-2ea44f)
 [![Testes](https://github.com/rniedson/hfd/actions/workflows/tests.yml/badge.svg)](https://github.com/rniedson/hfd/actions/workflows/tests.yml)
+![Último commit](https://img.shields.io/github/last-commit/rniedson/hfd?label=%C3%BAltimo%20commit)
 ![Licença](https://img.shields.io/badge/c%C3%B3digo-MIT-blue)
 ![Não oficial](https://img.shields.io/badge/n%C3%A3o%20oficial-sem%20v%C3%ADnculo%20com%20o%20Higgsfield-b45309)
 
