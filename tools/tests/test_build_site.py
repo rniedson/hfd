@@ -40,7 +40,7 @@ class Markdown(unittest.TestCase):
         self.assertIn('href="01-camera-and-movement/"', html)
 
     def test_a_link_to_a_page_of_the_site_stays_on_the_site(self):
-        page = build_site.Page(self.b, "showcases/kung-fu-clone/index.html", "docs/showcases/kung-fu-clone.md", "t")
+        page = build_site.Page(self.b, "showcases/price-check-tokens/index.html", "docs/showcases/price-check-tokens.md", "t")
         self.assertIn('href="../../demo/"', page.inline("[demo](../demo/README.md)"))
         self.assertIn('href="../"', page.inline("[all](README.md)"))
 
