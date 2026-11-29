@@ -571,41 +571,49 @@ test('every solved joint is within its limit: the sweep, and strong grips on sma
   t.diagnostic(`${n} hands: every finger and thumb joint within rig.LIMITS; grip poses ${GRIP_POSES.join(', ')}`);
 });
 
+// Every finger a pose authors as folded rests its tip on the palm, on every body, and is said folded (hand-folded).
+// A newborn's little finger is in the palm at its fold: it opens to the last clear curl below the fold (issue #78),
+// where it was opened to the first contact from the open hand (x0.414 at birth, x1.007 at 36 months).
 test('folded fingers close until the fingertip rests on the palm, and say so (hand-folded)', (t) => {
   const folded = { HP04: ['index', 'middle', 'ring', 'pinky'], HP14: ['index', 'middle', 'ring', 'pinky'], HP07: ['ring', 'pinky'], HP22: ['middle', 'ring'], HP23: ['pinky'] };
-  const rows = BODIES().map((B) => ({ name: B.name, listed: 0, closed: 0, opened: [], off: 0 }));
+  const rows = BODIES().map((B) => ({ name: B.name, listed: 0, lo: Infinity, hi: 0 }));
   let worst = 0, at = '';
   for (const [pose, fingers] of Object.entries(folded)) for (const [i, B] of BODIES().entries()) {
     const h = build({ pose, body: B.body, level: 0, mode: 'articulated' }), s = h.dims.length / rig.REF_LENGTH;
-    const said = (rule) => h.corrections.filter((k) => k.rule === rule).map((k) => k.path), closed = said('hand-folded'), opened = said('hand-palm-clearance');
-    // the list is the reference body's. On another body a finger of it may pass through the palm at its authored fold
-    // (a newborn's little finger): the solver does not close that one, it opens it clear of the palm, and says so
-    // (hand-palm-clearance)
-    if (B.body === REF_HAND) assert.deepEqual(closed, fingers.map((f) => `fingers.${f}`), `${B.name} ${pose}`);
-    else for (const p of closed) assert.ok(fingers.some((f) => p === `fingers.${f}`), `${B.name} ${pose}: ${p} is said folded, and is not one of the pose's folded fingers`);
+    const closed = h.corrections.filter((k) => k.rule === 'hand-folded');
+    assert.deepEqual(closed.map((k) => k.path), fingers.map((f) => `fingers.${f}`), `${B.name} ${pose}`);
     const sh = shells(h), palm = sh.find((x) => x.name === 'Hand');
     for (const f of fingers) {
       const tip = sh.find((x) => x.name === `${f[0].toUpperCase()}${f.slice(1)}_03`);
-      const gap = Math.min(...tip.V.map((v) => meshDist(v, palm.V, palm.T))) / s;
-      rows[i].listed++;
-      if (!closed.includes(`fingers.${f}`)) {
-        assert.ok(opened.includes(`fingers.${f}`), `${B.name} ${pose} ${f}: neither closed onto the palm (hand-folded) nor opened clear of it (hand-palm-clearance) is said`);
-        rows[i].opened.push(`${pose} ${f}`); rows[i].off = Math.max(rows[i].off, gap);
-        continue;
-      }
-      rows[i].closed++;
+      const gap = Math.min(...tip.V.map((v) => meshDist(v, palm.V, palm.T))) / s, used = closed.find((k) => k.path === `fingers.${f}`).used;
+      rows[i].listed++; rows[i].lo = Math.min(rows[i].lo, used); rows[i].hi = Math.max(rows[i].hi, used);
       if (gap > worst) { worst = gap; at = `${B.name} ${pose} ${f}`; }
       assert.ok(gap <= 1.5 * MM, `${B.name} ${pose} ${f}: the fingertip ${(gap / MM).toFixed(2)} mm off the palm (reference hand)`);
     }
   }
-  // which of the listed fingers are opened instead of closed is pinned, and how far that leaves them: the newborn's
-  // little finger only, in its four poses of the list. A shortfall as it is today, not a rule: another finger or
-  // another body there, or that finger left further from the palm, fails
-  assert.deepEqual(rows.filter((r) => r.opened.length).map((r) => [r.name, r.opened]), [['newborn', ['HP04 pinky', 'HP14 pinky', 'HP07 pinky', 'HP23 pinky']]], 'the listed fingers opened clear of the palm instead of closed onto it: the newborn\'s little finger only');
-  const off = Math.max(...rows.map((r) => r.off));
-  assert.ok(off <= 16 * MM, `a listed finger opened instead of closed is left ${(off / MM).toFixed(2)} mm off the palm (reference hand); bound 16 mm`);
-  t.diagnostic(`hand-folded said for the fingers listed: ${rows.map((r) => `${r.name} ${r.closed} of ${r.listed}${r.opened.length ? ` (opened clear of the palm instead, hand-palm-clearance: ${r.opened.join(', ')}; their tips up to ${(r.off / MM).toFixed(2)} mm off it on the reference hand; bound 16 mm, a regression bound on this shortfall)` : ''}`).join('; ')}`);
+  t.diagnostic(`hand-folded said for every finger listed: ${rows.map((r) => `${r.name} ${r.listed}, x${r.lo.toFixed(3)} to x${r.hi.toFixed(3)}`).join('; ')}`);
   t.diagnostic(`folded fingertips: the farthest ${(worst / MM).toFixed(2)} mm from the palm on the reference hand (${at}); bound 1.5 mm (a regression bound: measured on the sweep's four bodies)`);
+});
+
+// A fist on the generator's presets from birth to adult: the little finger rests on the palm at every age, with no
+// jump (issue #78: x0.494 at 24 months, x1.007 at 36, before the fix), and with finger_length 0 on a child of 6 and
+// on the adult.
+test('a fist rests its little finger on the palm at every age, with no jump between ages', (t) => {
+  const ages = [0, 6, 12, 24, 30, 36, 72, 360], rows = [];
+  let prev = null, step = 0;
+  for (const m of ages) {
+    const h = build({ pose: 'HP04', body: bodyOf(presetDNA({ sex: 'male', age_months: m })), level: 4 });
+    const k = h.corrections.filter((x) => x.path === 'fingers.pinky' && x.rule === 'hand-folded');
+    assert.equal(k.length, 1, `HP04 at ${m} months: the little finger is not said folded: ${JSON.stringify(h.corrections.filter((x) => x.path === 'fingers.pinky'))}`);
+    if (prev !== null) step = Math.max(step, Math.abs(k[0].used - prev));
+    prev = k[0].used; rows.push(`${m} x${k[0].used}`);
+  }
+  assert.ok(step <= 0.05, `the little finger's fold changes by x${step.toFixed(3)} between two ages sampled; bound 0.05`);
+  for (const m of [72, 360]) {
+    const h = build({ pose: 'HP04', body: bodyOf(presetDNA({ sex: 'male', age_months: m })), level: 4, controls: { finger_length: 0 } });
+    assert.deepEqual(h.corrections.filter((x) => x.rule === 'hand-folded').map((x) => x.path), rig.FINGERS.map((f) => `fingers.${f}`), `HP04 with finger_length 0 at ${m} months`);
+  }
+  t.diagnostic(`HP04, the little finger's fold by age in months: ${rows.join(', ')}; the largest change between two ages sampled x${step.toFixed(3)} (bound 0.05)`);
 });
 
 // A folded finger whose joints all reach their limits before its tip meets the palm (issue #81): HP01 with the little
@@ -929,11 +937,11 @@ test('neighbouring bodies get neighbouring thumbs: no thumb angle of a pose chan
   // contact (hand-contact-missed) and the search lands on two answers that each miss. HP10 (9.000, female 174 -> 177
   // months) and HP19 (6.000, F_H01_C05 -> F_H02_C05) reach BOUND_DEG exactly. A named pose is also measured on the pair
   // where the sweep found its largest change. After a change to the solver, the fit or the proportions, run the tool
-  // and write here what it measures.
+  // and write here what it measures. HP23 (the thumb on the little finger) was named at 25.016 along the ages until a
+  // young child's folded little finger stopped being opened to under half its fold (issue #78): 6.767 since.
   const NAMED = {
     ages: { HP12: { bound: 17.5, at: ageLine('female', [195, 198]) },          // measured 17.453
-      HP21: { bound: 32, at: ageLine('female', [3, 6]) },                      // measured 31.952
-      HP23: { bound: 25.1, at: ageLine('female', [21, 24]) } },                // measured 25.016
+      HP21: { bound: 32, at: ageLine('female', [3, 6]) } },                    // measured 31.952
     adults: { HP12: { bound: 13.5, at: idLine(['F_H05_C04', 'F_H05_C05']) },   // measured 13.438
       HP21: { bound: 9.3, at: idLine(['M_H05_C09', 'M_H05_C10']) } },          // measured 9.297
   };

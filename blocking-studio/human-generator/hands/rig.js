@@ -811,15 +811,33 @@ function clampAuthored(A, diag, corr) {
   if (out.length) diag.push(`joint limits: ${out.join(', ')}`);
 }
 
+// the largest curl below 1 at which the finger's middle and distal phalanges clear the palm by the margin, found from
+// its fold downward (null: none from 1 to 0), and whether its distal phalanx is the one that meets the palm just above
+function lastClearBelow(ctx, A, fn, margin) {
+  const base = A[fn];
+  const sd = (c) => { const B = cloneA(A); B[fn] = curl(base, c); const F = fk(ctx.bones, restFromAngles(ctx.d, B)), b = FBASE[fn] + 2, k = ctx.caps[b];
+    return { all: fingerPalmSd(ctx, F, fn) - margin, distal: capPalm(ctx, { a: toWorld(F, b, k.a), b: toWorld(F, b, k.b), r: k.r }) - margin }; };
+  let hi = 1, lo = null;
+  for (let c = 0.98; c > -0.01; c -= 0.02) { const x = Math.max(0, c); if (sd(x).all > 0) { lo = x; break; } hi = x; }
+  if (lo === null) return null;
+  for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (sd(mid).all > 0) lo = mid; else hi = mid; }
+  return { c: lo, tip: sd(hi).distal <= 0 };
+}
+
 // fingers authored as folded (MCP >= 70 and PIP >= 85: the fist, the thumbs, the folded fingers of the gestures) close
 // until the fingertip rests on the palm. One whose joints all reach their limits first (a straight distal phalanx,
-// issue #81) is closed to its limits and said to have stopped there (hand-joint-limit), not to rest on the palm
+// issue #81) is closed to its limits and said to have stopped there (hand-joint-limit), not to rest on the palm. One
+// already in the palm at its fold (a short, thick finger: a small child's little finger, issue #78) opens to the last
+// clear curl below its fold, where its tip meets the palm, not to the first contact from the open hand (limitFingers)
 function closeFolded(ctx, A, margin, diag, corr, skip) {
   const out = [], stopped = [];
   for (const fn of FINGERS) {
     if (skip.has(fn) || !(A[fn].mcp >= 70 && A[fn].pip >= 85)) continue;
     const r = curlToContact(ctx, A, fn, null, ['mcp', 'pip', 'dip'], margin, 1, Math.max(1, limitCurl(A[fn])));
-    if (r.by === 'limits') {
+    if (r.start) {
+      const back = lastClearBelow(ctx, A, fn, margin);
+      if (back?.tip) { A[fn] = curl(A[fn], back.c); out.push(`${fn} x${back.c.toFixed(2)}`); corr.push({ rule: 'hand-folded', path: `fingers.${fn}`, asked: 1, used: +back.c.toFixed(3), detail: 'a folded finger in the palm at its fold opened until its tip rests on the palm' }); }
+    } else if (r.by === 'limits') {
       const before = A[fn]; A[fn] = curl(before, r.c);
       const detail = `a folded finger closed to its joint limits before its tip reached the palm: x${r.c.toFixed(2)} (MCP ${f1(before.mcp)}->${f1(A[fn].mcp)}, PIP ${f1(before.pip)}->${f1(A[fn].pip)}, DIP ${f1(before.dip)}->${f1(A[fn].dip)})`;
       stopped.push(`${fn} x${r.c.toFixed(2)}`);

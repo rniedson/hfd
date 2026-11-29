@@ -410,10 +410,12 @@ The hands' corrections join `corrections` with rules named `hand-*` and the chan
 `hand-grip-ignored`, `hand-control`, `hand-control-ignored`, `hand-joint-limit`, `hand-collision-margin` (the solver
 moved or stopped something, or did not use what was given, and says what), `hand-contact-missed` (a contact the mesh
 cannot meet, below), and `hand-collision`: an overlap inside a hand that the hand's solver could not clear, which makes
-`solved` false. A joint limit is not a failure. `hand-folded` is said only for a folded finger closed until its tip
-rests on the palm; one whose joints all reach their limits first is closed to them and said as `hand-joint-limit`, with
-the factor in `used`. Where the library's fit moves a pose's thumb (HP01's, for one), that is said in the side's
-`diagnostics`, not as a correction: a default character has no `hand-*` correction.
+`solved` false. A joint limit is not a failure. `hand-folded` is said only for a folded finger whose tip rests on the
+palm: closed onto it, or, when the finger is already in the palm at its fold (a small child's little finger), opened to
+the last curl clear of it below the fold (`used` under 1). One whose joints all reach their limits first is closed to
+them and said as `hand-joint-limit`, with the factor in `used`. Where the library's fit moves a pose's thumb (HP01's,
+for one), that is said in the side's `diagnostics`, not as a correction: a default character has no `hand-*`
+correction.
 
 ### How the hands are built on a body
 
@@ -434,8 +436,8 @@ shorter, thicker fingers, eased to the adult's by 14 years), and age is not frai
   poses or to the mesh, run the tool again. `node tools/fit_hand_poses.mjs --check` says whether the file is what the
   tool would write (CI runs it).
 - **Neighbouring bodies get neighbouring thumbs.** A test holds the largest change of any thumb angle between two
-  neighbouring bodies under 9 degrees along the ages and 6 between adult neighbours, except three poses whose contact
-  the mesh cannot meet on some bodies: HP12 (17.5 and 13.5 degrees), HP21 (32 and 9.3) and HP23 (25.1 along the ages).
+  neighbouring bodies under 9 degrees along the ages and 6 between adult neighbours, except two poses whose contact
+  the mesh cannot meet on some bodies: HP12 (17.5 and 13.5 degrees) and HP21 (32 and 9.3).
   The test samples the ages around the knots; `node tools/hand_continuity.mjs` prints the whole sweep (several
   minutes; `--poses HP12,HP21` limits it, `--no-seed` shows the search without the fit).
 - **Contacts the mesh cannot meet.** When a pose's contact (the thumb on a finger or on the palm, or the thumb's pad on

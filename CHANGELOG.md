@@ -55,6 +55,12 @@ All notable changes to this project are listed here. The format follows
   pose object with a straight distal phalanx, the little finger spread away from the hand) was said to rest on the
   palm (`hand-folded`, `used` 3: the search's bound). It is now closed to its limits and said as `hand-joint-limit`,
   `used` the factor at which every joint it curls is at its limit (x1.29 for MCP 70 and PIP 85).
+- Blocking studio, hands (#78): a folded finger already in the palm at its fold (a fist's little finger on a body up to
+  about two years) was opened to the first contact from the open hand, x0.414 of its fold at birth, then jumped to
+  x1.007 at 36 months. It now opens to the last clear curl below its fold, where its tip rests on the palm: x0.976 at
+  birth to x1.007 at 36 months, said as `hand-folded`. `hands/fit.js` is refitted (HP23 at 12 and 0 months: the
+  thumb on that finger misses it by 5.9 and 6.9 mm on the reference hand's scale, not 29.4 and 34.3), and HP23's
+  thumb changes by at most 6.8 degrees between neighbouring ages, not 25.0.
 - `.github/workflows/static.yml`, the GitHub Pages deploy, never ran: `paths` and its list were indented under
   `branches`, so the file was not valid YAML and every push to `main` showed a failed run with no job. It now runs on
   pushes that change `website/` or the workflow, with the actions' current major versions (`checkout` v7, as in
