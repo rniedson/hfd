@@ -266,7 +266,19 @@ export function readPose(pose) {
   return A;
 }
 
-const cloneA = (A) => JSON.parse(JSON.stringify(A));
+// A copy of the rig's angles ({ digit: { joint: degrees } }) as JSON would make it (a -0 read as 0), without the
+// text: the solver copies them at every point it tries (issue #79). Anything else goes through JSON itself.
+const cloneJSON = (A) => JSON.parse(JSON.stringify(A));
+const cloneA = (A) => {
+  const B = {};
+  for (const k of Object.keys(A)) {
+    const g = A[k], c = {};
+    if (g === null || typeof g !== 'object' || Array.isArray(g)) return cloneJSON(A);
+    for (const j of Object.keys(g)) { const v = g[j]; if (!Number.isFinite(v)) return cloneJSON(A); c[j] = v === 0 ? 0 : v; }
+    B[k] = c;
+  }
+  return B;
+};
 const toward = (v, c, open, closed) => v + Math.abs(c) * ((c > 0 ? closed : open) - v);
 
 // The pose-level controls on top of the authored angles (before the solver, which then solves contacts and collisions
@@ -357,19 +369,30 @@ export function convex(verts, tris) {
   return { verts, normals, edges, c, r };
 }
 // The exact separating-axis test of two convex solids: > 0 is the penetration depth along the best axis, <= 0 means
-// separated (and is a lower bound of the gap).
+// separated (and is a lower bound of the gap). The axes are taken in the same order and each is computed with the same
+// operations as dot, cross, len and scl do, written out so that no axis is an array (the thumb's search runs this
+// test most: issue #79).
 export function satDepth(A, B) {
   if (len(sub(A.c, B.c)) > A.r + B.r) return -(len(sub(A.c, B.c)) - A.r - B.r);
   let best = Infinity;
-  const test = (n) => {
+  const AV = A.verts, BV = B.verts;
+  const test = (n0, n1, n2) => {
     let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
-    for (const v of A.verts) { const x = dot(v, n); if (x < a0) a0 = x; if (x > a1) a1 = x; }
-    for (const v of B.verts) { const x = dot(v, n); if (x < b0) b0 = x; if (x > b1) b1 = x; }
+    for (let k = 0; k < AV.length; k++) { const v = AV[k], x = v[0] * n0 + v[1] * n1 + v[2] * n2; if (x < a0) a0 = x; if (x > a1) a1 = x; }
+    for (let k = 0; k < BV.length; k++) { const v = BV[k], x = v[0] * n0 + v[1] * n1 + v[2] * n2; if (x < b0) b0 = x; if (x > b1) b1 = x; }
     const ov = Math.min(a1 - b0, b1 - a0); if (ov < best) best = ov; return ov;
   };
-  for (const n of A.normals) if (test(n) <= 0) return best;
-  for (const n of B.normals) if (test(n) <= 0) return best;
-  for (const ea of A.edges) for (const eb of B.edges) { const c = cross(ea, eb), l = len(c); if (l < 1e-6) continue; if (test(scl(c, 1 / l)) <= 0) return best; }
+  for (const n of A.normals) if (test(n[0], n[1], n[2]) <= 0) return best;
+  for (const n of B.normals) if (test(n[0], n[1], n[2]) <= 0) return best;
+  for (const ea of A.edges) {
+    for (const eb of B.edges) {
+      const c0 = ea[1] * eb[2] - ea[2] * eb[1], c1 = ea[2] * eb[0] - ea[0] * eb[2], c2 = ea[0] * eb[1] - ea[1] * eb[0];
+      const l = Math.hypot(c0, c1, c2);
+      if (l < 1e-6) continue;
+      const s = 1 / l;
+      if (test(c0 * s, c1 * s, c2 * s) <= 0) return best;
+    }
+  }
   return best;
 }
 
@@ -629,10 +652,34 @@ function solveThumb(ctx, A, spec, obj, margin, diag, corr, label, seed = null) {
   };
   const F0 = fk(ctx.bones, restFromAngles(d, A));
   const staticCv = ctx.pieces.map((pc, b) => (moving.has(b) ? null : convex(posedPieceVerts(ctx, F0, b), pc.tris)));
+  // What the search works out again is taken from what it worked out before, the same numbers and not an estimate
+  // (issue #79): a step moves one variable, so most moving bones keep their frame. A moving bone's posed piece is
+  // reused while its frame (rotation and head) is the same to the last bit as one of its last four; the exact check
+  // of two pieces is reused for the same two posed pieces; the cost of a point already costed is reused.
+  const posedCv = new Map();
+  const sameFrame = (e, R, P) => R.every((v, k) => Object.is(v, e.R[k])) && P.every((v, k) => Object.is(v, e.P[k]));
+  const convexOf = (F, b) => {
+    let list = posedCv.get(b);
+    if (!list) posedCv.set(b, (list = []));
+    const k = list.findIndex((e) => sameFrame(e, F.R[b], F.P[b]));
+    if (k >= 0) { const e = list[k]; list.splice(k, 1); list.unshift(e); return e.cv; }
+    const cv = convex(posedPieceVerts(ctx, F, b), ctx.pieces[b].tris);
+    list.unshift({ R: F.R[b], P: F.P[b], cv });
+    if (list.length > 4) list.pop();
+    return cv;
+  };
+  const SAT = new WeakMap();
+  const sat = (a, b) => {
+    let m = SAT.get(a);
+    if (!m) SAT.set(a, (m = new WeakMap()));
+    let v = m.get(b);
+    if (v === undefined) { v = satDepth(a, b); m.set(b, v); }
+    return v;
+  };
   const terms = (x) => {
     const B = apply(x), F = fk(ctx.bones, restFromAngles(d, B)), caps = posedCaps(ctx, F);
     const err = spec.error(F), orient = spec.orient ? spec.orient(F) : 0;
-    const cv = ctx.pieces.map((pc, b) => staticCv[b] ?? convex(posedPieceVerts(ctx, F, b), pc.tris));
+    const cv = ctx.pieces.map((pc, b) => staticCv[b] ?? convexOf(F, b));
     let pen = 0;
     for (const i of [1, 2, 3]) {
       for (let j = 0; j < cv.length; j++) {
@@ -640,7 +687,7 @@ function solveThumb(ctx, A, spec, obj, margin, diag, corr, label, seed = null) {
         if (j === 0 ? i === 1 : isAdjacent(ctx.bones, i, j)) continue;
         const allow = (j === 0 ? spec.palmTouch : touch.has(j)) ? tolC : -margin;
         if (len(sub(cv[i].c, cv[j].c)) > cv[i].r + cv[j].r + margin) continue;
-        const p = satDepth(cv[i], cv[j]) - allow;
+        const p = sat(cv[i], cv[j]) - allow;
         if (p > 0) pen += p * p;
       }
       if (obj) { const c = caps[i]; const p = objectDistance(obj, c.a, c.b, c.r) + (i === 3 ? tolC : -0.3 * margin); if (p < 0) pen += p * p; }
@@ -657,9 +704,16 @@ function solveThumb(ctx, A, spec, obj, margin, diag, corr, label, seed = null) {
     x.forEach((v, i) => { reg += ((v - x0[i]) / (i < NV ? 30 : 0.4)) ** 2; });
     return { err, orient, pen, reg, B };
   };
+  const costed = new Map();
   const cost = (x) => {
-    const t = terms(x), e = 0.001 * s;
-    return (t.err / e) ** 2 + (t.orient / 0.4) ** 2 + 400 * t.pen / (e * e) + 0.4 * t.reg;
+    const key = x.map((v) => (Object.is(v, -0) ? '-0' : v)).join(' ');
+    let c = costed.get(key);
+    if (c === undefined) {
+      const t = terms(x), e = 0.001 * s;
+      c = (t.err / e) ** 2 + (t.orient / 0.4) ** 2 + 400 * t.pen / (e * e) + 0.4 * t.reg;
+      costed.set(key, c);
+    }
+    return c;
   };
   // the whole range: a coarse grid, then a pattern search from the start and from the best grid points
   const search = () => {
