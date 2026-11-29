@@ -13,6 +13,7 @@ import { TOP_KEYS, GROUPS, ADULT_ONLY, MAX_AGE_MONTHS } from '../dna.js';
 
 import { measure as measureFat } from '../tools/calibrate_fat.mjs';
 import { clearHandCaches, handCacheSizes, buildHand } from '../hands/index.js';
+import { boundedCache } from '../hands/rig.js';
 
 const { generate, validate, collisions, colliders, inspect, posedPositions, boneWorld, dnaFromId, presetDNA, randomDNA, volume } = gen;
 const fixture = (name) => JSON.parse(readFileSync(fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url)), 'utf8'));
@@ -813,6 +814,29 @@ test('the hand caches hold their bounds, and a hand that left them is built agai
   assert.equal(handCacheSizes().digitEnds.size, others.length + 1, 'what a solved hand reads is kept for each of them');
   same(make(bodies[0]), again, `${bodies[0].id}, its geometry left and its solve kept`);
   same(make0(bodies[firstLevel0]), again0, `${bodies[firstLevel0].id} at level 0, its geometry left and its bind mesh kept`);
+});
+
+// The caches' rule (hands/rig.js, boundedCache, which lruCache registers): least recently used. The test above reads
+// sizes only, so a cache that let the oldest entry set go first would pass it; but the geometry's 8 bodies must keep
+// the body being posed, and a kept solve that is read must stay. Checked on a cache of two that is not registered, so
+// handCacheSizes and clearHandCaches do not see it (issue #109).
+test('a hand cache lets the entry unused for longest go, not the first one set', () => {
+  const names = Object.keys(handCacheSizes());
+  const c = boundedCache(2), A = { a: 1 }, B = { b: 2 }, C = { c: 3 }, D = { d: 4 };
+  c.set('a', A); c.set('b', B);
+  assert.equal(c.get('a'), A, 'a is kept');
+  c.set('c', C);
+  assert.equal(c.get('a'), A, 'a, read after b was set, stays when c comes in');
+  assert.equal(c.get('b'), undefined, 'b, unused for longest, has left');
+  assert.equal(c.get('c'), C, 'c is kept');
+  // setting a key again is a use too
+  c.set('a', A); c.set('d', D);
+  assert.equal(c.get('c'), undefined, 'c, unused for longest once a was set again, has left');
+  assert.equal(c.get('a'), A); assert.equal(c.get('d'), D);
+  assert.deepEqual(c.sizes(), { size: 2, max: 2 });
+  c.clear(); assert.deepEqual(c.sizes(), { size: 0, max: 2 });
+  for (const max of [0, -1, 1.5, NaN, undefined, '8']) assert.throws(() => boundedCache(max), /not a whole number of 1 or more/, `a bound of ${String(max)}`);
+  assert.deepEqual(Object.keys(handCacheSizes()), names, 'a cache made by boundedCache is not registered');
 });
 
 test('colliders are apart from the mesh: one capsule per piece, inside its piece', () => {

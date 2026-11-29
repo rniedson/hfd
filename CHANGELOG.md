@@ -49,6 +49,11 @@ All notable changes to this project are listed here. The format follows
   `~/.claude/skills/`, for Codex `~/.agents/skills/`; never overwrites an existing link or folder; prints the link
   and how to remove it. Plain bash (it runs on macOS's bash 3.2), with `--dry-run` and `--yes`. Tested in
   `tools/tests/test_install.py`; `tools/check_repo.py` checks that it is executable. Both READMEs' Quick start use it.
+- Hands tests (#109): the hand caches' rule is tested. `tests/test_generator.mjs` checks, on a cache of two that is not
+  registered, that the entry unused for longest leaves and not the first one set (a read and a second set count as
+  uses), and that a bound that is not a whole number of 1 or more is refused. The cache test before
+  it read sizes only, so a cache that let the oldest entry go first passed it; this one fails on such a cache.
+  `hands/rig.js` makes such a cache with `boundedCache(max)`, which `lruCache(name, max)` now registers.
 
 ### Fixed
 

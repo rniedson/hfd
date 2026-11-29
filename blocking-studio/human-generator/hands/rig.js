@@ -1120,17 +1120,22 @@ export const CACHE_BOUNDS = Object.freeze({ geometry: 8, bindMeshes: 32, bodies:
 // hit sets its entry again, so the first key is always the one unused for longest, and that one leaves when a new entry
 // would pass the bound. The values are objects (a miss reads undefined); `name` is the cache's name in cacheSizes. A
 // bound that is not a whole number of 1 or more is refused: a mistyped name in CACHE_BOUNDS would give no bound at all.
+// lruCache registers the cache under its name (cacheSizes, clearCaches); boundedCache makes one that is not registered,
+// for the tests of the rule itself (tests/test_generator.mjs).
 const CACHES = new Map();
-export function lruCache(name, max) {
-  if (CACHES.has(name)) throw new Error(`lruCache: there is already a cache named ${name}`);
+export function boundedCache(max, name = 'an unregistered cache') {
   if (!(Number.isInteger(max) && max >= 1)) throw new Error(`lruCache: the bound of ${name} is ${max}, not a whole number of 1 or more`);
   const map = new Map();
-  const cache = {
+  return {
     get(key) { const hit = map.get(key); if (hit !== undefined) { map.delete(key); map.set(key, hit); } return hit; },
     set(key, value) { map.delete(key); while (map.size >= max) map.delete(map.keys().next().value); map.set(key, value); return value; },
     clear() { map.clear(); },
     sizes: () => ({ size: map.size, max }),
   };
+}
+export function lruCache(name, max) {
+  if (CACHES.has(name)) throw new Error(`lruCache: there is already a cache named ${name}`);
+  const cache = boundedCache(max, name);
   CACHES.set(name, cache);
   return cache;
 }
