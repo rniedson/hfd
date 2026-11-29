@@ -666,6 +666,30 @@ test('a fist rests its little finger on the palm at every age, with no jump betw
   t.diagnostic(`HP04, the little finger's fold by age in months: ${rows.join(', ')}; the largest change between two ages sampled x${step.toFixed(3)} (bound 0.05)`);
 });
 
+// A fist's little finger with finger_length 0 on a newborn and on a child of 12 months (issue #151, the operator's
+// decision there: accept the overlap): its middle phalanx is in the palm at every curl, so no curl is clear. It rests
+// its distal phalanx on the palm with the middle phalanx's overlap allowed up to rig.FOLDED_OVERLAP_MAX (on the
+// reference hand, scaled with the hand) and said (hand-folded-overlap), where it was opened all the way (x0 at birth,
+// x0.184 at 12 months). No overlap is left as a collision at any level, and no hand of the sweep (the 24 poses on the
+// four bodies, the control sets) needs the allowance.
+test('a folded finger that cannot rest on the palm without its middle phalanx in it closes anyway, the overlap allowed and said', (t) => {
+  const rows = [];
+  for (const m of [0, 12]) for (const pose of ['HP04', 'HP23']) for (const level of [0, 1]) {
+    const h = build({ pose, body: bodyOf(presetDNA({ sex: 'male', age_months: m })), level, controls: { finger_length: 0 } }), s = h.dims.length / rig.REF_LENGTH, where = `${pose} at ${m} months, finger_length 0, level ${level}`;
+    const of = (rule) => h.corrections.filter((k) => k.rule === rule && k.path === 'fingers.pinky');
+    assert.equal(of('hand-folded').length, 1, `${where}: the little finger is not said folded: ${JSON.stringify(h.corrections.filter((k) => k.path === 'fingers.pinky'))}`);
+    assert.ok(of('hand-folded')[0].used > 0.9, `${where}: the little finger folded only to x${of('hand-folded')[0].used}`);
+    const o = of('hand-folded-overlap');
+    assert.equal(o.length, 1, `${where}: the overlap allowed is not said`);
+    assert.ok(o[0].used > 0 && o[0].used <= rig.FOLDED_OVERLAP_MAX * s + 1e-12, `${where}: overlap ${o[0].used} m, allowed ${rig.FOLDED_OVERLAP_MAX * s}`);
+    assert.deepEqual(h.corrections.filter((k) => k.rule === 'hand-collision' || k.rule === 'hand-collision-margin').map((k) => k.path), [], `${where}: an overlap left or the margin raised`);
+    if (level === 0) rows.push(`${pose} ${m} months x${of('hand-folded')[0].used}, the middle phalanx ${(o[0].used / s / MM).toFixed(2)} mm into the palm`);
+  }
+  const used = sweep().filter((it) => Object.values(it.hands).some((h) => h.corrections.some((k) => k.rule === 'hand-folded-overlap'))).map((it) => `${it.bodyName} ${it.pose}`);
+  assert.deepEqual(used, [], 'a hand of the sweep needs the folded overlap');
+  t.diagnostic(`${rows.join('; ')} (reference hand's scale; allowed ${(rig.FOLDED_OVERLAP_MAX / MM).toFixed(2)} mm)`);
+});
+
 // A folded finger whose joints all reach their limits before its tip meets the palm (issue #81): HP01 with the little
 // finger, or the index, authored at MCP 70, PIP 85 and a straight distal phalanx, spread to its limit away from the
 // hand. It is closed to its limits and said to have stopped there (hand-joint-limit, with the factor at which every

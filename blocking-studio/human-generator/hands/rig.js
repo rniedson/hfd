@@ -90,6 +90,12 @@ export const CONTROL_SPAN = 0.15;
 // A contact the solver aims at (a pinch, the thumb on a held object) counts as missed beyond this distance, in metres
 // on the reference hand, scaled with the hand (a PROPOSAL: about the gap that shows at close range).
 export const CONTACT_TOLERANCE = 0.002;
+// A folded finger that cannot rest on the palm without its middle phalanx going into the drawn palm (a short, thick
+// finger: the little finger of a newborn or a one-year-old with finger_length 0, issue #151) closes onto the palm
+// anyway, that overlap allowed up to this depth, in metres on the reference hand, scaled with the hand (a PROPOSAL:
+// the operator chose to accept the overlap; measured on 2026-11-29 at the curl where the distal phalanx rests, HP04's
+// little finger with finger_length 0: 1.24 mm on the newborn, 0.31 mm at 12 months, on the reference hand's scale).
+export const FOLDED_OVERLAP_MAX = 0.0013;
 export const TWIST_DEG = 10;
 
 // Grip objects (PROPOSALS). Where the object's own size is not in the data, it is this for the reference hand and
@@ -826,19 +832,47 @@ function lastClearBelow(ctx, A, fn, margin) {
   return { c: lo, tip: sd(hi).distal <= 0 };
 }
 
+// the largest curl up to 1 at which the finger's distal phalanx clears the palm by the margin (null: none from 1 to 0),
+// and how deep its drawn middle phalanx then goes into the drawn palm (exact separating-axis depth, metres)
+function restOnDistal(ctx, A, fn, margin) {
+  const base = A[fn], b = FBASE[fn] + 2, k = ctx.caps[b];
+  const at = (c) => { const B = cloneA(A); B[fn] = curl(base, c); return fk(ctx.bones, restFromAngles(ctx.d, B)); };
+  const clear = (c) => { const F = at(c); return capPalm(ctx, { a: toWorld(F, b, k.a), b: toWorld(F, b, k.b), r: k.r }) - margin > 0; };
+  let hi = 1, lo = null;
+  for (let c = 1; c > -0.01; c -= 0.02) { const x = Math.max(0, c); if (clear(x)) { lo = x; break; } hi = x; }
+  if (lo === null) return null;
+  if (lo < 1) for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (clear(mid)) lo = mid; else hi = mid; }
+  const F = at(lo), cv = (bone) => convex(posedPieceVerts(ctx, F, bone), ctx.pieces[bone].tris);
+  return { c: lo, depth: Math.max(0, satDepth(cv(FBASE[fn] + 1), cv(0))) };
+}
+
 // fingers authored as folded (MCP >= 70 and PIP >= 85: the fist, the thumbs, the folded fingers of the gestures) close
 // until the fingertip rests on the palm. One whose joints all reach their limits first (a straight distal phalanx,
 // issue #81) is closed to its limits and said to have stopped there (hand-joint-limit), not to rest on the palm. One
 // already in the palm at its fold (a short, thick finger: a small child's little finger, issue #78) opens to the last
-// clear curl below its fold, where its tip meets the palm, not to the first contact from the open hand (limitFingers)
+// clear curl below its fold, where its tip meets the palm, not to the first contact from the open hand (limitFingers).
+// One with no such curl (its middle phalanx in the palm at every curl, issue #151) rests its distal phalanx on the
+// palm with its middle phalanx's overlap allowed up to FOLDED_OVERLAP_MAX, and said (hand-folded-overlap). Returns
+// those fingers, for limitFingers to leave, and the overlaps allowed, by pair of bones, for the exact check.
 function closeFolded(ctx, A, margin, diag, corr, skip) {
-  const out = [], stopped = [];
+  const out = [], stopped = [], kept = new Set(), overlaps = new Map();
   for (const fn of FINGERS) {
     if (skip.has(fn) || !(A[fn].mcp >= 70 && A[fn].pip >= 85)) continue;
     const r = curlToContact(ctx, A, fn, null, ['mcp', 'pip', 'dip'], margin, 1);
     if (r.start) {
       const back = lastClearBelow(ctx, A, fn, margin);
       if (back?.tip) { A[fn] = curl(A[fn], back.c); out.push(`${fn} x${back.c.toFixed(2)}`); corr.push({ rule: 'hand-folded', path: `fingers.${fn}`, asked: 1, used: +back.c.toFixed(3), detail: 'a folded finger in the palm at its fold opened until its tip rests on the palm' }); }
+      else {
+        const rest = restOnDistal(ctx, A, fn, margin);
+        if (rest && rest.depth <= FOLDED_OVERLAP_MAX * ctx.d.s) {
+          A[fn] = curl(A[fn], rest.c); kept.add(fn); overlaps.set(`${FBASE[fn] + 1}-0`, rest.depth);
+          out.push(`${fn} x${rest.c.toFixed(2)}`);
+          corr.push({ rule: 'hand-folded', path: `fingers.${fn}`, asked: 1, used: +rest.c.toFixed(3), detail: 'a folded finger in the palm at its fold opened until its tip rests on the palm' });
+          const detail = `a folded finger that cannot rest on the palm without it: its middle phalanx ${(rest.depth * 1000).toFixed(2)} mm into the palm, allowed up to ${(FOLDED_OVERLAP_MAX * ctx.d.s * 1000).toFixed(2)} mm`;
+          diag.push(`${fn}: ${detail}`);
+          corr.push({ rule: 'hand-folded-overlap', path: `fingers.${fn}`, asked: 0, used: +rest.depth.toPrecision(6), detail });
+        }
+      }
     } else if (r.by === 'limits') {
       const before = A[fn]; A[fn] = curl(before, r.c);
       const detail = `a folded finger closed to its joint limits before its tip reached the palm: x${r.c.toFixed(2)} (MCP ${f1(before.mcp)}->${f1(A[fn].mcp)}, PIP ${f1(before.pip)}->${f1(A[fn].pip)}, DIP ${f1(before.dip)}->${f1(A[fn].dip)})`;
@@ -848,6 +882,7 @@ function closeFolded(ctx, A, margin, diag, corr, skip) {
   }
   if (out.length) diag.push(`folded fingers closed onto the palm: ${out.join(', ')}`);
   if (stopped.length) diag.push(`folded fingers stopped on their joint limits before the palm: ${stopped.join(', ')}`);
+  return { kept, overlaps };
 }
 
 // fingers against the palm, then neighbouring fingers against each other
@@ -1020,8 +1055,8 @@ function solvePose(ctx, pose, A, grip, diag, corr, fit = null) {
       contact = { type, shape: g.object === 'hookbar' ? 'cylinder' : g.object, object: obj, radius: obj.type === 'box' ? obj.h[2] : G.R, tilt_deg: g.tilt };
     }
     const gripped = new Set(g && g.object !== 'plane' ? g.fingers : []);
-    closeFolded(ctx, B, margin, local, lcorr, gripped);
-    limitFingers(ctx, B, margin, local, lcorr, gripped);
+    const folded = closeFolded(ctx, B, margin, local, lcorr, gripped);
+    limitFingers(ctx, B, margin, local, lcorr, new Set([...gripped, ...folded.kept]));
     let spec = spec0;
     if (g?.thumb && obj) spec = objectSpec(ctx, obj);
     let C = B;
@@ -1043,6 +1078,8 @@ function solvePose(ctx, pose, A, grip, diag, corr, fit = null) {
     // pairs meant to touch may overlap: the thumb's soft pads 2.2 mm on the reference hand, the tripod's index and
     // middle tips (bones 6 and 9) only a touch (0.3 mm)
     const pens = penetrations(ctx, F, allow, 0.0003 * d.s).filter((p) => !(p.contact && p.depth < (p.i === 6 && p.j === 9 ? 0.0003 : 0.0022) * d.s));
+    // a folded finger's middle phalanx in the palm where closeFolded allowed it (issue #151), as deep as it allowed
+    for (let i = pens.length - 1; i >= 0; i--) { const a = folded.overlaps.get(`${pens[i].i}-${pens[i].j}`) ?? folded.overlaps.get(`${pens[i].j}-${pens[i].i}`); if (a !== undefined && pens[i].depth <= a + 1e-9) pens.splice(i, 1); }
     if (!pens.length || round === 3) {
       diag.push(...local); corr.push(...lcorr);
       if (round > 0) { diag.push(`collision margin raised to ${mm(margin)} mm after the exact check`); corr.push({ rule: 'hand-collision-margin', path: 'pose', asked: mm(0.0005 * d.s), used: mm(margin), detail: 'the exact separating-axis check found an overlap; the pose was solved again with a larger clearance' }); }

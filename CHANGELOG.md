@@ -52,6 +52,11 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Blocking studio, hands (#151, the operator's decision there: accept the overlap): a fist's little finger with
+  `finger_length` 0 on a newborn or a child of 12 months has its middle phalanx in the palm at every curl, and was
+  opened all the way (x0 at birth, x0.184 at 12 months). It now rests its distal phalanx on the palm (x0.921 and
+  x0.934), its middle phalanx's overlap with the palm allowed up to 1.3 mm on the reference hand (`FOLDED_OVERLAP_MAX`,
+  a proposal) and said as `hand-folded-overlap`: 1.24 and 0.31 mm, measured on the reference hand's scale.
 - Blocking studio, hands (#89, the operator's decision there: scan on to the joint limits): a gripping finger that met
   neither the object nor the palm by x3 of its authored curl was posed at x3 (the search's bound) and said to have
   stopped on its joint limits, whether its joints were at them or not. It now curls on until the palm, the object or its real joint
