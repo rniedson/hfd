@@ -197,6 +197,10 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
+- The README, the README.pt-BR and the site open with what the project stands for: "Great productions plan first,
+  test small, then spend", the same sentence as the repository's description. The badges now update themselves
+  (the latest release instead of a version typed by hand, the last commit) and say what a visitor checks first:
+  which agents it works with and that it has no dependencies.
 - Blocking studio, hands (#165, the maintainer's decision): level 0's wrist collar stands out of the palm wherever the
   forearm's end ring does, and the connector's header in `hands/mesh0.js` and the README's limits now say so, where
   the header said its upper end was inside the palm. The mesh is unchanged. Measured on 2026-11-29: inside on the
