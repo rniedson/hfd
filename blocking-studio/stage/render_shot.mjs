@@ -11,6 +11,7 @@
 //   --chrome PATH    the browser (default: $CHROME, then Google Chrome's usual place, then chromium on the PATH)
 //   --swiftshader    draw on the CPU (slower, the same pixels on any machine)
 //   --mode MODE      NEUTRAL, IDENTITY, ANATOMY or HYBRID (default: the shot's "view", else NEUTRAL)
+//   --markers        show the pivot markers (in IDENTITY and HYBRID)
 // The shot path is relative to blocking-studio/stage/. Three.js comes from the jsDelivr CDN, so the machine needs the
 // network, as the viewer does. Out: frames/f_0000.png…, shot.mp4 (H.264, the shot's fps), legend.txt, report.json.
 import { spawnSync } from 'node:child_process';
@@ -24,7 +25,7 @@ import { STAGE, REPO, findChrome, openStage } from './browser.mjs';
 const die = (msg, code = 1) => { console.error(`render_shot: ${msg}`); process.exit(code); };
 
 const args = process.argv.slice(2);
-let shotPath = null, out = null, chrome = process.env.CHROME || null, swift = false, mode = null;
+let shotPath = null, out = null, chrome = process.env.CHROME || null, swift = false, mode = null, markers = false;
 const stills = [];
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
@@ -33,7 +34,8 @@ for (let i = 0; i < args.length; i++) {
   else if (a === '--chrome') chrome = args[++i];
   else if (a === '--swiftshader') swift = true;
   else if (a === '--mode') mode = String(args[++i] || '').toUpperCase();
-  else if (a === '-h' || a === '--help') { console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 18).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')); process.exit(0); }
+  else if (a === '--markers') markers = true;
+  else if (a === '-h' || a === '--help') { console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 19).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')); process.exit(0); }
   else if (!shotPath && !a.startsWith('--')) shotPath = a;
   else die(`unknown option: ${a} (see --help)`);
 }
@@ -60,7 +62,7 @@ const finish = async (code) => { if (page) await page.close(); process.exit(code
 const fail = (msg) => { console.error(`render_shot: ${msg}`); return finish(1); };
 
 try {
-  page = await openStage({ query: `render=1&shot=${encodeURIComponent(rel)}${mode ? `&mode=${mode}` : ''}`, chrome, swift, size: shot.size });
+  page = await openStage({ query: `render=1&shot=${encodeURIComponent(rel)}${mode ? `&mode=${mode}` : ''}${markers ? '&markers=1' : ''}`, chrome, swift, size: shot.size });
   const state = page.state, evaluate = page.evaluate;
   const times = stills.length ? stills : frameTimes(shot);
   const started = Date.now();
@@ -74,7 +76,7 @@ try {
   const legend = await evaluate('window.stage.legend');
   writeFileSync(join(out, 'legend.txt'), legend.join('\n') + '\n');
   const report = { shot: rel, name: shot.name, fps: shot.fps || 24, duration: shot.duration, size: shot.size, frames: files.length,
-    mode: await evaluate('window.stage.mode'), seconds: +((Date.now() - started) / 1000).toFixed(1), gpu: state.gpu, chrome, notes: [] };
+    mode: await evaluate('window.stage.mode'), markers: await evaluate('window.stage.markers'), seconds: +((Date.now() - started) / 1000).toFixed(1), gpu: state.gpu, chrome, notes: [] };
   if (!Number.isInteger(shot.duration)) report.notes.push('the duration is not a whole number of seconds; video models take whole seconds, so the reference will not match the generation');
   if (!stills.length) {
     const mp4 = join(out, 'shot.mp4');

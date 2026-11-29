@@ -46,7 +46,8 @@
     <input type="range" id="scrub" min="0" max="1" step="0.001" value="0">
     <div class="row"><span id="time">t 0.00 s · frame 0</span></div>
     <div class="row"><label><input type="checkbox" id="free"> Free camera (orbit)</label></div>
-    <div class="row"><label>View mode <select id="mode" title="How the actors look; pose and camera stay"></select></label></div>
+    <div class="row"><label>View mode <select id="mode" title="How the actors look; pose and camera stay"></select></label>
+      <label title="Small white spheres on the pivots, in IDENTITY and HYBRID"><input type="checkbox" id="markers"> Markers</label></div>
     <h2>Legend for the prompt</h2>
     <ol id="legend"></ol>
     <div class="row"><button id="btnLegend">Copy legend</button></div>
@@ -62,6 +63,7 @@ import { identify, validatePalette, removeActor as dropActor, Resources } from '
 import { loadMap, segmentOfBone, resolveId } from '../config/smrs/smrs.js';
 import { MODES, pickMode } from './modes.js';
 import { Painter, remember } from './paint.js';
+import { buildCues, KINDS } from './cues.js';
 
 // ?shot=<path> picks the shot file, relative to this page; ?render=1 is the mode render_shot.mjs drives: no panel, the
 // canvas at the shot's exact size, nothing drawn until it asks for a time.
@@ -106,7 +108,7 @@ function geometry(o) {
 const material = (color, fallback) => new THREE.MeshStandardMaterial({ color: color || fallback, roughness: 0.85 });
 // the SMRS map names each actor's parts; the SAIS palette gives an actor that has no identity in the file one in memory
 const readJson = async (url) => { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw new Error(`could not read ${url}: HTTP ${r.status}`); return r.json(); };
-let smrs = null, sais = null, painter = null, mode = 'NEUTRAL';
+let smrs = null, sais = null, painter = null, mode = 'NEUTRAL', markers = false;
 async function maps() {
   if (!smrs) { smrs = loadMap(await readJson('../config/smrs/humanoid_v1.json')); painter = new Painter(smrs); }
   if (!sais) {
@@ -143,6 +145,9 @@ async function build(s) {
     body.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
     const group = new THREE.Group(); group.name = a.name; group.userData = { actorId: a.id, groupId: a.group }; group.add(body); root.add(group);
     group.updateMatrixWorld(true);
+    // the identity and orientation cues, measured on this body at rest and bound to its bones (#198)
+    const cues = resources.hold(a.id, buildCues({ bones, meshes, identity: a.identity, isJoint: (n) => smrs.jointMaterials.has(n.userData.glbMaterial) }));
+    if (cues.missing.length) console.warn(`${a.name}: no cue for ${cues.missing.join(', ')}`);
     const tracks = Object.fromEntries(posedBones(a.keys).map((b) => [b, a.keys.filter((k) => k.pose && k.pose[b])
       .map((k) => ({ t: k.t, ease: k.ease, cut: k.cut, v: k.pose[b] }))]));
     const missing = Object.keys(tracks).filter((b) => !bones.has(b));
@@ -155,7 +160,7 @@ async function build(s) {
       const rot = new THREE.Quaternion().setFromEuler(new THREE.Euler(...(p.rot || [0, 0, 0]).map(D2R)));
       return { p, mesh, bone, restQ: q, rot, offset: new THREE.Vector3(...(p.offset || [0, 0, 0])) };
     });
-    actors.push({ a, group, bones, rest, tracks, props, meshes });
+    actors.push({ a, group, bones, rest, tracks, props, meshes, cues });
   }
   return { root, set, actors, resources };
 }
@@ -223,10 +228,75 @@ function getPart(id, partId) {
 function setViewMode(m) {
   const next = pickMode(m, shot);
   painter.paint(built.actors.map((x) => ({ id: x.a.id, identityColor: x.a.identity.color, meshes: x.meshes })), next);
-  mode = next; stage.mode = next; stage.legend = legend(shot, next);
-  if (!RENDER && $('mode')) { $('mode').value = next; describeLegend(); }
+  for (const x of built.actors) x.cues.setMode(next, markers);
+  mode = next; stage.mode = next; stage.markers = markers; stage.legend = legend(shot, next);
+  if (!RENDER && $('mode')) { $('mode').value = next; $('markers').checked = markers; describeLegend(); }
   return next;
 }
+function setMarkers(on) { markers = !!on; setViewMode(mode); return markers; }
+
+// ---- the four fixed views of one actor, alone (#198): to check its cues from the front, back and both sides ----
+const VIEWS = { front: 0, left: 90, back: 180, right: -90 };   // degrees around the actor from its front; left: its own left side
+const viewCam = new THREE.PerspectiveCamera(30, 16 / 9, 0.05, 100); viewCam.filmGauge = 36;
+function atShotSize(fn) {
+  const [w, h] = shot.size, keep = new THREE.Vector2(), ratio = renderer.getPixelRatio();
+  renderer.getSize(keep); renderer.setPixelRatio(1); renderer.setSize(w, h, false);
+  try { return fn(w, h); } finally { if (!RENDER) { renderer.setPixelRatio(ratio); renderer.setSize(keep.x, keep.y, false); fit(); } }
+}
+function alone(id, fn) {
+  const act = built.actors.find((x) => x.a.id === id);
+  if (!act) throw new Error(`no actor with id ${id}`);
+  const hidden = [...built.set.map((s) => s.mesh), ...built.actors.filter((x) => x !== act).map((x) => x.group)].filter((o) => o.visible);
+  hidden.forEach((o) => (o.visible = false));
+  try { return fn(act); } finally { hidden.forEach((o) => (o.visible = true)); }
+}
+function aim(act, view, w, h) {
+  if (!(view in VIEWS)) throw new Error(`view is one of ${Object.keys(VIEWS).join(', ')}`);
+  const p = act.group.getWorldPosition(new THREE.Vector3()), q = act.group.getWorldQuaternion(new THREE.Quaternion());
+  const dir = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), D2R(VIEWS[view])).applyQuaternion(q);
+  viewCam.position.copy(p).addScaledVector(dir, 4.2); viewCam.position.y = p.y + 1.0;
+  viewCam.lookAt(p.x, p.y + 0.9, p.z); viewCam.aspect = w / h;
+}
+function readPixels() {
+  const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, buf = new Uint8Array(w * h * 4);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf); return buf;
+}
+// A PNG of the actor alone, from one of the fixed views, at the current time.
+function frameFrom(id, view) {
+  return alone(id, (act) => atShotSize((w, h) => { aim(act, view, w, h); draw(viewCam); return renderer.domElement.toDataURL('image/png'); }));
+}
+// How many pixels each kind of cue covers in a fixed view, at the current time and mode: render, hide the kind,
+// render again, count what changed. A kind that the view cannot see counts 0.
+function cuePixels(id, view) {
+  return alone(id, (act) => atShotSize((w, h) => {
+    aim(act, view, w, h); draw(viewCam);
+    const base = readPixels(), out = {};
+    for (const kind of KINDS) {
+      act.cues.hideKind(kind); draw(viewCam);
+      const now = readPixels(); let n = 0;
+      for (let i = 0; i < base.length; i += 4) if (base[i] !== now[i] || base[i + 1] !== now[i + 1] || base[i + 2] !== now[i + 2]) n++;
+      out[kind] = n; act.cues.setMode(mode, markers);
+    }
+    return out;
+  }));
+}
+// The cues of an actor by kind, and whether every one hangs from a bone.
+function cueCount(id) {
+  const act = built.actors.find((x) => x.a.id === id);
+  return act && { ...Object.fromEntries(KINDS.map((k) => [k, act.cues.count(k)])), visible: act.cues.objects.filter((o) => o.visible).length,
+    boundToBones: act.cues.objects.every((o) => o.parent && o.parent.isBone), missing: act.cues.missing };
+}
+
+// Where each cue of an actor is now, in the world, and the bone it hangs from.
+function cueWorld(id) {
+  const act = built.actors.find((x) => x.a.id === id);
+  return act && act.cues.objects.map((o) => {
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    const at = o.geometry.boundingBox.getCenter(new THREE.Vector3()); o.localToWorld(at);   // the cue's own centre
+    return { kind: o.userData.cue, bone: o.parent.name, at: at.toArray().map((v) => +v.toFixed(4)) };
+  });
+}
+
 // Everything a view mode must not touch, as numbers: set objects, actors, every bone, props, the camera.
 function snapshot() {
   const t = (o) => [...o.position.toArray(), ...o.quaternion.toArray(), ...o.scale.toArray()];
@@ -250,13 +320,7 @@ function removeActor(id) {
 
 // one frame at the shot's own size, whatever the window's size: what render_shot.mjs and the PNG button save
 function frame(t) {
-  const [w, h] = shot.size, keep = new THREE.Vector2(), ratio = renderer.getPixelRatio();
-  renderer.getSize(keep);
-  renderer.setPixelRatio(1); renderer.setSize(w, h, false); shotCam.aspect = w / h;
-  renderAt(t);
-  const url = renderer.domElement.toDataURL('image/png');
-  if (!RENDER) { renderer.setPixelRatio(ratio); renderer.setSize(keep.x, keep.y, false); fit(); }
-  return url;
+  return atShotSize((w, h) => { shotCam.aspect = w / h; renderAt(t); return renderer.domElement.toDataURL('image/png'); });
 }
 
 async function load(keepTime) {
@@ -271,12 +335,13 @@ async function load(keepTime) {
   const unsaved = (file.actors || []).filter((a) => !a.id).map((a) => a.name);
   // the URL's mode, else the shot's view, on the first load; a reload keeps the mode on screen
   const want = built ? mode : pickMode(params.get('mode'), s);
+  if (!built) markers = params.has('markers') ? params.get('markers') !== '0' : !!s.markers;
   const next = await build(s);
   if (built) { painter.dispose(); scene.remove(built.root); built.resources.releaseAll(); }
   shot = s; built = next; scene.add(built.root);
   Object.assign(stage, { shot, duration: s.duration, fps: s.fps || 24, size: s.size, renderAt, frame,
     unsavedIds: unsaved, getActor, getPart, removeActor, resources: () => built.resources.count() + painter.count(),
-    modes: MODES, setViewMode, snapshot, neutralIntact });
+    modes: MODES, setViewMode, snapshot, neutralIntact, setMarkers, frameFrom, cuePixels, cueCount, cueWorld, views: Object.keys(VIEWS) });
   setViewMode(want);
   return keepTime ? Math.min(current, s.duration) : 0;
 }
@@ -332,6 +397,7 @@ if (RENDER) {
   $('btnReload').onclick = () => reload(true);
   $('mode').replaceChildren(...MODES.map((m) => Object.assign(document.createElement('option'), { value: m, textContent: m })));
   $('mode').onchange = () => { setViewMode($('mode').value); show(current); };
+  $('markers').onchange = () => { setMarkers($('markers').checked); show(current); };
   $('btnFrame').onclick = () => {
     const a = document.createElement('a'); a.href = frame(current);
     a.download = `${(shot.name || 'shot').replace(/[^\w-]+/g, '-')}_f${String(Math.round(current * (shot.fps || 24))).padStart(4, '0')}.png`; a.click();

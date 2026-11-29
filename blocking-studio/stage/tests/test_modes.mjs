@@ -35,8 +35,8 @@ test('the mode asked for wins over the shot\'s view, which wins over NEUTRAL', (
 test('the legend says the colours the mode paints', () => {
   const [neutral, identity, anatomy, hybrid] = MODES.map((m) => legend(shot, m)[0]);
   assert.match(neutral, /^red mannequin "woman" = /);
-  assert.match(identity, /^yellow mannequin "woman" \(ACTOR_01\) = /);
+  assert.match(identity, /^yellow mannequin "woman" \(ACTOR_01: number 01 and a circle on chest and back, yellow bands\) = /);
   assert.match(anatomy, /coloured by body segment, warm on its right, cool on its left/);
-  assert.match(hybrid, /coloured by body segment, with yellow joints/);
+  assert.match(hybrid, /\(ACTOR_01: number 01 and a circle on chest and back, yellow bands\) coloured by body segment, with yellow joints/);
   assert.deepEqual(legend(shot, 'ANATOMY').slice(1), legend(shot).slice(1), 'props and set lines do not change');
 });
