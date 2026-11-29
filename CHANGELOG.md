@@ -66,15 +66,34 @@ All notable changes to this project are listed here. The format follows
   with the mirror functions the library itself applies; the age and sex factors are asked to go the way the test's
   name says, not only to match their tables; `rig.satDepth` is checked on two cubes of known overlap and gap; and the
   half-way blend frame is the mean of the two hands to 1e-12 m, or in mode A each bone's rest half-way along the arc.
+- Hands (#94): the `ages` sheet of `tools/hand_sheets.mjs` was never written. Its bodies carried two keys the library
+  refuses (`source`, `height`), so no hand was built and the sheet threw; their fat was the arms' fat level, 8 to 14
+  times the share the generator gives the hand (0.487 to 0.647 against 0.047 to 0.080). Each hand of the sheet is now
+  built on `character.hands.right.body`, the body `generate()` gave it, and the comments of `hands/rig.js` say what
+  `body.fat` is.
 - `.github/workflows/static.yml`, the GitHub Pages deploy, never ran: `paths` and its list were indented under
   `branches`, so the file was not valid YAML and every push to `main` showed a failed run with no job. It now runs on
   pushes that change `website/` or the workflow, with the actions' current major versions (`checkout` v7, as in
   `tests.yml`; `configure-pages` v6; `upload-pages-artifact` v5; `deploy-pages` v5).
 - `tools/check_repo.py` rejected `website/index.html` as an unreviewed top-level directory, which failed the "skill
   format and links" job on `main`: `website/` is now a reviewed top-level directory, and both READMEs list it.
+- Blocking studio, hands (#79): the thumb's search reuses what it already worked out (a point already costed, the
+  posed piece of a bone the step did not move, the exact check of the same two posed pieces); the separating-axis test
+  makes no array an axis and the angles are copied without JSON text. Every solve is the same to the last bit (232
+  solves compared: the 24 poses on the four test bodies and three presets, the control sets, four grip blocks) and the
+  fit is unchanged. A first solve costs 0.56 to 0.80 times what it did; HP12 on the reference hand 0.30 s, not
+  0.43 s. The comment above `HAND_LEVEL` said a new body costs about 15 ms a pose: that is the default pose, and the
+  README now gives the first solve of each of the 24 poses (up to 0.3 s on the bodies measured: the contacts the mesh
+  cannot quite meet).
 
 ### Changed
 
+- Blocking studio, hands (#165, the maintainer's decision): level 0's wrist collar stands out of the palm wherever the
+  forearm's end ring does, and the connector's header in `hands/mesh0.js` and the README's limits now say so, where
+  the header said its upper end was inside the palm. The mesh is unchanged. Measured on 2026-11-29: inside on the
+  tests' four bodies; on 12 of the 52 cases the upper ring's back edge stands out, by 0.06 to 4.27 mm (EXT_M_H01_C10,
+  0.029 of the hand's length), and on 4 of them its palm-side ulnar corner too, by up to 2.45 mm. A test holds it
+  under 0.030 of the hand's length (a regression bound) and those three vertices.
 - Blocking studio, hands (#76, the maintainer's decision): the README's limits say what the drawn-shell check cannot
   see, a digit drawn under the palm's surface for most of its length, with the numbers measured on #76.
 - Blocking studio, hands (#141, the maintainer's decision on #52): level 1's default hand variant is `readable`
