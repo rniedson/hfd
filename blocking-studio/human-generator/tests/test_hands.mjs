@@ -23,6 +23,9 @@ import * as gen from '../generator.js';
 import * as H from '../hands/index.js';
 import * as rig from '../hands/rig.js';
 import * as mesh0 from '../hands/mesh0.js';
+import * as mesh1 from '../hands/mesh1.js';
+import * as mesh2 from '../hands/mesh2.js';
+import * as mesh3 from '../hands/mesh3.js';
 import { HAND_POSE_LIBRARY, getPose } from '../hands/poses.js';
 import * as SHELLS from '../hands/shells.js';
 import { POSE_FIT } from '../hands/fit.js';
@@ -447,6 +450,27 @@ test('continuity: closed shells, finite coordinates, no degenerate triangle, out
   for (const it of sweep()) for (const C of CONFIGS) for (const side of ['right', 'left']) {
     const h = it.hands[`${C.key}|${side}`], s = h.dims.length / rig.REF_LENGTH;
     assert.deepEqual(shellIssues(shells(h), 1e-10 * s * s), [], `${C.key} ${side} ${it.bodyName} ${it.pose}`);
+  }
+});
+
+test('level 3: the end edge\'s depth is where the header of mesh3.js says, SHAPE.depth of the way to the back knuckles (#97)', () => {
+  // the header said "the mean of the finger mass's and the knuckles'" (0.5) while the code used SHAPE.depth, 0.15
+  const src = readFileSync(fileURLToPath(new URL('../hands/mesh3.js', import.meta.url)), 'utf8');
+  const head = src.slice(0, src.indexOf('\nimport ')).replace(/\n\/\/\s+/g, ' ');
+  assert.doesNotMatch(head, /the mean of/);
+  const said = /its depth is SHAPE\.depth \(([\d.]+)\) of the way from the finger mass's end to the back knuckles/.exec(head);
+  assert.ok(said, 'the header of mesh3.js says where the end edge\'s depth is');
+  assert.equal(+said[1], mesh3.SHAPE.depth, 'the figure in the header is SHAPE.depth');
+  // and the built corners are there: an open hand, a fist
+  const d = rig.handDimensions(rig.REFERENCE_BODY, {}), bones = rig.skeleton(d), ctx = rig.makeRig(d, bones, mesh0.pieces(d, bones).bones);
+  const K = mesh1._lod.level0Palm(d).knuckles;
+  for (const pose of ['HP02', 'HP04']) {
+    const s = rig.solveHand(ctx, getPose(pose), {}, {}), skel = rig.worldSkeleton(ctx, s.rest, s.contact);
+    const E = mesh2.fingerEnds(skel, d), P = mesh3.build({ dims: d, skeleton: skel }).positions;
+    for (const [i, end, knuckle] of [[6, E.radial, K[3]], [7, E.ulnar, K[2]]]) {
+      const share = (P[3 * i + 2] - end[2]) / (knuckle[2] - end[2]);
+      assert.ok(Math.abs(share - mesh3.SHAPE.depth) < 1e-9, `${pose} vertex ${i}: its depth ${share.toFixed(4)} of the way, not ${mesh3.SHAPE.depth}`);
+    }
   }
 });
 

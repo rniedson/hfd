@@ -72,7 +72,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { generate, validate, randomDNA, dnaFromId, presetDNA, colliders, referenceStature, HEIGHTS, HEIGHT_LEVELS, BUILDS, FAT_PATTERNS,
   GROUPS, STAGES, STAGE_AGE, ADULT_MONTHS, stageOf } from './generator.js';
 import { POSES, HAND_POSE_LIBRARY } from './hands/index.js';
-import { DEFAULT_HANDS, completeHands, handLevelOf, handOptionsOf } from './editor_hands.js';
+import { DEFAULT_HANDS, completeHands, handLevelOf, handOptionsOf, handVariantError } from './editor_hands.js';
 
 // ---------- scene
 const view = document.getElementById('view'), labels = document.getElementById('labels');
@@ -361,11 +361,12 @@ groupChannels($('gAge'), 'functional', (k) => current.resolved.functional[k]);
 groupChannels($('gPost'), 'posture', (k) => current.resolved.posture[k]);
 
 // The hand controls. A change is tried first: one the generator refuses (a mode not built at the level asked, say) is
-// shown with its error and undone, so the last valid character stays.
+// shown with its error and undone, so the last valid character stays. A variant that is not level 1's is refused at
+// every level, though only level 1 sends it (editor_hands.js handVariantError).
 function setHands(change) {
   const before = clone(hands), variant = handVariant;
   change();
-  const c = gen(dna);
+  const bad = handVariantError(handVariant), c = bad ? { ok: false, errors: [bad] } : gen(dna);
   if (!c.ok) { hands = before; handVariant = variant; $('handErr').textContent = c.errors.map((e) => `${e.code} ${e.path}: ${e.message}`).join('\n'); return false; }
   $('handErr').textContent = ''; return true;
 }
@@ -437,11 +438,11 @@ if (q.get('pose') === '1' || q.get('pose') === 'test') poseName = 'test';
 if (q.get('pose') === 'neutral') poseName = 'neutral';
 if (q.get('cases')) caseFilter = q.get('cases');
 if (q.get('panel') === '0') document.getElementById('side').style.display = 'none';
-// &hands=<Hand DNA json>&handVariant=readable: kept only when the generator accepts them
+// &hands=<Hand DNA json>&handVariant=readable: kept only when the generator accepts them, the variant at every level
 if (q.get('hands') || q.get('handVariant')) {
   const before = clone(hands), variant = handVariant;
   try { if (q.get('hands')) hands = completeHands({ ...hands, ...JSON.parse(q.get('hands')) }); if (q.get('handVariant')) handVariant = q.get('handVariant'); } catch {}
-  if (!gen(dna).ok) { hands = before; handVariant = variant; }
+  if (handVariantError(handVariant) || !gen(dna).ok) { hands = before; handVariant = variant; }
 }
 
 window.__hg = { generate, set: (d, m, v) => { dna = d; if (m) mode = m; if (v) viewName = v; marks(); refreshSliders(); rebuild(); }, characters: [],
