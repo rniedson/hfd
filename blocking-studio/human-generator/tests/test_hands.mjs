@@ -1212,6 +1212,25 @@ test('a thumb on a folded finger is met when it touches the finger: missed only 
   t.diagnostic(`the thumb's separation from the folded finger it holds (mm, the reference hand's scale): ${rows.join(', ')}`);
 });
 
+// The thumb meets the palm (HP24) and a plate (the phone of HP19) near its tip, 24 to 30 degrees from lying flat: the
+// contact is measured at rig.PAD_POINT.nearTip of its distal piece's pad (issue #53). At the pad's 0.62 point these
+// hands were said to miss by 5.7 to 7.2 mm while the thumb touched the palm or the plate. The bounds are what the four
+// bodies measured on 2026-11-29 (HP19 at most 2.20 mm, HP24 4.00), a regression bound: HP24's remainder is one of the
+// README's limits
+test('the thumb on the palm and on a plate is measured near its tip (#53)', (t) => {
+  const BOUND = { HP19: 2.3, HP24: 4.1 }, rows = [];
+  assert.equal(rig.PAD_POINT.nearTip, 0.85);
+  for (const it of sweep()) {
+    if (it.controlSet !== null || !BOUND[it.pose]) continue;
+    const h = it.hands['0 A|right'], s = h.dims.length / rig.REF_LENGTH;
+    const miss = (h.corrections.find((k) => k.rule === 'hand-contact-missed')?.used ?? 0) / s / MM;
+    assert.ok(miss <= BOUND[it.pose], `${it.bodyName} ${it.pose}: missed by ${miss.toFixed(2)} mm (bound ${BOUND[it.pose]})`);
+    rows.push(`${it.bodyName} ${it.pose} ${miss.toFixed(2)}`);
+  }
+  assert.equal(rows.length, 8, 'two poses on the four bodies');
+  t.diagnostic(`missed (mm on the reference hand's scale, 0 within the tolerance): ${rows.join(', ')}`);
+});
+
 test('the thumb is a correction only where it moves from the library fit: the fit\'s own curl of a finger it meets is not (#97)', () => {
   // the curls of the fingers a tip contact moves were compared with 1, not with the fit's: HP11 (the fit curls the
   // index x1.70) and HP21 (x2.20) said hand-thumb with no control and no grip, where the fit holds unchanged
@@ -1226,16 +1245,21 @@ test('the thumb is a correction only where it moves from the library fit: the fi
 });
 
 test('a thumb on another object than the pose\'s own is held to the contact tolerance, not to the miss the fit had on its own (#97)', () => {
-  // the fit's miss (HP19's thumb misses its own box by about 6 mm on this mesh) let any clear local answer hold on a
-  // caller's object: on a 35 mm box a 6-year-old's thumb stayed 3.96 mm off where the whole range meets it within
-  // 0.7 mm. On the pose's own object the fit's miss still holds (the mesh cannot meet it)
+  // the fit's miss (HP19's thumb missed its own box by about 6 mm on this mesh then) let any clear local answer hold on
+  // a caller's object: on a 35 mm box a 6-year-old's thumb stayed 3.96 mm off where the whole range meets it within
+  // 0.7 mm. On the pose's own object the fit holds, not searched again. Since #53 the 6-year-old's thumb meets its own
+  // box (measured near the tip of its pad), so the fit's own miss is held where the mesh still cannot meet a contact:
+  // HP24's thumb on the reference hand's palm (about 3.5 mm off, one of the README's limits)
   const CHILD = { length: 0.13, months: 72 }, tol = (h) => rig.CONTACT_TOLERANCE * h.dims.length / rig.REF_LENGTH;
   const missed = (h) => h.corrections.find((k) => k.rule === 'hand-contact-missed')?.used ?? 0;
   const other = build({ pose: 'HP19', body: CHILD, level: 2, grip: { ...G0, grip_radius_m: 0.035 } });
   assert.ok(missed(other) <= tol(other), `HP19 on a 35 mm box: the thumb ${(missed(other) / MM).toFixed(2)} mm off`);
   const own = build({ pose: 'HP19', body: CHILD, level: 2 });
-  assert.ok(missed(own) > tol(own), 'on its own box the fit\'s miss stays (said)');
+  assert.ok(missed(own) <= tol(own), `HP19 on its own box: the thumb ${(missed(own) / MM).toFixed(2)} mm off`);
   assert.doesNotMatch(own.diagnostics.join(' '), /whole range searched/, 'and the fit holds there, not searched again');
+  const palm = build({ pose: 'HP24', body: REF_HAND, level: 2 });
+  assert.ok(missed(palm) > tol(palm), 'HP24: the fit\'s miss stays (said)');
+  assert.doesNotMatch(palm.diagnostics.join(' '), /whole range searched/, 'HP24: the fit holds, not searched again');
 });
 
 test('the whole range\'s answer replaces the fit\'s on a tie of rank when it meets the contact nearer (#97)', () => {

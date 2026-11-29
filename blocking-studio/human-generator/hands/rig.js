@@ -97,6 +97,11 @@ export const CONTROL_SPAN = 0.15;
 // A contact the solver aims at (a pinch, the thumb on a held object) counts as missed beyond this distance, in metres
 // on the reference hand, scaled with the hand (a PROPOSAL: about the gap that shows at close range).
 export const CONTACT_TOLERANCE = 0.002;
+// Where on the thumb's pad a contact is measured, as a share of its distal piece's length from the IP joint (a
+// PROPOSAL): 0.62, and 0.85 for the thumb on the palm (HP24) and on a plate (the phone of HP19), which the thumb meets
+// near its tip, 24 to 30 degrees from lying flat: there the 0.62 point stayed 5.6 to 7.2 mm off the surface while the
+// thumb touched it (issue #53, the maintainer's decision; measured on 2026-11-29 on the contact test's four bodies).
+export const PAD_POINT = { pad: 0.62, nearTip: 0.85 };
 // A folded finger that cannot rest on the palm without its middle phalanx going into the drawn palm (a short, thick
 // finger: the little finger of a newborn or a one-year-old with finger_length 0, issue #151) closes onto the palm
 // anyway, that overlap allowed up to this depth, in metres on the reference hand, scaled with the hand (a PROPOSAL:
@@ -442,8 +447,8 @@ export function makeRig(d, bones, hulls) {
   const info = hulls.map((h) => pieceInfo(h));
   const caps = info.map((q, i) => (i === 0 ? null : q.capsule));
   const palmPlanes = info[0].planes;
-  const padLocal = (b, k = 0.62) => { const q = info[b], y = q.yMin + k * (q.yMax - q.yMin); return [0, y, q.surface(y, 1).z]; };
-  const padNormalLocal = (b, k = 0.62) => { const q = info[b], y = q.yMin + k * (q.yMax - q.yMin); return q.surface(y, 1).n; };
+  const padLocal = (b, k = PAD_POINT.pad) => { const q = info[b], y = q.yMin + k * (q.yMax - q.yMin); return [0, y, q.surface(y, 1).z]; };
+  const padNormalLocal = (b, k = PAD_POINT.pad) => { const q = info[b], y = q.yMin + k * (q.yMax - q.yMin); return q.surface(y, 1).n; };
   const tipLocal = (b) => info[b].tip;
   const dorsalLocal = (b) => { const q = info[b], y = 0.45 * q.yMax; return [0, y, q.surface(y, -1).z]; };
   return { d, bones, pieces: hulls, info, caps, palmPlanes, padLocal, padNormalLocal, tipLocal, dorsalLocal };
@@ -862,7 +867,8 @@ function contactSpec(ctx, type, R) {
       const d = ctx.d, x = d.fingers.ring.x, y = 0.8 * d.fingers.ring.y;
       const target = [x, y, palmFrontZ(ctx, x, y)];
       let n = [0, 0, 1]; for (const pl of ctx.palmPlanes) if (Math.abs(dot(pl.n, target) - pl.d) < 1e-6 && pl.n[2] > 0.3) n = pl.n;
-      return { palmTouch: true, error: (F) => len(sub(pad(F, T3), target)), orient: (F) => face(padN(F, T3), n) };
+      const k = PAD_POINT.nearTip, tipPad = (F) => toWorld(F, T3, ctx.padLocal(T3, k));
+      return { palmTouch: true, error: (F) => len(sub(tipPad(F), target)), orient: (F) => face(Q.rot(F.R[T3], ctx.padNormalLocal(T3, k)), n) };
     }
     default: return null;
   }
@@ -886,11 +892,11 @@ function objectSpec(ctx, obj) {
     const c = add(obj.p, scl(obj.a, along)), front = nrm(sub(T.cylinder, scl(obj.a, dot(T.cylinder, obj.a))));
     target = add(c, scl(front, obj.R));
   }
-  const pad = (F) => toWorld(F, 3, ctx.padLocal(3));
+  const k = obj.plate ? PAD_POINT.nearTip : PAD_POINT.pad, pad = (F) => toWorld(F, 3, ctx.padLocal(3, k)), padN = (F) => Q.rot(F.R[3], ctx.padNormalLocal(3, k));
   return { target, error: (F) => Math.hypot(pointObject(obj, pad(F)), GRIP_OBJECTS.thumbTargetWeight * len(sub(pad(F), target))),
     miss: (F) => Math.abs(pointObject(obj, pad(F))),
-    orient: (F) => 1 + dot(Q.rot(F.R[3], ctx.padNormalLocal(3)), outwardOf(obj, pad(F))),
-    orientDeg: (F) => `pad ${mm(pointObject(obj, pad(F)))} mm from the surface, ${f1(180 - Math.acos(clamp(dot(Q.rot(F.R[3], ctx.padNormalLocal(3)), outwardOf(obj, pad(F))), -1, 1)) / DEG)} deg from facing the object, ${mm(len(sub(pad(F), target)))} mm from the front target` };
+    orient: (F) => 1 + dot(padN(F), outwardOf(obj, pad(F))),
+    orientDeg: (F) => `pad ${mm(pointObject(obj, pad(F)))} mm from the surface, ${f1(180 - Math.acos(clamp(dot(padN(F), outwardOf(obj, pad(F))), -1, 1)) / DEG)} deg from facing the object, ${mm(len(sub(pad(F), target)))} mm from the front target` };
 }
 
 // The grips: the object each contact type holds, the fingers that wrap it, whether the thumb is solved onto it.
