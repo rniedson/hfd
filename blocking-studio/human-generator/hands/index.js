@@ -493,7 +493,8 @@ export function buildHand(args = {}) {
   // what it was given changes nothing that a later build of the same solve returns (issue #91)
   const contact = ownCopy(L ? mirrorContact(solved.contact) : solved.contact);
   const wrist = { ring: wristRing(d.ring, side), pivot: [0, 0, 0], axes: { x: [L ? -1 : 1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] } };
-  const base = { ok: true, side, pose: poseObj.id, mode: ml.mode, level: ml.level, angles, contact, wrist, diagnostics, corrections: ownCopy(solved.corrections),
+  // what the dimensions cut to fit (a finger width the palm leaves no room for) is a correction too, before the solve's
+  const base = { ok: true, side, pose: poseObj.id, mode: ml.mode, level: ml.level, angles, contact, wrist, diagnostics, corrections: [...ownCopy(d.limits), ...ownCopy(solved.corrections)],
     dims: { length: d.L, palm_width: d.W, ring: { ...d.ring }, key: d.key } };
 
   if (ml.level === 4) return { ...base, positions: [], index: [], boneIndex: [], bones: [], pieces: [], triangles: 0, vertices: 0 };

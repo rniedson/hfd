@@ -5,17 +5,18 @@
 //   node blocking-studio/human-generator/tools/fit_hand_poses.mjs           writes hands/fit.js
 //   node blocking-studio/human-generator/tools/fit_hand_poses.mjs --check   exits 1 if hands/fit.js is not what it writes:
 //     every field of every pose and knot (the measured ones within 1e-4), and the file's text
+//   node blocking-studio/human-generator/tools/fit_hand_poses.mjs --help    says this; any other argument is refused
+//     (exit 2) before anything is fitted or written, so a mistyped --check never rewrites hands/fit.js
 //
 // For each pose the solver runs from the authored angles at the adult knot ({ fit: false }), then at each younger knot
 // from the knot before it; where the thumb overlaps the palm or misses its contact on this mesh it moves the thumb, and
 // that thumb is kept, with the contact's miss it reaches. Run it again after any change to the proportions, the level-0 pieces or the solver; the
 // tests compare hands/fit.js with what this fits.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import * as rig from '../hands/rig.js';
 import * as mesh0 from '../hands/mesh0.js';
 import { POSE_IDS, getPose } from '../hands/poses.js';
-import { POSE_FIT } from '../hands/fit.js';
 import { generate, presetDNA } from '../generator.js';
 
 const r6 = (x) => Math.round(x * 1e6) / 1e6, r9 = (x) => Math.round(x * 1e9) / 1e9, f1 = (x) => (Math.round(x * 10) / 10).toString();
@@ -114,14 +115,30 @@ export const FIT_FILE = fileURLToPath(new URL('../hands/fit.js', import.meta.url
 // What --check finds: whether the text of hands/fit.js is the one this tool writes for the data it holds, and the
 // largest difference between that data and a fresh fit. The file is up to date when the text is that and the
 // difference is at most 1e-4.
-export function checkFit(fresh, file = POSE_FIT, text = readFileSync(FIT_FILE, 'utf8')) {
+// hands/fit.js as rig.js loaded it (rig.FIT): a file that is missing or does not parse is out of date.
+export function checkFit(fresh, file = rig.FIT.table, text = existsSync(FIT_FILE) ? readFileSync(FIT_FILE, 'utf8') : null) {
+  if (file === null || text === null) return { ok: false, diff: Infinity, written: false };
   const diff = fitDifference(fresh, file), written = text === fitText(file);
   return { ok: written && diff <= 1e-4, diff, written };
 }
 
+// What the command line asks: 'write' with no argument, 'check' with --check alone, 'help' with --help or -h alone,
+// and 'refuse' (with the reason) for anything else.
+export function parseArgs(args) {
+  if (args.length === 0) return { action: 'write' };
+  if (args.length === 1 && args[0] === '--check') return { action: 'check' };
+  if (args.length === 1 && (args[0] === '--help' || args[0] === '-h')) return { action: 'help' };
+  return { action: 'refuse', reason: `unknown argument${args.length > 1 ? 's' : ''} ${args.join(' ')}` };
+}
+const USAGE = 'usage: node tools/fit_hand_poses.mjs [--check]\n  no argument: writes hands/fit.js\n'
+  + '  --check: exits 1 if hands/fit.js is not what this tool writes, and writes nothing\n  --help, -h: this';
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { action, reason } = parseArgs(process.argv.slice(2));
+  if (action === 'help') { console.log(USAGE); process.exit(0); }
+  if (action === 'refuse') { console.error(`${reason}: nothing fitted, hands/fit.js not written\n${USAGE}`); process.exit(2); }
   const t0 = performance.now(), fit = fitLibrary();
-  if (process.argv.includes('--check')) {
+  if (action === 'check') {
     const { ok, diff, written } = checkFit(fit);
     const text = written ? '' : '; its text is not the one this tool writes (edited by hand?)';
     console.log(`hands/fit.js is ${ok ? 'up to date' : 'out of date'} (largest difference ${diff}${text})${ok ? '' : ': run this tool again'}`);

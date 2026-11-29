@@ -33,7 +33,12 @@
 // near the hand are in the human generator (the body's hand length and wrist ring, see README.md).
 
 import { curve } from '../growth.js';
-import { POSE_FIT } from './fit.js';
+
+// The library's fit (hands/fit.js, written by tools/fit_hand_poses.mjs), loaded when this module loads. A fit.js that
+// is missing or does not parse does not stop the module from loading, so that the tool can write it again: FIT says
+// why it did not load, and any solve that would start from the fit throws with that reason (the tool's own solves
+// name their start, { fit: false } or a fit object, and do not read it).
+export const FIT = await import('./fit.js').then((m) => ({ table: m.POSE_FIT, error: null }), (e) => ({ table: null, error: e }));
 
 const DEG = Math.PI / 180;
 
@@ -168,7 +173,9 @@ const mm = (x) => (x * 1000).toFixed(1);
 //         it) }; missing fields take REFERENCE_BODY's.
 // controls (hand level, 0..1, 0.5 neutral, null = neutral): size, palm_width, finger_length, finger_thickness, and
 //   fingers.<finger>.length / .thickness. The caller validates them (index.js); this throws on what cannot be built.
-// Returns the dimensions every other function reads, plus `notes` (what the factors did) and `key` (for caches).
+// Returns the dimensions every other function reads, plus `notes` (what the factors did), `limits` (what was cut to fit:
+// a finger width the palm leaves no room for, as a correction { rule, path, asked, used, detail } in metres; buildHand
+// puts them in the hand's corrections) and `key` (for caches).
 export function handDimensions(body = {}, controls = {}) {
   const B = { ...REFERENCE_BODY, ...(body ?? {}), ring: { ...REF_RING, ...(body?.ring ?? {}) } };
   for (const [k, v] of [['length', B.length], ['ring.w', B.ring.w], ['ring.f', B.ring.f], ['ring.b', B.ring.b]]) {
@@ -179,7 +186,7 @@ export function handDimensions(body = {}, controls = {}) {
   }
   const c = controls ?? {}, fc = c.fingers ?? {};
   const span = (v) => (v === null || v === undefined ? 1 : 1 + 2 * CONTROL_SPAN * (v - 0.5));
-  const notes = [];
+  const notes = [], limits = [];
   const w = childWeight(B.months);
   const age = Object.fromEntries(Object.entries(AGE_FACTORS).map(([k, v]) => [k, 1 + (v - 1) * w]));
   const sex = { palmWidth: 1 + (SEX_FACTORS.palmWidth - 1) * B.fem, fingerThickness: 1 + (SEX_FACTORS.fingerThickness - 1) * B.fem };
@@ -203,7 +210,12 @@ export function handDimensions(body = {}, controls = {}) {
     let hw = 0.5 * P.fingerWidth * L * k;
     const ht = 0.5 * P.fingerDepth * L * k;
     const maxHw = 0.5 * spacing / P.segmentK[0][0] - 0.0009 * s;
-    if (hw > maxHw) { notes.push(`finger width ${f}: ${mm(2 * hw)} mm would leave no gap at a palm ${mm(W)} mm wide; limited to ${mm(2 * maxHw)} mm (depth kept)`); hw = maxHw; }
+    if (hw > maxHw) {
+      const detail = `finger width ${f}: ${mm(2 * hw)} mm would leave no gap at a palm ${mm(W)} mm wide; limited to ${mm(2 * maxHw)} mm (depth kept)`;
+      notes.push(detail);
+      limits.push({ rule: 'hand-finger-width', path: `fingers.${f}.thickness`, asked: +(2 * hw).toPrecision(6), used: +(2 * maxHw).toPrecision(6), detail });
+      hw = maxHw;
+    }
     const len = P.split.map((q) => q * total);
     const segs = P.segmentK.map(([k0, k1], j) => {
       const fk = j === 0 ? fat.proximalThickness : 1;
@@ -230,7 +242,7 @@ export function handDimensions(body = {}, controls = {}) {
   const key = JSON.stringify([B.length, B.ring.w, B.ring.f, B.ring.b, B.months, B.fem, B.fat, c.size ?? null, c.palm_width ?? null,
     c.finger_length ?? null, c.finger_thickness ?? null, FINGERS.map((f) => [fc[f]?.length ?? null, fc[f]?.thickness ?? null])]);
   return { key, body: B, L, s, m, W, spacing, fingers, zf, eZ, zBack, Tk, ring: { ...B.ring }, thumb, tipLength: tip,
-    factors: { age, sex, fat, childWeight: w }, notes };
+    factors: { age, sex, fat, childWeight: w }, notes, limits };
 }
 
 // The skeleton in the bind pose: [{ name, parent, head (hand space), bind (hand-space quaternion of the bone frame) }].
@@ -744,7 +756,7 @@ function solveThumb(ctx, A, spec, obj, margin, diag, corr, label, seed = null) {
   const judge = (r) => {
     const t = terms(r.x), F = fk(ctx.bones, restFromAngles(d, t.B));
     const miss = spec.clearance ? 0 : (spec.miss ? spec.miss(F) : t.err);
-    return { r, clear: t.pen <= (1e-4 * s) ** 2, miss };
+    return { r, clear: t.pen <= (1e-4 * s) ** 2, miss, pen: t.pen };
   };
   let best, how = '';
   if (seed) {
@@ -752,6 +764,9 @@ function solveThumb(ctx, A, spec, obj, margin, diag, corr, label, seed = null) {
     // a fit that misses its own contact (the card, the phone: the mesh cannot meet it) is not searched again for a miss
     const holds = (j) => j.clear && (j.miss <= tolMiss || (seed.miss_m ?? 0) > CONTACT_TOLERANCE);
     const rank = (j) => (j.clear ? 2 : 0) + (j.miss <= tolMiss ? 1 : 0);
+    // on the same rank, the nearer contact when both are clear (by more than 0.5 mm, so that neighbouring hands keep
+    // neighbouring answers), else the smaller overlap (issue #97: a tie kept the local answer whatever it missed by)
+    const better = (a, b) => (rank(a) !== rank(b) ? rank(a) > rank(b) : a.clear ? a.miss < b.miss - 0.0005 * s : a.pen < b.pen);
     // a local search (fine steps, so neighbouring hands land on neighbouring answers) from a start: the thumb's angles
     // (the fit for this age by default) and the fit's curls of the fingers it moves
     const fromStart = (thumb, curls) => {
@@ -770,7 +785,7 @@ function solveThumb(ctx, A, spec, obj, margin, diag, corr, label, seed = null) {
       if (knots.length) { best = knots[0].r; how = ' (from the fit of the nearest age knot)'; }
       else {
         const full = judge(search());
-        if (rank(full) > rank(local)) { best = full.r; how = ' (the library fit did not hold on this hand: the whole range searched)'; }
+        if (better(full, local)) { best = full.r; how = ' (the library fit did not hold on this hand: the whole range searched)'; }
         else { best = local.r; how = ' (from the library fit; the whole range searched found nothing that holds better)'; }
       }
     }
@@ -778,10 +793,17 @@ function solveThumb(ctx, A, spec, obj, margin, diag, corr, label, seed = null) {
   const t = terms(best.x), Ff = fk(ctx.bones, restFromAngles(d, t.B));
   const base = seed ? 'the pose\'s thumb kept' : 'authored angles kept';
   const changes = THUMB_VARS.map((k, i) => (Math.abs(best.x[i] - x0[i]) >= 0.5 ? `${k} ${f1(x0[i])}->${f1(best.x[i])}` : null)).filter(Boolean);
-  movers.forEach((fn, i) => { if (Math.abs(best.x[NV + i] - 1) > 0.005) changes.push(`${fn} curl x${best.x[NV + i].toFixed(2)}`); });
+  // a mover's curl against the one the hand starts from: the library fit's where it has one (the fit's own curl is a
+  // property of the library on this mesh, said in the diagnostics), else 1 (the pose's)
+  const start = seed?.movers?.length === movers.length ? seed.movers : movers.map(() => 1), kept = [];
+  movers.forEach((fn, i) => {
+    const c = best.x[NV + i];
+    if (Math.abs(c - start[i]) > 0.005) changes.push(`${fn} curl x${c.toFixed(2)}${start[i] !== 1 ? ` (the library fit's x${start[i].toFixed(2)})` : ''}`);
+    else if (Math.abs(c - 1) > 0.005) kept.push(`${fn} curl x${c.toFixed(2)}`);
+  });
   const ang = spec.orientDeg ? `, ${spec.orientDeg(Ff)}` : '';
   const detail = `${changes.length ? changes.join(', ') : base}; contact error ${mm(t.err)} mm${ang}${how}`;
-  diag.push(`thumb solved for ${label}: ${detail}`);
+  diag.push(`thumb solved for ${label}: ${detail}${kept.length ? `; the library fit's ${kept.join(', ')} kept` : ''}`);
   if (changes.length) corr.push({ rule: 'hand-thumb', path: 'thumb', asked: label, used: 'solved', detail, error_m: t.err });
   const miss = spec.clearance ? 0 : (spec.miss ? spec.miss(Ff) : t.err), tol = CONTACT_TOLERANCE * s;
   if (miss > tol) {
@@ -1018,7 +1040,8 @@ function gripOf(d, pose, grip, diag, corr) {
     if (tiltAsked !== null) ignore('object.orientation_deg', `contact "${type}" holds no object`);
     if (Rasked !== null && type !== 'tripod') ignore('grip_radius_m', `contact "${type}" has no radius`);
     if (grip?.grip_strength !== undefined && grip?.grip_strength !== null && grip.grip_strength !== 0.5) ignore('grip_strength', `contact "${type}" wraps no object`);
-    return { type, g: null, tripodR: type === 'tripod' ? (Rasked ?? (ownData === null ? null : ownData * k)) : null };
+    return { type, g: null, tripodR: type === 'tripod' ? (Rasked ?? (ownData === null ? null : ownData * k)) : null,
+      ownObject: type !== 'tripod' || Rasked === null || Rasked === (ownData === null ? null : ownData * k) };
   }
   // the object's own size: the data's radius for the reference hand, scaled with the hand's length
   let own = ownData === null ? null : ownData * k;
@@ -1038,7 +1061,9 @@ function gripOf(d, pose, grip, diag, corr) {
   if (g.object === 'plane' && Rasked !== null) ignore('grip_radius_m', 'a plane has no radius');
   g.tilt = tiltAsked ?? (g.object === 'hookbar' ? 0 : GRIP_OBJECTS.cylinderTiltDeg);
   if (tiltAsked !== null && (g.object === 'sphere' || g.object === 'plane')) ignore('object.orientation_deg', `a ${g.object} has no axis`);
-  return { type, g, R, own: g.object === 'plane' ? null : own, strength };
+  // the pose's own object: its shape, size and tilt as the pose has them (what the library's fit was measured on)
+  const ownObject = g.object === GRIP[type].object && R === own && g.tilt === (g.object === 'hookbar' ? 0 : GRIP_OBJECTS.cylinderTiltDeg);
+  return { type, g, R, own: g.object === 'plane' ? null : own, strength, ownObject };
 }
 
 function solvePose(ctx, pose, A, grip, diag, corr, fit = null) {
@@ -1118,7 +1143,9 @@ function solvePose(ctx, pose, A, grip, diag, corr, fit = null) {
     if (g?.thumb && obj) spec = objectSpec(ctx, obj);
     let C = B;
     thumb = null;
-    const seed = fit ? { movers: fit.movers, miss_m: fit.miss_m, around: fit.around ?? [] } : null;
+    // the fit's miss was measured on the pose's own object: on another one (a radius, shape or tilt asked) the contact
+    // is held to the tolerance itself (issue #97)
+    const seed = fit ? { movers: fit.movers, miss_m: G.ownObject ? fit.miss_m : 0, around: fit.around ?? [] } : null;
     if (spec) { thumb = solveThumb(ctx, B, spec, obj, margin, local, lcorr, type, seed); C = thumb.B; }
     else {   // no target: only keep the thumb out of the fingers, the palm and the object
       const F = fk(ctx.bones, restFromAngles(d, B)), caps = posedCaps(ctx, F);
@@ -1139,7 +1166,7 @@ function solvePose(ctx, pose, A, grip, diag, corr, fit = null) {
     for (let i = pens.length - 1; i >= 0; i--) { const a = folded.overlaps.get(`${pens[i].i}-${pens[i].j}`) ?? folded.overlaps.get(`${pens[i].j}-${pens[i].i}`); if (a !== undefined && pens[i].depth <= a + 1e-9) pens.splice(i, 1); }
     if (!pens.length || round === 3) {
       diag.push(...local); corr.push(...lcorr);
-      if (round > 0) { diag.push(`collision margin raised to ${mm(margin)} mm after the exact check`); corr.push({ rule: 'hand-collision-margin', path: 'pose', asked: mm(0.0005 * d.s), used: mm(margin), detail: 'the exact separating-axis check found an overlap; the pose was solved again with a larger clearance' }); }
+      if (round > 0) { diag.push(`collision margin raised to ${mm(margin)} mm after the exact check`); corr.push({ rule: 'hand-collision-margin', path: 'pose', asked: +(0.0005 * d.s).toPrecision(6), used: +margin.toPrecision(6), detail: `the exact separating-axis check found an overlap; the pose was solved again with a larger clearance (${mm(margin)} mm, from ${mm(0.0005 * d.s)} mm)` }); }
       for (const p of pens) { diag.push(`could not clear: ${p.a} and ${p.b} overlap by ${mm(p.depth)} mm`); corr.push({ rule: 'hand-collision', path: `${p.a}+${p.b}`, asked: 0, used: p.depth, detail: 'overlap left after the solver' }); }
       return { angles: C, contact, allow: [...allow], thumb };
     }
@@ -1252,6 +1279,8 @@ export function poseHash(pose) {
 // its own child weight, interpolated: { thumb, movers, miss_m (scaled to the reference hand's length, as
 // CONTACT_TOLERANCE is), changed, detail }.
 export function poseFit(pose, d) {
+  if (FIT.error) throw new Error(`hands/fit.js could not be loaded (${FIT.error.message.split('\n')[0]}): run node tools/fit_hand_poses.mjs to write it`);
+  const POSE_FIT = FIT.table;
   const f = pose && typeof pose.id === 'string' && Object.hasOwn(POSE_FIT, pose.id) ? POSE_FIT[pose.id] : null;
   if (!f || f.source !== poseHash(pose)) return null;
   const K = f.knots, w = d?.factors?.childWeight ?? 0;
