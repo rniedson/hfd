@@ -679,9 +679,11 @@ function recumbentPose(C, sol, character) {
 // Every level is built for each body exactly: its dimensions, contacts and collisions are solved on this body's hand
 // (the maintainer's rule), and levels 1 to 3 are built from the same solved skeleton as level 0, so a change of level
 // does not change the pose. The solver starts from the library's fit for the hand's age (hands/fit.js) and stays local
-// where that holds, so a body it has not seen costs about 15 ms a pose (README.md, "How the hands are built on a
-// body"); a solved body and pose is kept by its exact inputs while it is among the most recently used: the hands'
-// caches are bounded (hands/rig.js, THE HAND CACHES, has the bounds, what they hold and what a miss costs).
+// where that holds, so a body it has not seen costs about 15 ms with the default pose; another pose costs its own
+// solve the first time a body meets it, from 2 ms to about 0.3 s by the pose and the body (README.md, "How the hands
+// are built on a body", has the first solve of each pose). A solved body and pose is kept by its exact inputs while it
+// is among the most recently used: the hands' caches are bounded (hands/rig.js, THE HAND CACHES, has the bounds, what
+// they hold and what a miss costs).
 
 const HAND_LEVEL = Object.fromEntries(HANDS.HAND_LEVELS.map((l) => [l.level, l]));
 const LOD_HAND_LEVEL = { 1: 1 };   // the character's level of detail -> its hands' level when the Hand DNA leaves it null

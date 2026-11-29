@@ -487,8 +487,28 @@ shorter, thicker fingers, eased to the adult's by 14 years), and age is not frai
   | CI, `ubuntu-latest`, Node 24 | 17.51 | 2.45 | 1.04 |
   | an 8 GB MacBook Air under load, Node 24 | 12.45 | 1.35 | 0.59 |
 
-  The test's bounds are 80 and 10 ms, for slower machines. Those characters hold HP01; a pose new to a body costs its
-  solver from a few milliseconds to over a second, by the pose and the body (#79).
+  The test's bounds are 80 and 10 ms, for slower machines. Those characters hold HP01, whose solve is 5 to 7 ms of
+  that on the bodies below. Another pose costs its own solve the first time a body meets it, by the pose and the
+  body: in ms of CPU, the median and the slowest of six bodies (the four of `tests/test_hands.mjs` and the presets of
+  a man of 30 and a boy of 8), each body's geometry built first, at level 1 with the generator's grip block (measured
+  on 2026-11-29 on the same MacBook Air with load averages of 9 to 10, Node 24, the lower of two runs, #79):
+
+  | pose | median | slowest | pose | median | slowest | pose | median | slowest |
+  |---|---|---|---|---|---|---|---|---|
+  | HP01 | 5.4 | 7.4 | HP09 | 21 | 26 | HP17 | 4.8 | 5.7 |
+  | HP02 | 4.1 | 4.5 | HP10 | 3.7 | 6.5 | HP18 | 2.3 | 6.2 |
+  | HP03 | 8.5 | 22 | HP11 | 8.8 | 15 | HP19 | 96 | 153 |
+  | HP04 | 26 | 52 | HP12 | 38 | 296 | HP20 | 8.6 | 12 |
+  | HP05 | 5.9 | 7.2 | HP13 | 13 | 22 | HP21 | 12 | 21 |
+  | HP06 | 10 | 20 | HP14 | 5.7 | 8.2 | HP22 | 61 | 143 |
+  | HP07 | 15 | 56 | HP15 | 7.0 | 8.5 | HP23 | 71 | 283 |
+  | HP08 | 11 | 21 | HP16 | 3.0 | 6.0 | HP24 | 16 | 30 |
+
+  The slowest are contacts the mesh cannot quite meet (the thumb on a finger): on every one of these bodies the
+  search from the library's fit holds, but it creeps toward the contact in steps of a degree and less until its bound
+  of 4000 evaluations, or close to it (HP12 on the reference hand and the man, HP19 on the adults and the boy, HP23 on
+  the newborn). A thumb control searches the whole range and costs more, about 1.2 s for HP11 with the test's thumb
+  controls on the reference hand.
 - **What the library keeps.** Solved hands and what building them needs are kept in caches bounded in two tiers, the
   least recently used leaving first: 512 solves; what a solved hand reads for 320 bodies; a body's own geometry (its
   rig and pieces, which only the solver and a body's first mesh read) for 8; level 0's bind mesh for 32. The bounds are
