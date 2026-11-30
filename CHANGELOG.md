@@ -116,6 +116,11 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 
+- Blocking studio, browser tests (#223): `stage/browser.mjs` gave Chrome 10 s to open its debugging port, and a busy
+  CI runner went past that now and then (four runs on 2026-11-29, each passing on the next run). It now waits up to
+  30 s (`CHROME_START_MS`), prints a start slower than 2 s so the margin is measured, and fails at once, naming the
+  exit code, when the browser stops before it opens the port. `tests/test_browser.mjs` checks the wait without a
+  browser, and CI runs it.
 - Blocking studio, render: after a cut that took an actor far away while the camera cut to a view of both places, the
   stage drew the actor's body where it had been, in its old pose, a ghost; a frame depended on the frame drawn before
   it. Three.js culls a skinned mesh by a bounding sphere computed once and then skips its skeleton. The bodies are no
