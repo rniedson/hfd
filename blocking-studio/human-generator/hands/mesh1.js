@@ -15,13 +15,16 @@
 // joints with level 0's start-cap size, and the knuckle corners are raised just enough (level0Palm) that no digit base
 // shows at any MCP flexion, spread or twist. One vertex is not level 0's as it is: the thenar is kept in from the palm
 // face's radial edge (thenarIn), so that the thumb's tube leaves this palm once. And the index tube's mitred joint
-// ring keeps its pad corner out of the palm (padOutOfPalm), which only a small hand in a fist reaches.
+// ring keeps its pad corner out of the palm (padOutOfPalm), which only a small hand in a fist reaches. Where the
+// thumb's tube still holds the thenar vertex (a small hand around a large object, or the hand's controls at their
+// ends), the vertex is moved in until it is out of the tube (thenarOutOfThumb).
 //
 // THE SHARED HELPERS (exported as _lod) are also used by mesh2.js and mesh3.js: the level-0 palm of a hand, a digit's
 // posed chain, a smooth "far end" of a curled digit, rings in a bone frame, and the topology builder.
 
 import { vec, FINGERS, DIGIT_BONES, wristRingPoints, skeleton as bindSkeleton, lruCache, CACHE_BOUNDS } from './rig.js';
 import { palmPiece as level0PalmPiece, _internal as level0Internal } from './mesh0.js';
+import { inside } from './shells.js';
 
 const { add, sub, scl, dot, cross, len, nrm } = vec;
 
@@ -277,6 +280,29 @@ function thenarIn(T, W1, K) {
   const t = T[1] / K[1], edge = (k) => W1[k] + t * (K[k] - W1[k]);   // the edge at the vertex's height (W1 is at y = 0)
   return [Math.min(T[0], edge(0) - THENAR_LEAN * (T[2] - edge(2))), T[1], T[2]];
 }
+// The thenar vertex out of the thumb's tube (#221, #188's thumb row). THENAR_LEAN was tuned with the pose's own grip
+// and no hand controls. With a grip radius large for the hand (20 mm on bodies of 0 to 72 months) or the whole hand's
+// controls at their ends (with the thumb's at theirs on a 6-month body), the thumb's tube lies over the thenar and the
+// vertex is inside it: L1_Palm+L1_Thumb 0.30 to 1.28 mm on 18 hands of the issue's two sweeps, where level 0 is clear.
+// So where the vertex is inside the tube, it is moved in x toward W1's x (t = 0 where thenarIn left it, 1 at W1's x),
+// as little as takes it out: the least t at which both it and the point THENAR_OUT.margin farther in are outside the
+// tube (by the winding number, as hands/shells.js reads it). A vertex still inside at W1's x is left where it was (none
+// was). Measured on 2026-11-29 (scripts outside the repository): the issue's sweeps (1920 hands with grip 0.02, 768
+// with the thumb's controls) clear of L1_Palm+L1_Thumb, 22 hands moved by 0.04 to 2.51 mm (0.10 to 5.92 mm on the
+// reference scale); no hand of the tests' sweep (528) or of the presets 0 to 72 months (2496) moves.
+export const THENAR_OUT = { margin: 0.02 };
+const THENAR = 10;   // the thenar's vertex number in the 'thenar' palm (the palm is the first shell)
+function thenarOutOfThumb(verts, T) {
+  const th = T.shells.find((s) => s.name === 'Thumb'), tris = [];
+  for (let t = th.firstTriangle; t < th.firstTriangle + th.triangles; t++) tris.push([0, 1, 2].map((k) => T.index[3 * t + k] - th.firstVertex));
+  const tube = { V: verts.slice(th.firstVertex, th.firstVertex + th.vertices), T: tris }, v = verts[THENAR], w1 = verts[1];
+  const at = (t) => [v[0] - t * (v[0] - w1[0]), v[1], v[2]];
+  const held = (t) => inside(at(t), tube) || inside(at(Math.min(1, t + THENAR_OUT.margin)), tube);
+  if (!held(0) || held(1)) return;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (held(m)) lo = m; else hi = m; }
+  verts[THENAR] = at(hi);
+}
 function palmVerts(d, spec) {
   const P0 = level0Palm(d), W = wristRingPoints(d.ring), c = P0.connectorBelow;
   const own = PALMS[spec.palm].from.map((i) => (typeof i === 'number' ? P0.verts[i] : P0.knuckles[+i[1]]).slice());
@@ -296,6 +322,7 @@ export function build(input) {
   const verts = [...palmVerts(d, spec)], palm = { V: verts.slice(), T: T.palmTris };
   for (const f of FINGERS) verts.push(...digitVerts(spec.fingers[f], chain(skel, f), ...fingerSizes(d.fingers[f].segs), d, INWARD.fingers, palm));
   verts.push(...digitVerts(spec.thumb, chain(skel, 'thumb'), ...thumbSizes(d.thumb.segs), d, INWARD.thumb));
+  if (spec.palm === 'thenar') thenarOutOfThumb(verts, T);
   if (verts.length !== T.vertices) throw new Error(`level 1 ${name}: ${verts.length} vertices built, ${T.vertices} in the topology`);
   const positions = new Array(3 * verts.length);
   verts.forEach((v, i) => { positions[3 * i] = v[0]; positions[3 * i + 1] = v[1]; positions[3 * i + 2] = v[2]; });

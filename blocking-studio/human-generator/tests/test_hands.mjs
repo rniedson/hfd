@@ -413,6 +413,24 @@ test('level 1 \'readable\': the drawn thumb leaves the palm once: no re-entry (h
   t.diagnostic(`level 1 'readable', ${n} hands: the thumb's deepest re-entry into the palm ${(worst / MM).toFixed(2)} mm on the reference hand${at ? ` (${at})` : ''}; bound ${(L1_REENTRY / MM).toFixed(1)} mm`);
 });
 
+// The thenar vertex inside the thumb's tube (issues #221 and #188's thumb row). THENAR_LEAN was tuned with the pose's
+// own grip and no hand controls; with a 20 mm grip on a small hand, or the whole hand's and the thumb's controls at
+// their ends on a baby, level 1 'readable' drew the palm's thenar vertex inside the thumb's tube (L1_Palm+L1_Thumb,
+// 0.30 to 1.28 mm), where level 0 is clear. Level 1 moves the vertex in until it is out (hands/mesh1.js,
+// thenarOutOfThumb). The cases are rows of #221's table: the deepest of each kind.
+test('level 1 \'readable\': the thenar vertex stays out of the thumb\'s tube with a large grip or the controls at their ends on a small hand (#221, #188)', () => {
+  const set0 = CONTROL_SETS[0], thumbEnds = { ...CONTROL_SETS[0], thumb: CONTROL_SETS[1].thumb }, G20 = { ...G0, grip_radius_m: 0.02 };
+  const cases = [['male', 0, 'HP06', {}, G20], ['female', 12, 'HP06', set0, G20], ['female', 24, 'HP12', set0, G20], ['male', 0, 'HP20', set0, G20],
+    ['male', 6, 'HP08', thumbEnds, G0]];
+  for (const [sex, months, pose, controls, grip] of cases) {
+    const what = `${sex} ${months} months ${pose}${controls === set0 ? ', control set 0' : controls === thumbEnds ? ', control set 0 and the thumb\'s controls at their ends' : ''}${grip === G20 ? ', grip 20 mm' : ''}`;
+    const h = build({ pose, side: 'right', level: 1, variant: 'readable', body: bodyOf(presetDNA({ sex, age_months: months })), controls, grip });
+    assert.deepEqual(h.corrections.filter((k) => k.rule === 'hand-collision').map((k) => k.detail), [], what);
+    const S = shells(h, h.positions), palm = S.find((x) => x.name === 'L1_Palm'), thumb = S.find((x) => x.name === 'L1_Thumb');
+    assert.ok(palm.V.every((p) => Math.abs(winding(p, thumb.V, thumb.T)) < 0.5), `${what}: a palm vertex inside the thumb's tube`);
+  }
+});
+
 // The whole hand's controls at their ends on a baby (issue #188). The sweep runs the control sets on the reference hand
 // only. On a 6-month body, control set 0 (size 0, palm_width 1, finger_length 0, finger_thickness 1: short, thick
 // fingers on a wide palm) drew level 1 'readable''s index into its palm in a fist, where level 0 is clear: 0.92 mm on
