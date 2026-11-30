@@ -341,6 +341,22 @@ test('the wrist: level 0\'s collar stands out of the palm only at its upper back
   assert.ok(worst.L <= COLLAR_CORNER_OUT_L, `${worst.at}: ${worst.L.toFixed(4)} L, bound ${COLLAR_CORNER_OUT_L} L`);
 });
 
+// Issue #230: the level-0 palm's thenar took its height from the forearm's wrist ring, which grows with the build, so
+// a heavier forearm raised it: M_H05_C10's stood 1.1 mm above M_H05_C09's (their rings' w 26.7 and 28.3 mm, the same
+// hand length), and HP21's thumb with the curl cap of x3 landed 33.7 degrees apart on the two. It now takes its height
+// from a wrist no deeper than mesh0.thenarDepth (measured on 2026-11-30: 0.06 mm apart; a regression bound).
+test('the wrist: level 0\'s thenar does not rise with a heavier forearm: M_H05_C09 and M_H05_C10 get one thenar (#230)', (t) => {
+  const thenar = (id) => {
+    const d = rig.handDimensions(bodyOf(dnaFromId(id)), {});
+    return { d, z: mesh0.pieces(d, rig.skeleton(d)).bones[0].verts[7][2] };   // ring M's thenar vertex (mesh0.js)
+  };
+  const a = thenar('M_H05_C09'), b = thenar('M_H05_C10');
+  assert.equal(a.d.L, b.d.L, 'one hand length: only the forearm differs');
+  assert.ok(b.d.ring.w - a.d.ring.w > 1.5 * MM, `the rings' w: ${a.d.ring.w / MM} and ${b.d.ring.w / MM} mm`);
+  t.diagnostic(`the thenar's height: ${(a.z / MM).toFixed(2)} and ${(b.z / MM).toFixed(2)} mm, the rings' w ${(a.d.ring.w / MM).toFixed(1)} and ${(b.d.ring.w / MM).toFixed(1)} mm`);
+  assert.ok(Math.abs(b.z - a.z) < 0.25 * MM, `the thenar moves ${((b.z - a.z) / MM).toFixed(2)} mm with the forearm's ring`);
+});
+
 // the bounds on level 1's wrist gap, in hand lengths (measured for issue #54 on these bodies, 2026-11-28: 0.0465 L
 // for 'budget', the reference hand, and 0.0049 L for 'readable', the newborn)
 const L1_GAP = { budget: 0.047, readable: 0.006 };
@@ -1293,10 +1309,13 @@ test('the thumb on the palm and on a plate is measured near its tip (#53)', (t) 
 
 test('the thumb is a correction only where it moves from the library fit: the fit\'s own curl of a finger it meets is not (#97)', () => {
   // the curls of the fingers a tip contact moves were compared with 1, not with the fit's: HP11 (the fit curls the
-  // index x1.70) and HP21 (x2.20) said hand-thumb with no control and no grip, where the fit holds unchanged
-  for (const [pose, curl] of [['HP11', '1.70'], ['HP21', '2.20']]) {
-    const h = build({ pose, body: REF_HAND, level: 2 });
-    assert.deepEqual(h.corrections.filter((k) => k.rule === 'hand-thumb').map((k) => k.detail), [], pose);
+  // index x1.70) and HP21 (x2.20 then) said hand-thumb with no control and no grip, where the fit holds unchanged.
+  // Since its cap of x3 (#230) HP21's fit curls the index x2.52 and its thumb moves from the fit on this hand (up to 3
+  // degrees; the fit is made on the adult knot's body): that move is a correction, the fit's curl kept in it is not
+  for (const [pose, curl] of [['HP11', '1.70'], ['HP21', '2.52']]) {
+    const h = build({ pose, body: REF_HAND, level: 2 }), said = h.corrections.filter((k) => k.rule === 'hand-thumb').map((k) => k.detail);
+    if (pose === 'HP11') assert.deepEqual(said, [], pose);
+    assert.ok(said.every((x) => !x.includes('curl')), `${pose}: ${said.join('; ')}`);
     assert.match(h.diagnostics.find((x) => x.startsWith('thumb solved')), new RegExp(`the library fit's index curl x${curl} kept`), pose);
   }
   // a curl the solver moves from the fit's is one, and names the fit's
@@ -1716,11 +1735,12 @@ test('neighbouring bodies get neighbouring thumbs: no thumb angle of a pose chan
   // young child's folded little finger stopped being opened to under half its fold (issue #78): 6.767 since. HP12 was
   // named at 17.453 along the ages (female 195 -> 198 months) and 13.438 between adults (F_H05_C04 -> F_H05_C05) until
   // its tripod became one the mesh meets (issue #53): 8.859 along the ages since, under BOUND_DEG, and 8.109 between
-  // adults, on the pair named.
+  // adults, on the pair named. HP21 (the card) was named at 31.952 along the ages (female 3 -> 6 months) and 9.297
+  // between adults (M_H05_C09 -> M_H05_C10) until its curl cap of x3 and a thenar that does not rise with the forearm
+  // (issue #230): 8.972 along the ages and 3.516 between adults since, on the whole sweep (the next test).
   const NAMED = {
-    ages: { HP21: { bound: 32, at: ageLine('female', [3, 6]) } },                    // measured 31.952
-    adults: { HP12: { bound: 8.2, at: idLine(['M_H08_C05', 'M_H09_C05']) },    // measured 8.109
-      HP21: { bound: 9.3, at: idLine(['M_H05_C09', 'M_H05_C10']) } },          // measured 9.297
+    ages: {},
+    adults: { HP12: { bound: 8.2, at: idLine(['M_H08_C05', 'M_H09_C05']) } },  // measured 8.109
   };
   // The sample, every pose on it: each knot of the child weight (the library's fit is kept at them) and the age 3 months
   // after it, the sexes in turn; between adults a pair of builds and a pair of heights, the pairs where the sweep found
@@ -1742,12 +1762,30 @@ test('neighbouring bodies get neighbouring thumbs: no thumb angle of a pose chan
       if (w.deg > bound) over.push(`${pose} ${w.angle} changes by ${f3(w.deg)} degrees from ${w.from} to ${w.to} (bound ${bound})`);
     }
     const rest = POSES.filter((p) => !NAMED[kind][p]).reduce((a, p) => (worst[p].deg > worst[a].deg ? p : a));
-    said.push(`${kind} (${all.pairs} pairs, a named pose also on its own): ${Object.keys(NAMED[kind]).map((p) => `${p} ${f3(worst[p].deg)}`).join(', ')}, the largest of the other poses ${rest} ${f3(worst[rest].deg)} (bound ${BOUND_DEG[kind]})`);
+    said.push(`${kind} (${all.pairs} pairs, a named pose also on its own): ${Object.keys(NAMED[kind]).map((p) => `${p} ${f3(worst[p].deg)}`).join(', ') || 'none named'}, the largest of the other poses ${rest} ${f3(worst[rest].deg)} (bound ${BOUND_DEG[kind]})`);
   }
   const cpu = process.cpuUsage(cpu0), sec = Number(process.hrtime.bigint() - start) / 1e9, whole = [AGE_LINES(), ADULT_LINES()].map((lines) => lines.reduce((n, l) => n + l.length - 1, 0));
   t.diagnostic(`${hands} hands in ${sec.toFixed(1)} s (${((cpu.user + cpu.system) / 1e6).toFixed(1)} s of CPU); the largest change of a thumb angle between two neighbours, degrees: ${said.join('; ')}`);
   t.diagnostic(`covered: every pose at each knot of the child weight and 3 months after it (the sexes in turn) and on two pairs of adults, a named pose also where its largest change is; left to tools/hand_continuity.mjs: all ${whole[0]} pairs of ages and ${whole[1]} of adults`);
   assert.equal(over.length, 0, `a thumb jumps between two neighbouring bodies: ${over.join('; ')}. Is the search still seeded with the library's fit (rig.solveThumb)? node tools/hand_continuity.mjs measures every pair`);
+});
+
+// Issue #230: HP21 (the card) meets its contact only when the index it holds curls to x3 of its authored angles. With
+// that cap the heavy builds landed on thumbs 33.7 degrees apart (M_H05_C09 -> M_H05_C10), the thenar following their
+// forearms, so the cap stayed at x2.2 and HP21 missed on every body, 7.6 to 13.0 mm on the tests' four, and jumped
+// 31.952 degrees between 3 and 6 months. Measured on 2026-11-30: 0.984 between C09 and C10, 1.478 between 3 and 6
+// months; the bounds are BOUND_DEG.
+test('HP21, the card: the heavy builds keep one thumb and meet the card, and the young ages keep one thumb (#230)', async (t) => {
+  const { continuity, ageLine, idLine, BOUND_DEG } = await import('../tools/hand_continuity.mjs');
+  const heavy = idLine(['M_H05_C08', 'M_H05_C09', 'M_H05_C10']), young = ageLine('female', [3, 6]);
+  const adults = continuity([heavy], ['HP21']).worst.HP21, ages = continuity([young], ['HP21']).worst.HP21;
+  t.diagnostic(`HP21's largest change of a thumb angle: ${adults.deg.toFixed(3)} degrees between ${adults.from} and ${adults.to}, ${ages.deg.toFixed(3)} between ${ages.from} and ${ages.to}`);
+  assert.ok(adults.deg <= BOUND_DEG.adults, `${adults.angle} ${adults.deg.toFixed(3)} degrees from ${adults.from} to ${adults.to}`);
+  assert.ok(ages.deg <= BOUND_DEG.ages, `${ages.angle} ${ages.deg.toFixed(3)} degrees from ${ages.from} to ${ages.to}`);
+  for (const b of heavy) {
+    const h = build({ pose: 'HP21', body: bodyOf(b.dna), level: 2 });
+    assert.deepEqual(h.corrections.filter((k) => k.rule === 'hand-contact-missed' || k.rule === 'hand-collision').map((k) => k.detail), [], b.name);
+  }
 });
 
 // ---------------------------------------------------------------- the Hand DNA
