@@ -10,3 +10,12 @@ personal/
 private/
 productions/
 projects/
+
+# A user's own production never enters this repository: briefs, characters, references, generated images and
+# videos, quotes and renders stay in the user's project folder. Only the lessons learned come here, rewritten as
+# generic guidance or rules (see AGENTS.md). These patterns catch the folders a production run can leave behind
+# when a tool is pointed at a relative path from inside the repository.
+producoes/
+blocking-studio/v[0-9]*/
+blocking-studio/*/render/
+render/
