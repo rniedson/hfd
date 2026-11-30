@@ -36,8 +36,9 @@ function winding(p, S) {
   }
   return w / (4 * Math.PI);
 }
-// by the winding number's size: a shell whose triangles face inward winds -1 around its inside
-const inside = (p, S) => Math.abs(winding(p, S)) > 0.5;
+// by the winding number's size: a shell whose triangles face inward winds -1 around its inside. Exported for level 3,
+// which keeps its thumb's base inside its mitten by the same test (mesh3.js); S is { V: points, T: triangles }.
+export const inside = (p, S) => Math.abs(winding(p, S)) > 0.5;
 function pointTriangle(p, a, b, c) {   // the distance from p to a triangle (Ericson's closest point)
   const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a), d1 = dot(ab, ap), d2 = dot(ac, ap);
   if (d1 <= 0 && d2 <= 0) return len(ap);
