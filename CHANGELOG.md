@@ -290,6 +290,11 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
+- Blocking studio, hands (#209): HP21's curl cap of x3 stays out, the maintainer's decision of 2026-11-30, and the
+  README's limit now says why. Its jump between neighbouring heavy builds comes from the forearm's wrist ring, which
+  the palm's base takes and which grows with the build, not from the fat: swapping two bodies' rings swaps their
+  thumbs. Three searches and fits were measured and none kept those builds within the 9.3-degree bound (#209's
+  comment). How far the ring should shape the palm is #230.
 - Validate cheap first, the maintainer's rule of 2026-11-29: before each generation, the skill asks whether to make it
   first on a cheaper model or at a lower resolution, and shows the options for that request by model and resolution
   with their credits (`hfd.py prices` or the connector's free quote). Spend nothing or little to validate; the

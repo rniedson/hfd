@@ -483,7 +483,11 @@ shorter, thicker fingers, eased to the adult's by 14 years), and age is not frai
     cannot reach (with collisions ignored and every thumb limit widened, still 7.6 to 10.1 off). A cap of x3 meets it
     on three of the bodies (the newborn stays 9.9 off, its short, thick thumb against the index), but two heavy adult
     builds next to each other (`M_H05_C09`, `M_H05_C10`) then land on thumbs 34 degrees apart: not taken until they
-    can be kept together.
+    can be kept together. The cause, measured on 2026-11-30 (#209): the palm's base is the forearm's own wrist ring,
+    which grows with the build (20.7 mm wide on the adult knot's body, 28.3 on `M_H05_C10`), so a heavier forearm
+    moves where the thumb starts. Swapping the two bodies' rings swaps their thumbs, and their fat alone moves the
+    thumb by under a degree. No search over the thumb alone kept these builds within the bound; the maintainer kept
+    this as a limit, and how far the ring should shape the palm is issue #230.
   - HP04, the fist: 3.3 on the reference hand and 2.3 on the woman. The folded fingers rest on the palm, and there the
     thumb's pad reaches the marked point on the index and middle fingers only 2.0 to 2.3 mm into the middle finger,
     past the 2.0 mm allowed. Opening the two fingers by 1 to 5% meets it but lifts their tips about 2 mm off the palm:
