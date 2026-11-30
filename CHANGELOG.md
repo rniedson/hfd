@@ -135,6 +135,14 @@ All notable changes to this project are listed here. The format follows
   `baseInMitten`; to 0.78 of level 2's at the narrowest, said in the diagnostics). Of 756 hands measured (the four test
   bodies, the control sets, the presets 0 to 72 months), 15 move, all HP06 at 18 to 60 months; none of the test
   bodies'. A test builds the 24 poses at levels 1 to 3 on the 36-month presets.
+- Blocking studio, hands (#221, #188's thumb row): with a grip radius large for a small hand (`grip_radius_m` 0.02 from
+  the newborn to 72 months), or with the whole hand's controls at their ends (with the thumb's on a 6-month body), level
+  1 'readable' drew the palm's thenar vertex inside the thumb's tube: `hand-collision` `L1_Palm+L1_Thumb`, 0.30 to
+  1.28 mm on 18 hands of #221's two sweeps, where level 0 is clear. The vertex is now moved in, only where it is inside
+  the tube and only as far as it must (`hands/mesh1.js`, `thenarOutOfThumb`; `THENAR_LEAN` is unchanged): 22 hands
+  move, by 0.04 to 2.51 mm, and none of the tests' sweep or of the presets 0 to 72 months. Level 2's thumb inside the
+  finger mass on HP12 with 20 mm at 72 months (3.15 and 3.51 mm, hidden) is recorded as a limit in the README; #222's
+  fix cleared #221's level-3 rows. A test builds five of #221's rows.
 - Blocking studio, hands (#185): the levels sheet of `tools/hand_sheets.mjs` read levels 2 and 3's jump from level 0
   on level 0's wrist connector: "box 26.6 mm" in every pose, the connector's depth below the pivot, where levels 2 and
   3 draw nothing. The sheet now prints the test's measure (what is drawn above the wrist plane, without the connector;

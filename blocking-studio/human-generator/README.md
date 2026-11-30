@@ -520,6 +520,14 @@ shorter, thicker fingers, eased to the adult's by 14 years), and age is not frai
   with the hand (a proposal, `FOLDED_OVERLAP_MAX`), and said: `hand-folded-overlap`, with the depth in `used`.
   Measured on 2026-11-29: 1.24 mm on the newborn (x0.921 of the fold) and 0.31 mm at 12 months (x0.934), on the
   reference hand's scale. The 24 poses on the tests' four bodies need none of it. The operator's decision on #151.
+- **Level 2's thumb inside the finger mass on a large tripod object.** A grip radius is absolute, so 20 mm is a large
+  object for a child's hand. On HP12 (the tripod) at 72 months with `grip_radius_m` 0.02, level 2 folds the finger
+  mass's end edge back over the thumb, and the whole thumb tetrahedron, its far end too, is inside the finger mass. So
+  the check of the drawn shells reads `hand-collision` `L2_Thumb+L2_Main`: 3.15 mm on the male preset, 3.51 mm on the
+  female (measured on 2026-11-29, `generate(presetDNA(...))`, no controls). Nothing of the thumb shows, and level 0 is
+  clear. Pushing the thumb's far end out of the finger mass would clear it, but it draws the thumb 14 to 16 mm longer:
+  the maintainer chose to leave it as a limit (#221). Of the 1920 hands of #221's sweep (0 to 72 months, 20 mm, no
+  controls and control set 0, 24 poses, levels 1 to 3), these two are the only drawn overlap left at level 2.
 - **The cost**, as the CPU test of `tests/test_generator.mjs` prints it (100 characters of the adult grid; `node
   --expose-gc --test --test-name-pattern="performance" tests/test_generator.mjs`), in ms a character:
 
