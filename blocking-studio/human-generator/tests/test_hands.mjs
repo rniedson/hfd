@@ -429,6 +429,27 @@ test('the whole hand\'s controls at their ends on a 6-month baby: no drawn overl
   t.diagnostic(`${n} hands of the 6-month body with control set 0: no 'hand-collision'`);
 });
 
+// A body between 2 and 4 years (issue #222). The four bodies of the sweep skip from the newborn to the child of 6. On
+// the presets of 24 to 54 months, level 3 drew HP06's thumb 3.2 to 4.0 mm into the mitten (L3_Thumb+L3_Main, both
+// sexes, no controls, the pose's own grip): level 2's thumb base, which level 3 draws too, stood out of the thinner
+// mitten. Level 3 narrows the base until it is inside (hands/mesh3.js, BASE); here the 24 poses at levels 1 to 3 on
+// the 36-month presets, and each level-3 base corner inside the mitten.
+test('a body of 3 years: no drawn overlap at levels 1 to 3, 24 poses, and level 3\'s thumb base inside the mitten (#222)', (t) => {
+  let n = 0, narrowed = 0;
+  for (const sex of ['male', 'female']) {
+    const body = bodyOf(presetDNA({ sex, age_months: 36 }));
+    for (const pose of POSES) for (const C of CONFIGS.filter((c) => c.level > 0)) {
+      const h = build({ pose, side: 'right', level: C.level, mode: C.mode, variant: C.variant, body }); n++;
+      assert.deepEqual(h.corrections.filter((k) => k.rule === 'hand-collision').map((k) => k.detail), [], `${sex} 36 months, level ${C.key} ${pose}`);
+      if (C.level !== 3) continue;
+      const S = shells(h, h.positions), main = S.find((x) => x.name === 'L3_Main'), thumb = S.find((x) => x.name === 'L3_Thumb');
+      for (let i = 0; i < 3; i++) assert.ok(winding(thumb.V[i], main.V, main.T) > 0.5, `${sex} 36 months ${pose}: level 3's thumb base corner ${i} outside the mitten`);
+      if (h.diagnostics.some((x) => /thumb's base narrowed/.test(x))) narrowed++;
+    }
+  }
+  t.diagnostic(`${n} hands of the 36-month presets: no 'hand-collision'; level 3's thumb base narrowed on ${narrowed}`);
+});
+
 // ---------------------------------------------------------------- collisions
 
 // The thumb's contacts: the poses whose contact puts the thumb against a finger or the palm. The library's solver

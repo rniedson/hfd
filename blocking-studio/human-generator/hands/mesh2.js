@@ -52,12 +52,14 @@ export function fingerEnds(skel, d) {
   };
 }
 
-// The thumb tetrahedron's four points, its base first and its far end last (level 3 draws the same thumb).
-export function thumbPoints(skel, d) {
+// The thumb tetrahedron's four points, its base first and its far end last (level 3 draws the same thumb, its base
+// narrowed by `size` about its centre where the mitten is too thin for it: mesh3.js).
+export function thumbPoints(skel, d, size = 1) {
   const t = chain(skel, 'thumb'), g = d.thumb.segs;
   const far = farEnd([t.J[1], t.J[2], t.J[3]], t.J[0], d.L), u = vec.nrm(vec.sub(far, t.J[0]));
   const b = [(1 - SHAPE.thumbIn) * t.J[0][0], t.J[0][1], (1 - SHAPE.thumbIn) * t.J[0][2]];   // the CMC moved in toward the palm's mid-plane
-  return [...triRing(b, ringFrame(t.ax[0].x, u), SHAPE.thumbBase * K0 * g[0].hw0, SHAPE.thumbBase * K0 * g[0].ht0), far];
+  const k = size * SHAPE.thumbBase * K0;
+  return [...triRing(b, ringFrame(t.ax[0].x, u), k * g[0].hw0, k * g[0].ht0), far];
 }
 export const THUMB_SHELL = THUMB;
 

@@ -128,6 +128,13 @@ All notable changes to this project are listed here. The format follows
   joint's depth on the inside of a bend) went through the palm's front. It now stops where the line from the joint
   meets the palm (`hands/mesh1.js`, `padOutOfPalm`); no hand of the four test bodies moves. A test builds the 24 poses
   at every level on a 6-month body with those controls.
+- Blocking studio, hands (#222): level 3 drew HP06's thumb 3.2 to 4.0 mm into the mitten (a `hand-collision`
+  `L3_Thumb+L3_Main`) on the presets of 24 to 54 months, both sexes, with no controls and the pose's own grip. Level 3
+  draws level 2's thumb, whose base is hidden in level 2's main volume but stood out of the thinner mitten. The base is
+  now narrowed about its centre, only as far as it must, until it is inside the mitten (`hands/mesh3.js`,
+  `baseInMitten`; to 0.78 of level 2's at the narrowest, said in the diagnostics). Of 756 hands measured (the four test
+  bodies, the control sets, the presets 0 to 72 months), 15 move, all HP06 at 18 to 60 months; none of the test
+  bodies'. A test builds the 24 poses at levels 1 to 3 on the 36-month presets.
 - Blocking studio, hands (#185): the levels sheet of `tools/hand_sheets.mjs` read levels 2 and 3's jump from level 0
   on level 0's wrist connector: "box 26.6 mm" in every pose, the connector's depth below the pivot, where levels 2 and
   3 draw nothing. The sheet now prints the test's measure (what is drawn above the wrist plane, without the connector;
