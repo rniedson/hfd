@@ -663,8 +663,9 @@ function solveThumb(ctx, A, spec, obj, margin, diag, corr, label, seed = null) {
   const movers = spec.fingers ?? [];
   const touch = new Set((spec.touch ?? []).flatMap(digitBones));
   const x0 = [...THUMB_VARS.map((k) => A.thumb[k] ?? 0), ...movers.map(() => 1)];
+  // a finger the thumb meets curls to between x0.3 and x3 of its authored angles (x2.2 until #230: HP21's card)
   const lo = [...THUMB_VARS.map((k) => LIMITS.thumb[k][0]), ...movers.map(() => 0.3)];
-  const hi = [...THUMB_VARS.map((k) => LIMITS.thumb[k][1]), ...movers.map(() => 2.2)];
+  const hi = [...THUMB_VARS.map((k) => LIMITS.thumb[k][1]), ...movers.map(() => 3)];
   const step = [...THUMB_VARS.map(() => 8), ...movers.map(() => 0.08)];
   const bases = Object.fromEntries(movers.map((fn) => [fn, A[fn]]));
   const moving = new Set([1, 2, 3, ...movers.flatMap(digitBones)]);

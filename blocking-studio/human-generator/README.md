@@ -448,7 +448,10 @@ than HP01 is one too (`hands.<side>.pose`).
 
 What the body gives a hand: its length (wrist to middle fingertip, from the body's skeleton), the forearm's wrist ring,
 the age, the sex preset and the arms' fat. A child's hand is not an adult's scaled down (a broader, thicker palm and
-shorter, thicker fingers, eased to the adult's by 14 years), and age is not frailty: an old hand is not curled.
+shorter, thicker fingers, eased to the adult's by 14 years), and age is not frailty: an old hand is not curled. The
+wrist ring is the base of level 0's palm, but the thenar takes its height from a wrist no deeper than 1.08 times the
+reference ring's (21 mm, scaled to the hand: `SHAPE.palm.thenarRing`, a proposal), so a heavy forearm does not move
+where the thumb starts (#230).
 
 - **Every level is built for its own body.** The pose solver (`hands/rig.js`) runs on level 0's 16 convex pieces: it
   keeps the contacts, the joint limits, and the fingers out of each other and out of the palm (an exact
@@ -463,9 +466,9 @@ shorter, thicker fingers, eased to the adult's by 14 years), and age is not frai
   poses or to the mesh, run the tool again. `node tools/fit_hand_poses.mjs --check` says whether the file is what the
   tool would write (CI runs it).
 - **Neighbouring bodies get neighbouring thumbs.** A test holds the largest change of any thumb angle between two
-  neighbouring bodies under 9 degrees along the ages and 6 between adult neighbours, except two poses named with their
-  own bounds: HP21, whose contact the mesh cannot meet (32 and 9.3 degrees), and HP12 between adults (8.2; 8.9 along
-  the ages since its tripod is met, issue #53).
+  neighbouring bodies under 9 degrees along the ages and 6 between adult neighbours, except HP12 between adults, named
+  with its own bound (8.2; 8.9 along the ages since its tripod is met, issue #53). HP21 was named too (32 and 9.3
+  degrees) until #230; on the whole sweep it now changes by at most 8.97 along the ages and 3.52 between adults.
   The test samples the ages around the knots; `node tools/hand_continuity.mjs` prints the whole sweep (several
   minutes; `--poses HP12,HP21` limits it, `--no-seed` shows the search without the fit).
 - **Contacts the mesh cannot meet.** When a pose's contact (the thumb on a finger or on the palm, or the thumb's pad on
@@ -476,18 +479,15 @@ shorter, thicker fingers, eased to the adult's by 14 years), and age is not frai
   separation); the thumb on the palm (HP24) and on the phone's screen (HP19) is measured at 0.85 of its distal piece's
   pad (`PAD_POINT`), the part that meets them; the tripod's middle fingertip may be 6 mm farther from the pinch than
   the pencil's diameter (`TRIPOD_MIDDLE_SLACK`); every other contact is measured at the pad's 0.62 point or the
-  fingertips. On the four bodies of the test "a contact the mesh cannot meet is said ..." at level 0, 13 of the 96
-  hands still miss (2026-11-29, mm on the reference hand's scale; 31 before #53), for these reasons:
-  - HP21, the card: 7.6 to 13.0 on all four. The authored index (15/25/10) is nearly straight, and the solver curls a
-    finger the thumb meets to at most x2.2 of its authored angles: the card's edge on the index stays where the thumb
-    cannot reach (with collisions ignored and every thumb limit widened, still 7.6 to 10.1 off). A cap of x3 meets it
-    on three of the bodies (the newborn stays 9.9 off, its short, thick thumb against the index), but two heavy adult
-    builds next to each other (`M_H05_C09`, `M_H05_C10`) then land on thumbs 34 degrees apart: not taken until they
-    can be kept together. The cause, measured on 2026-11-30 (#209): the palm's base is the forearm's own wrist ring,
-    which grows with the build (20.7 mm wide on the adult knot's body, 28.3 on `M_H05_C10`), so a heavier forearm
-    moves where the thumb starts. Swapping the two bodies' rings swaps their thumbs, and their fat alone moves the
-    thumb by under a degree. No search over the thumb alone kept these builds within the bound; the maintainer kept
-    this as a limit, and how far the ring should shape the palm is issue #230.
+  fingertips. On the four bodies of the test "a contact the mesh cannot meet is said ..." at level 0, 10 of the 96
+  hands still miss (2026-11-30, mm on the reference hand's scale; 13 before #230, 31 before #53), for these reasons:
+  - HP21, the card: 9.9 on the newborn; the other three meet it. The authored index (15/25/10) is nearly straight, and
+    the solver curls a finger the thumb meets to at most x3 of its authored angles (x2.2 until #230, when HP21 missed
+    on all four by 7.6 to 13.0). The newborn's short, thick thumb stays against the index. Along the ages the children
+    under about 4.5 years miss too (2026-11-30, level 2: 9.9 at birth, 2.1 at 51 months); every adult of the four
+    adult lines meets it. The cap of x3 waited for #230: a thenar that followed the forearm's wrist ring, which grows
+    with the build (20.7 mm deep on the adult knot's body, 28.3 on `M_H05_C10`), put two heavy builds next to each
+    other (`M_H05_C09`, `M_H05_C10`) on thumbs 34 degrees apart (#209).
   - HP04, the fist: 3.3 on the reference hand and 2.3 on the woman. The folded fingers rest on the palm, and there the
     thumb's pad reaches the marked point on the index and middle fingers only 2.0 to 2.3 mm into the middle finger,
     past the 2.0 mm allowed. Opening the two fingers by 1 to 5% meets it but lifts their tips about 2 mm off the palm:

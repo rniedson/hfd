@@ -295,6 +295,14 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
+- Blocking studio, hands (#230): level 0's palm takes its thenar's height from a wrist no deeper than 1.08 times the
+  reference ring's, scaled to the hand, instead of from the forearm's wrist ring, which grows with the build; it rises
+  back toward the forearm's ring only as far as the palm needs to stay convex and to hold the wrist collar. With that,
+  HP21's curl cap of x3 is taken: the card is met on the reference hand, the child of 6 and the adult woman (the
+  newborn stays 9.9 mm off, and children under about 4.5 years still miss), and `M_H05_C09` -> `M_H05_C10` changes by
+  0.98 degrees instead of 33.7 with the cap (9.3 before it). HP21 is no longer named with its own continuity bounds.
+  `hands/fit.js` changes for HP21 only. Only bodies whose forearm ring is deeper than that change: none of the tests'
+  four bodies, the fit's knots or the age line; the heavy and short adults.
 - Blocking studio, hands (#209): HP21's curl cap of x3 stays out, the maintainer's decision of 2026-11-30, and the
   README's limit now says why. Its jump between neighbouring heavy builds comes from the forearm's wrist ring, which
   the palm's base takes and which grows with the build, not from the fat: swapping two bodies' rings swaps their

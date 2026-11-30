@@ -22,7 +22,7 @@
 // Mode A: the mesh in the bind pose (hand space, every finger bone unrotated), the 16 bones and their rest rotations.
 // Mode B (level 0): the same mesh posed and baked onto the hand bone.
 
-import { vec, quat, LIMITS, FINGERS, DIGITS, DIGIT_BONES, BONE_NAMES, planesOf, sdPlanes, convexExcess, wristRingPoints, fk, lruCache, CACHE_BOUNDS } from './rig.js';
+import { vec, quat, LIMITS, FINGERS, DIGITS, DIGIT_BONES, BONE_NAMES, planesOf, sdPlanes, convexExcess, wristRingPoints, REF_RING, fk, lruCache, CACHE_BOUNDS } from './rig.js';
 
 const { add, sub, scl, dot, cross, len, nrm, lerp } = vec;
 const Q = quat;
@@ -75,6 +75,7 @@ export const SHAPE = {
     backX: 0.45, backRidge: 0.006,            // the back's mid vertices across (fraction of the half-width), out (of L): the central ridge
     knuckleRidge: 0.004,                      // the back of the index / middle and ring / little knuckles out (of L)
     pad: 0.020,                               // the palm's pads in front of the knuckles (of L): the palm thicker than the fingers
+    thenarRing: 1.08,                         // the thenar's deepest wrist (of REF_RING.w, scaled to the hand; #230)
   },
 };
 
@@ -140,8 +141,16 @@ function digitPieces(d) {
 // ----------------------------------------------------------------------------------------------------- the palm
 // The palm's 22 vertices for the fitted numbers p = { y: the knuckle roof's four heights (radial corner, index / middle,
 // ring / little, ulnar corner), zF, zB (the palm and back faces at the knuckles), xR, xU (the knuckle corners across),
-// th (the thenar raised for the thumb) }. Ring W is the given wrist ring itself; ring M lies on or outside the straight
-// line from the wrist to the knuckles (bulges only ever go outward), which keeps the solid convex for any ring and size.
+// th (the thenar raised for the thumb), t (see thenarDepth) }. Ring W is the given wrist ring itself; ring M lies on or
+// outside the straight line from the wrist to the knuckles (bulges only ever go outward), which keeps the solid convex
+// for any ring and size.
+//
+// The thenar and the palm's radial corner (M's first two vertices) take their height from a wrist no deeper than
+// thenarDepth: the forearm's ring grows with the build (w 20.7 mm on the adult knot's body, 28.3 on M_H05_C10), and a
+// thenar that followed it moved the thumb by about 8.6 degrees a millimetre of ring, so that neighbouring heavy builds
+// landed on thumbs 34 degrees apart on HP21 (issue #230). Where the forearm's ring is deeper, p.t (0 to 1) takes their
+// height back toward the forearm's as far as palmSolid needs. The rest of the palm follows the forearm's ring.
+export const thenarDepth = (d) => Math.min(d.ring.w, SHAPE.palm.thenarRing * REF_RING.w * d.s);
 function palmVerts(d, p) {
   const S = SHAPE.palm, w = d.ring.w, F = d.fingers, L = d.L, B = (p.lam ?? 1) * L;   // B: the thenar's and hypothenar's scale
   const W = wristRingPoints(d.ring);
@@ -169,6 +178,11 @@ function palmVerts(d, p) {
     [S.backX * xs[0], yb, zRidge],                                                   // back, radial of the ridge
     [xr, yr, back(-w, p.zB, yr, ys[0]) - c],                                         // back radial corner
   ];
+  const wt = thenarDepth(d), k = 1 - (p.t ?? 0);
+  if (wt < w && k > 0) {
+    M[0][2] += k * (front(0.5 * wt, yr, ys[0]) - front(0.5 * w, yr, ys[0]));
+    M[1][2] += k * (front(wt, yt, ys[1]) - front(w, yt, ys[1]));
+  }
   return [...W, ...M, ...K, ...KB];
 }
 
@@ -194,10 +208,34 @@ function convexify(V) {
 }
 // The palm's vertices for the fitted numbers: the design's bulges if the solid is convex with them (after convexify),
 // else the bulges scaled down in steps until it is (the scale is reported in the fit).
-function palmSolid(d, p) {
+// A thenar lowered to thenarDepth (p.t not fitted yet) rises back toward the forearm's ring only as far as the solid
+// needs to be convex with the design's bulges and to hold the collar's upper ring (collarUpper) where the forearm's
+// own thenar holds it, but for the vertices the maintainer accepted standing out on broad builds (#165: 2, 4 and 5, the
+// palm-side ulnar corner and the back edge): the least such t, by bisection to 1/4096. Where even t = 1 is not convex,
+// the bulges are scaled down as before, at t = 1.
+const COLLAR_HELD = [0, 1, 3];
+function palmSolid(d, p, collar = null) {
+  if (p.t === undefined && thenarDepth(d) < d.ring.w) {
+    const up = collar ?? collarUpper(d);
+    const at = (t) => { const V = palmVerts(d, { ...p, lam: 1, t }); return { V, t, convex: convexify(V) <= 1e-10 }; };
+    const holds = (x, pts) => { const pl = planesOf(x.V, PALM_TRIS); return pts.every((v) => sdPlanes(pl, v) <= 0); };
+    let best = at(0);
+    if (best.convex && holds(best, up.reach)) return { V: best.V, lam: 1, t: 0 };
+    const top = at(1), topPlanes = planesOf(top.V, PALM_TRIS);
+    const held = COLLAR_HELD.map((k) => up.exact()[k]).filter((v) => sdPlanes(topPlanes, v) <= 0);
+    const ok = (x) => x.convex && holds(x, held);
+    if (ok(best)) return { V: best.V, lam: 1, t: 0 };
+    if (top.convex) {
+      let lo = 0;
+      best = top;
+      for (let i = 0; i < 12; i++) { const x = at((lo + best.t) / 2); if (ok(x)) best = x; else lo = x.t; }
+      return { V: best.V, lam: 1, t: best.t };
+    }
+    p = { ...p, t: 1 };
+  }
   for (let lam = p.lam ?? 1; ; lam = Math.max(0, lam - 0.1)) {
     const V = palmVerts(d, { ...p, lam });
-    if (convexify(V) <= 1e-10 || lam === 0) return { V, lam };
+    if (convexify(V) <= 1e-10 || lam === 0) return { V, lam, t: p.t };
   }
 }
 
@@ -240,6 +278,7 @@ function restCMC(d, a) {   // Thumb_01's rest rotation alone (the same mapping a
 // the thumb's metacarpal cap is inside at every CMC angle. A last check pushes out whatever face a sample still crosses.
 function fitPalm(d, bones, starts) {
   const m = d.m, F = d.fingers, step = 0.0002 * d.s;
+  const collar = thenarDepth(d) < d.ring.w ? collarUpper(d) : null;   // what a lowered thenar must hold
   const { fingerPts, thumbPts } = palmSamples(d, bones, starts);
   const all = FINGERS.flatMap((f) => fingerPts[f]);
   const p = { y: [-Infinity, -Infinity, -Infinity, -Infinity], zF: d.zf + d.eZ + SHAPE.palm.pad * d.L, zB: d.zBack, xR: -Infinity, xU: Infinity, th: 0 };
@@ -266,7 +305,7 @@ function fitPalm(d, bones, starts) {
   }
   const worst = (pts, v) => { const pl = planesOf(v, PALM_TRIS); let w = -Infinity, wp = null; for (const q of pts) { const s = sdPlanes(pl, q); if (s > w) { w = s; wp = q; } } return { w, wp, pl }; };
   let thSteps = 0;
-  for (; thSteps < 250 && worst(thumbPts, palmSolid(d, p).V).w > -m; thSteps++) p.th += step;
+  for (; thSteps < 250 && worst(thumbPts, palmSolid(d, p, collar).V).w > -m; thSteps++) p.th += step;
   // the last check: anything still outside pushes the face it crosses outward. The samples and the planes are read
   // from flat arrays (the same arithmetic as dot(n, q) - d, in the same order); the pass that finds nothing outside
   // also gives the fingers' clearance.
@@ -274,7 +313,7 @@ function fitPalm(d, bones, starts) {
   all.forEach((q, i) => { allF[3 * i] = q[0]; allF[3 * i + 1] = q[1]; allF[3 * i + 2] = q[2]; });
   let pushes = 0, fingerWorst = null;
   for (; pushes < 200; pushes++) {
-    const v = palmSolid(d, p).V, pl = planesOf(v, PALM_TRIS), need = new Set();
+    const v = palmSolid(d, p, collar).V, pl = planesOf(v, PALM_TRIS), need = new Set();
     const A = new Float64Array(4 * pl.length);
     pl.forEach((P, k) => { A[4 * k] = P.n[0]; A[4 * k + 1] = P.n[1]; A[4 * k + 2] = P.n[2]; A[4 * k + 3] = P.d; });
     let passWorst = -Infinity;
@@ -293,8 +332,9 @@ function fitPalm(d, bones, starts) {
       else if (k === 'xR') p.xR += step; else if (k === 'xU') p.xU -= step; else if (k === 'zF') p.zF += step; else p.zB -= step;
     }
   }
-  const sol = palmSolid(d, p), v = sol.V;
+  const sol = palmSolid(d, p, collar), v = sol.V;
   p.lam = sol.lam;
+  if (sol.t !== undefined) p.t = sol.t;
   return { p, rounds, thSteps, pushes, fingerClearance: -(fingerWorst ?? worst(all, v).w), thumbClearance: -worst(thumbPts, v).w };
 }
 
@@ -342,10 +382,21 @@ function worstOutside(planes, F) {
   }
   return { worst, at };
 }
+// the collar's middle ring: the wrist ring scaled out, at the pivot's height
+function collarMid(d) {
+  const C = SHAPE.connector, pad = C.pad * d.s;
+  return wristRingPoints(d.ring).map((v) => { const r = Math.hypot(v[0], v[2]); return [v[0] * C.scale + pad * v[0] / r, 0, v[2] * C.scale + pad * v[2] / r]; });
+}
+// The collar's upper ring as palmSolid reads it: `exact()` fits the connector (connectorPiece, the costly part, once),
+// and `reach` is the held vertices' widest place (the upper scale at 1) with the pivot's axis at that height. A palm
+// that holds `reach` holds those vertices at any scale, so the connector is fitted only when it does not.
+function collarUpper(d) {
+  const mid = collarMid(d), c1 = connectorSweep(d).c1;
+  let exact = null;
+  return { reach: [...COLLAR_HELD.map((k) => [mid[k][0], c1, mid[k][2]]), [0, c1, 0]], exact: () => (exact ??= connectorPiece(d).verts.slice(12)) };
+}
 function connectorPiece(d) {
-  const C = SHAPE.connector, pad = C.pad * d.s, m = d.m;
-  const base = wristRingPoints(d.ring);
-  const mid = base.map((v) => { const r = Math.hypot(v[0], v[2]); return [v[0] * C.scale + pad * v[0] / r, 0, v[2] * C.scale + pad * v[2] / r]; });
+  const m = d.m, mid = collarMid(d);
   const { sweep, at, c0, c1 } = connectorSweep(d);
   const ringAt = (y, k) => mid.map((v) => [v[0] * k, y, v[2] * k]);
   const verts = (k0, k1) => [...ringAt(-c0, k0), ...mid, ...ringAt(c1, k1)];
