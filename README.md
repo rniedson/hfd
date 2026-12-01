@@ -138,3 +138,5 @@ operator. Results and the full list: [docs/quality.md](docs/quality.md).
 Code and skill text: [MIT](LICENSE), © 2026 Robson Niedson. The illustrated manual and the emblem:
 [CC BY-SA 4.0](docs/manual/LICENSE-DOCS.md). The demo, the reference images and the mannequins have the license
 recorded in their own folders. Higgsfield, Kling, Seedance, Veo and other names are trademarks of their owners.
+The local upscaling under way uses programs the operator installs separately, none bundled here: their licences and
+how to install them are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
