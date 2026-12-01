@@ -7,6 +7,17 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- `hfd.py upscale-page` (#64): the review page's section for an upscaled take, one HTML file written from the
+  reports of `upscale`, `compare` and `budget --routes`, with links relative to the page. It shows:
+  - the original and upscaled videos and the comparison sheets;
+  - the source and delivery sizes, the backend and model, and the processing time;
+  - the checks, and the errors and limitations (a failed upscale shows its error and the fallback "offered, not run");
+  - the estimated saving from the quotes and the actual one only from `--spent`, the credits the operator confirms,
+    kept apart;
+  - the verdict and the approval, `pending` until given, with a verdict refused without the sheets.
+
+  It escapes every text, and rewrites only a page it wrote itself. `references/preproduction.md` (Review page),
+  `references/workflow.md` §8 and `SKILL.md` say when to make it.
 - `hfd.py compare` (#63): the sheets to judge an upscaled take by looking. It writes the original and each candidate
   (the AI take, a Lanczos version, a native take) side by side at the start, middle and end frames. It adds 1:1
   crops of the regions given with `--crop` (the centre by default) and a flicker sheet of two consecutive frames.

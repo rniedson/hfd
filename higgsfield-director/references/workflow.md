@@ -192,7 +192,8 @@ and a quote prices one take.
   apart. The local time is priced only from a measurement on this machine: the `seconds_per_frame` of an
   `hfd.py upscale` report, written as `local_seconds_per_frame`. Without one, the time shows as not measured.
 - **After it runs.** Make the sheets with `hfd.py compare` and look at them as `references/quality.md` says ("An
-  upscaled take") before delivering it.
+  upscaled take") before delivering it. Record it on the review page with `hfd.py upscale-page`
+  (`references/preproduction.md`, "Review page").
 - **When it fails.** The original stays as it was and the report gives the Lanczos command as a fallback, named as
   conventional scaling.
 

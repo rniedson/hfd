@@ -38,6 +38,19 @@ folder can be moved as a whole.
   next version. Keep earlier versions available to compare, without silently replacing images.
 - Keep confirmed data apart from plans: do not attribute credits, a model, an approval or a quality to a generation
   that did not happen. If only the local helper was tested, show the test files and say that they are synthetic.
+- **An upscaled take** (`hfd.py upscale`, `references/workflow.md` §8) gets its own section, written by a command
+  and linked from the page:
+  - **Make it.** Save the reports (`hfd.py upscale ... > upscale.json`, `hfd.py compare ... > compare.json`, and
+    `hfd.py budget --routes ... > routes.json` when the routes were compared), then run `hfd.py upscale-page
+    upscale.json --out upscale-T01.html --compare compare.json --routes routes.json --route "<route>"`.
+  - **What it shows.** The original and the upscaled video, the comparison sheets with their column order, the source
+    and delivery sizes, the backend and model, the processing time, the checks, and the errors and limitations.
+  - **The saving.** The estimated one comes from the quotes. The actual one appears only with `--spent`: the
+    credits the operator confirms were charged.
+  - **Verdict and approval.** Both stay `pending` until someone looked: `--verdict accepted|rejected` (after
+    `references/quality.md`, "An upscaled take"), `--approval approved|refused` (the operator's own word), `--notes`
+    for what was seen.
+  - **Updating it.** Run the command again; it rewrites only a page it wrote itself.
 - Update the page before handing each round to the operator and give the link to the file. Use the visual
   comparison format of earlier versions: images side by side, cost and notes per frame; adapt the layout to the
   work.
