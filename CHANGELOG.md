@@ -7,6 +7,13 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- `hfd.py compare` (#63): the sheets to judge an upscaled take by looking. It writes the original and each candidate
+  (the AI take, a Lanczos version, a native take) side by side at the start, middle and end frames. It adds 1:1
+  crops of the regions given with `--crop` (the centre by default) and a flicker sheet of two consecutive frames.
+  The original is enlarged by nearest neighbour, so its pixels show. Beside the sheets go `upscale`'s checks against
+  the original and two numbers, SSIM and a frame-difference PSNR, flagged as favouring Lanczos. `verdict` stays
+  `null`. `references/quality.md` ("An upscaled take") says how to make the sheets, what is a critical or a minor
+  defect region by region, and when to reject the enhanced take and keep the original.
 - `hfd.py budget --routes` (#62): the routes to the delivery resolution side by side. They are native, low
   resolution plus the AI upscaler here, plus Lanczos, and plus Higgsfield's paid upscaler. Each shows its credits
   from the connector's quotes and what it saves against native, with the local time apart. A missing quote is

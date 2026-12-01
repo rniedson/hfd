@@ -51,7 +51,8 @@ higgsfield-director/            the skill: install THIS folder
     quality.md                  pre-spend checklist, diagnostics, frames, scoring
     modes.md                    first use; follow, price and ceiling modes
     calibration.md              blind test with and without the skill, only on request
-  scripts/hfd.py                validate, compile, budget, export, optics, score, models, crop, upscale, blind, result
+  scripts/hfd.py                validate, compile, budget, export, optics, score, models, crop,
+                                upscale, compare, blind, result
   scripts/connector.py          the day's quotes with no model, on the operator's own sign-in
   scripts/calibrate_claude_code.sh  runs both calibration conditions in Claude Code
   data/models.json              dated snapshot of the connector catalog (122 models)

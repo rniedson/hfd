@@ -24,6 +24,7 @@ flowchart LR
 | `validate PROJECT` | structure, camera text, dialogue length, timeline, continuity, the 180° axis, model limits |
 | `compile PROJECT [--text]` | one prompt per shot, joined only from the fields filled in, plus connector-ready `parameters` |
 | `budget [PROJECT] [--reserve N]` | total credits from real quotes, attempts and a reserve (20% unless given); refuses to guess a price |
+| `compare ORIGINAL CANDIDATE... --out DIR [--crop name:x0,y0,x1,y1]` | the sheets to judge an upscaled take by looking: start, middle and end frames side by side, 1:1 crops, a flicker pair; `upscale`'s checks and two numbers beside them; `verdict` stays empty |
 | `budget --routes ROUTES` | the routes to the delivery resolution side by side (native, upscaled here by AI or Lanczos, Higgsfield's paid upscaler): credits from quotes, what each saves against native, and local time apart, from a measured `seconds_per_frame` only |
 | `export PROJECT DIR` | `script.md`, `shots.csv`, and `subtitles.srt` when a shot has dialogue |
 | `optics F D N` | field of view, frame width, depth of field, hyperfocal distance |

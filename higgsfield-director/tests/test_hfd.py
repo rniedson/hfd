@@ -1950,5 +1950,60 @@ class Upscale(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["take.mp4", "upscaler"])
 
 
+class Compare(unittest.TestCase):
+    """hfd.py compare (#63): the sheets to judge an upscaled take by looking, with the checks and two numbers beside."""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir, True)
+
+    def test_the_frames_a_review_looks_at(self):
+        self.assertEqual(hfd.review_frames(24, "24"), {"start": 5, "middle": 12, "next": 13, "end": 18})
+        self.assertEqual(hfd.review_frames(2, "24"), {"start": 0, "middle": 0, "next": 1, "end": 1})
+        with self.assertRaises(hfd.Error):
+            hfd.review_frames(1, "24")
+
+    def test_what_it_refuses(self):
+        a, b = self.dir / "a.mp4", self.dir / "b.mp4"
+        a.write_bytes(b"x")
+        b.write_bytes(b"y")
+        busy = self.dir / "busy"
+        busy.mkdir()
+        (busy / "old.png").write_bytes(b"z")
+        for args, words in (([a, a], "twice"), ([a, b, "--crop", "face:0.5,0,0.2,1"], "--crop"),
+                            ([a, self.dir / "none.mp4"], "is not a file")):
+            code, _, err = _cli("compare", *args, "--out", self.dir / "sheets")
+            if HAS_FFMPEG:
+                self.assertEqual(code, 2, err)
+                self.assertIn(words, err)
+        if HAS_FFMPEG:
+            code, _, err = _cli("compare", a, b, "--out", busy)
+            self.assertIn("not an empty folder", err)
+        self.assertEqual([p.name for p in busy.iterdir()], ["old.png"])
+
+    @unittest.skipUnless(HAS_FFMPEG, "needs ffmpeg and ffprobe")
+    def test_the_sheets_the_checks_and_no_verdict(self):
+        take, big = self.dir / "take.mp4", self.dir / "big.mp4"
+        _clip(take, size="320x180", rate=24)
+        self.assertEqual(hfd.upscale(take, big, "720p", backend="lanczos")["status"], "ok")
+        sheets = self.dir / "sheets"
+        code, out, err = _cli("compare", take, big, "--out", sheets, "--crop", "corner:0,0,0.5,0.5")
+        r = json.loads(out)
+        self.assertEqual(code, 0, err)
+        self.assertIsNone(r["verdict"])
+        self.assertIn("no score", r["next"])
+        self.assertEqual(r["frames"], {"start": 5, "middle": 12, "next": 13, "end": 18})
+        names = sorted(Path(x["file"]).name for x in r["sheets"])
+        self.assertEqual(names, ["end-corner.png", "end-frame18.png", "flicker-corner.png", "middle-corner.png",
+                                 "middle-frame12.png", "start-corner.png", "start-frame5.png"])
+        self.assertEqual(sorted(p.name for p in sheets.iterdir()), names)   # the frames folder is gone
+        self.assertTrue(all(x["columns"] == ["original", "big"] for x in r["sheets"]))
+        info = hfd.probe_media(sheets / "flicker-corner.png", shutil.which("ffprobe"))
+        self.assertEqual((info["width"], info["height"]), (2 * (640 + 8), 2 * (360 + 8)))   # 1:1, two frames high
+        self.assertTrue(all(c["ok"] for c in r["checks"]["big"]), r["checks"])
+        self.assertGreater(r["metrics"]["big"]["ssim_vs_original"], 0.5)
+        self.assertIn("favour the Lanczos", r["metrics_note"])
+
+
 if __name__ == "__main__":
     unittest.main()

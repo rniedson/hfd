@@ -127,15 +127,54 @@ Without the ability to see images, ask the operator for a description and say th
 
 `hfd.py upscale` checks the numbers: size, frames, rate, duration, audio and its offset. Whether the picture is better
 is a look, never a score from a file nobody saw.
-- **Frames to compare.** Take the start, middle and end frames of the original, of the upscaled take and of a Lanczos
-  version (`--backend lanczos`), and put them side by side at the same crop: faces, hands, the product, text and
-  logos, the grain.
-- **Flicker.** Look at two consecutive frames: frame-by-frame AI can flicker.
-- **What a measurement on synthetic clips found (#59, 2026-11-28).** The AI made small text and fine lines sharper
-  than Lanczos, erased intentional grain and smoothed dark gradients. `realesrgan-x4plus` drew a light halo around
-  letters.
-- **When to reject the upscale.** If a face, a logo or the grain matters and the upscale changed it, deliver the
-  Lanczos version or generate at the delivery resolution, and say why.
+
+**1. Make the sheets.** Make a Lanczos version too (`hfd.py upscale take.mp4 --out take-lanczos.mp4 --backend
+lanczos`), then:
+
+```bash
+python3 <skill>/scripts/hfd.py compare take.mp4 take-ai.mp4 take-lanczos.mp4 --out review/ \
+  --crop face:0.40,0.10,0.60,0.45 --crop logo:0.70,0.80,0.95,0.95
+```
+
+- Add a take generated at the delivery resolution, when there is one, as one more candidate.
+- The `--crop` boxes are fractions of the frame, noted by looking at a whole frame first; with none, the centre.
+- The columns are always the original, then the candidates in the order given (`columns` in the report).
+- The original is enlarged by nearest neighbour, so its own pixels show.
+
+What `compare` writes into the folder:
+- the whole start, middle and end frames;
+- each crop at 1:1 at those three moments;
+- a flicker sheet: the first crop on the middle frame, with the next frame below it.
+
+The report also carries:
+- `upscale`'s checks against the original;
+- two numbers: SSIM against the original scaled up, and a PSNR of the frame-to-frame differences (higher is steadier).
+  Both favour Lanczos (#59), so they are read beside the sheets, never instead;
+- `verdict: null`: the verdict is written by whoever looked.
+
+**2. Look, region by region**, the candidate against the original and against Lanczos:
+
+| What | A critical defect (reject) | A minor one (say it, deliver) |
+|---|---|---|
+| Faces and hands | another face, eyes or teeth changed, fingers added or merged | skin smoother than the original |
+| Product, text, logos | a letter, number or logo shape changed or invented | edges sharper or slightly heavier |
+| Grain and texture | grain the operator wants is gone | grain a little finer |
+| Colour and light | a shift in colour or contrast | – |
+| Flicker | detail that changes between two frames where the original is still | – |
+| Timing and audio | any check of the report that failed | – |
+
+**What a measurement on synthetic clips found** (#59, 2026-11-28):
+- The AI made small text and fine lines sharper than Lanczos.
+- It erased intentional grain and smoothed dark gradients.
+- `realesrgan-x4plus` drew a light halo around letters.
+
+**3. Decide and say why.**
+- **A critical defect:** reject the enhanced take. Deliver the Lanczos version, named as conventional scaling, or
+  plan the delivery resolution natively, and keep the original as it is.
+- **When the AI step failed:** `upscale` already left the original untouched and gave the Lanczos command. Run it only
+  when the operator agrees to conventional scaling.
+- **What stays off:** face enhancement, frame interpolation and creative transforms. `upscale` has none; add one only
+  when the operator asks for it.
 
 ## Score with evidence
 

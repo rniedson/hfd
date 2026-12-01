@@ -25,6 +25,7 @@ Subcommands:
   crop      <sheet.png> <folder> name:x0,y0,x1,y1 [...]   ffmpeg commands that crop the sketch sheet
   upscale   <take.mp4> --out <new.mp4> [--target 1080p] [--backend auto|realesrgan|lanczos] [--dry-run] [--force]
             an approved take enlarged locally to the delivery size, checked against the source; no credits
+  compare   <original> <candidate> [...] --out <folder> [--crop name:x0,y0,x1,y1]   sheets to judge an upscale by
 
 --snapshot file.json (in validate, compile, export and models) uses another models snapshot instead of
 data/models.json. No command writes inside the skill folder unless the path is given. `preferences` uses
@@ -2095,6 +2096,137 @@ def upscale(src, out, target="1080p", backend="auto", backend_path=None, model=R
     return {"status": "ok", **report}
 
 
+def review_frames(frames, rate):
+    """The frame numbers a review looks at: start, middle and end (0.2 s in from each edge, as references/quality.md
+    takes them), and the middle frame's next one, for flicker."""
+    if not isinstance(frames, int) or frames < 2:
+        raise Error("a take needs at least 2 frames to be compared")
+    edge = max(0, min(frames // 4, round(0.2 * float(fractions.Fraction(rate or "24")))))
+    middle = frames // 2 if frames // 2 + 1 < frames else frames - 2
+    return {"start": edge, "middle": middle, "next": middle + 1, "end": frames - 1 - edge}
+
+
+def _metric(ffmpeg, cand, orig, w, h, kind):
+    """SSIM of a candidate against the original scaled up (Lanczos), or the PSNR of their frame-to-frame differences
+    (higher is steadier). Numbers to read beside the sheets, never a verdict."""
+    ref = f"[1]scale={w}:{h}:flags=lanczos,setsar=1,format=rgb24"
+    cnd = "[0]setsar=1,format=rgb24"
+    if kind == "ssim":
+        graph, pat = f"{cnd}[c];{ref}[r];[c][r]ssim", r"All:([0-9.]+)"
+    else:
+        graph, pat = f"{cnd},tblend=all_mode=difference[c];{ref},tblend=all_mode=difference[r];[c][r]psnr", \
+            r"average:([0-9.]+|inf)"
+    code, _, err = _cmd([ffmpeg, "-hide_banner", "-nostdin", "-i", str(cand), "-i", str(orig), "-lavfi", graph,
+                         "-f", "null", "-"])
+    m = re.search(pat, err)
+    return (None if m.group(1) == "inf" else round(float(m.group(1)), 4)) if code == 0 and m else None
+
+
+def compare(original, candidates, out, crops=()):
+    """The sheets to judge an enhanced take by looking (#63): the original and each candidate side by side at the
+    start, middle and end, 1:1 crops of the regions that matter, and two consecutive frames for flicker. With them,
+    the checks of `upscale` against the original and two numbers. The verdict is left to the person who looks."""
+    tools = upscale_tools()
+    if tools["missing"]:
+        raise Error(f"{' and '.join(tools['missing'])} not found: install FFmpeg; hfd.py installs nothing")
+    original = Path(original).expanduser()
+    files = [Path(c).expanduser() for c in candidates]
+    if not files:
+        raise Error("give at least one candidate after the original (the upscaled take, the Lanczos version...)")
+    for f in [original] + files:
+        if not f.is_file():
+            raise Error(f"{f} is not a file")
+    if len({f.resolve() for f in [original] + files}) != len(files) + 1:
+        raise Error("the same file is given twice")
+    out = Path(out).expanduser()
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+        raise Error(f"{out} exists and is not an empty folder; the sheets go to a new folder")
+    regions = []
+    for item in crops:
+        m = BOX.fullmatch(item)
+        x0, y0, x1, y1 = (float(v) for v in m.groups()[1:]) if m else (0, 0, 0, 0)
+        if not m or not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1):
+            raise Error(f"--crop {item!r}: use name:x0,y0,x1,y1 with fractions from 0 to 1 (x0 < x1, y0 < y1)")
+        regions.append((m.group(1), x0, y0, x1, y1))
+    if not regions:
+        regions = [("centre", 0.375, 0.375, 0.625, 0.625)]
+    src = probe_media(original, tools["ffprobe"], count=True)
+    infos = [probe_media(f, tools["ffprobe"], count=True) for f in files]
+    w, h = max(i["width"] for i in infos), max(i["height"] for i in infos)
+    pick = review_frames(src["frames"], src["rate"])
+    labels = ["original"] + [f.stem for f in files]
+    out.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=".frames-", dir=out))
+    ff = [tools["ffmpeg"], "-hide_banner", "-v", "error", "-nostdin", "-y"]
+    order = sorted(set(pick.values()))
+    try:
+        for k, f in enumerate([original] + files):
+            # every column at the delivery size; the original enlarged by nearest neighbour, so its own pixels show
+            sel = "+".join(f"eq(n\\,{n})" for n in order)
+            code, _, err = _cmd(ff + ["-i", str(f), "-vf", f"select={sel},scale={w}:{h}:flags=neighbor,setsar=1",
+                                      "-fps_mode", "passthrough", str(work / f"{k}_%d.png")])
+            got = sorted(work.glob(f"{k}_*.png"))
+            if code != 0 or len(got) != len(order):
+                raise Error(f"{f}: could not take frames {order} ({err.strip()[-300:] or f'{len(got)} written'})")
+            for j, n in enumerate(order, 1):
+                (work / f"{k}_{j}.png").rename(work / f"{k}-f{n}.png")
+        cols = len(labels)
+
+        def sheet(name, frame_files, filt, layout):
+            inputs = [a for p in frame_files for a in ("-i", str(p))]
+            pre = ";".join(f"[{i}]{filt}[v{i}]" for i in range(len(frame_files)))
+            stack = "".join(f"[v{i}]" for i in range(len(frame_files)))
+            graph = pre + ";" + stack + (f"hstack=inputs={len(frame_files)}" if layout == "row" else
+                                         f"xstack=inputs={len(frame_files)}:layout=" + layout)
+            if len(frame_files) == 1:
+                graph = f"[0]{filt}"
+            dest = out / f"{name}.png"
+            code, _, err = _cmd(ff + inputs + ["-filter_complex", graph, "-frames:v", "1", str(dest)])
+            if code != 0:
+                raise Error(f"could not build {dest.name}: {err.strip()[-300:]}")
+            return dest
+
+        sheets, gap = [], ",pad=iw+8:ih:0:0:white"   # a white line after each column, so the columns read apart
+        tile = f"scale={min(w, 960)}:-2" + gap
+        for moment in ("start", "middle", "end"):
+            n = pick[moment]
+            sheets.append({"file": str(sheet(f"{moment}-frame{n}", [work / f"{k}-f{n}.png" for k in range(cols)],
+                                             tile, "row")), "what": f"the whole {moment} frame ({n}), scaled to fit",
+                           "columns": labels})
+            for name, x0, y0, x1, y1 in regions:
+                box = f"crop={round((x1 - x0) * w)}:{round((y1 - y0) * h)}:{round(x0 * w)}:{round(y0 * h)}"
+                sheets.append({"file": str(sheet(f"{moment}-{name}", [work / f"{k}-f{n}.png" for k in range(cols)],
+                                                 box + gap, "row")), "what": f"{name} at 1:1, {moment} frame ({n})",
+                               "columns": labels})
+        name, x0, y0, x1, y1 = regions[0]
+        box = f"crop={round((x1 - x0) * w)}:{round((y1 - y0) * h)}:{round(x0 * w)}:{round(y0 * h)}"
+        a, b = pick["middle"], pick["next"]
+        cw, ch = round((x1 - x0) * w) + 8, round((y1 - y0) * h) + 8
+        layout = "|".join(f"{k * cw}_{r * ch}" for r in (0, 1) for k in range(cols))
+        pair = [work / f"{k}-f{n}.png" for n in (a, b) for k in range(cols)]
+        sheets.append({"file": str(sheet(f"flicker-{name}", pair, box + ",pad=iw+8:ih+8:0:0:white", layout)),
+                       "what": f"{name} at 1:1, frame {a} above and frame {b} below: what changes between them that "
+                               "does not move in the original is flicker", "columns": labels})
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    checks, metrics = {}, {}
+    for f, info in zip(files, infos):
+        checks[f.stem] = _checks(src, info, {"width": info["width"], "height": info["height"]})
+        metrics[f.stem] = {"ssim_vs_original": _metric(tools["ffmpeg"], f, original, info["width"], info["height"],
+                                                       "ssim"),
+                           "temporal_psnr_vs_original": _metric(tools["ffmpeg"], f, original, info["width"],
+                                                                info["height"], "temporal")}
+    return {"status": "ready to look at", "original": str(original), "candidates": [str(f) for f in files],
+            "delivery": {"width": w, "height": h}, "frames": pick, "sheets": sheets, "checks": checks,
+            "metrics": metrics,
+            "metrics_note": "against the original scaled up by Lanczos, so they favour the Lanczos version: on "
+                            "the synthetic clips of #59 the AI scored lower while its text looked sharper. Read them "
+                            "beside the sheets, never instead",
+            "verdict": None,
+            "next": "look at every sheet and judge as references/quality.md says (An upscaled take); no score for a "
+                    "take nobody looked at"}
+
+
 # --------------------------------------------------------------------------- CLI
 
 def _models_cli(a):
@@ -2263,6 +2395,12 @@ def main(argv=None):
     s.add_argument("--force", action="store_true", help="replace --out if it exists")
     s.add_argument("--work", help="folder for the temporary frames (default: the output's folder)")
     s.add_argument("--keep-frames", action="store_true", help="keep the frames folder after the run")
+    s = sub.add_parser("compare", help="sheets to judge an upscaled take against its original, by looking")
+    s.add_argument("original")
+    s.add_argument("candidates", nargs="+", help="the upscaled take, the Lanczos version, a native take...")
+    s.add_argument("--out", required=True, help="a new (or empty) folder for the sheets")
+    s.add_argument("--crop", action="append", default=[], metavar="name:x0,y0,x1,y1",
+                   help="a region to see at 1:1 (a face, a logo, the product), in fractions; default the centre")
     a = ap.parse_args(argv)
     try:
         return _run(a)
@@ -2418,6 +2556,9 @@ def _run(a):
     elif a.cmd == "crop":
         r = crop(a.sheet, a.folder, a.boxes, a.margin)
         code = 1 if r["errors"] else 0
+    elif a.cmd == "compare":
+        r = compare(a.original, a.candidates, a.out, a.crop)
+        code = 0
     elif a.cmd == "upscale":
         r = upscale(a.input, a.out, a.target, a.backend, a.backend_path, a.model, a.dry_run, a.force, a.work,
                     a.keep_frames)
