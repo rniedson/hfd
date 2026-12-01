@@ -185,6 +185,8 @@ video stays with the skill that owns it.
 `validate` · `compile [--text]` · `budget` · `export` · `optics` · `score` · `models [--type|--search|--id]` ·
 `models --import ... --out ...` · `prices [--plan|--import]` (and `budget --prices`) · `preferences` · `blind` · `result` (these three belong to the working mode and to
 calibration; `scripts/calibrate_claude_code.sh` runs both conditions) · `crop` (writes the commands that cut the
-sketch sheet into panels). `--snapshot <file>` swaps the model snapshot. Output in JSON. Exit code 1: the project has
-errors, listed in `errors`. Exit code 2: usage, file or input in the wrong format, with the message in `error`.
+sketch sheet into panels) · `upscale` (enlarges an approved take locally to the delivery size and checks it;
+`references/workflow.md` §8). `--snapshot <file>` swaps the model snapshot. Output in JSON. Exit code 1: the
+project has errors, listed in `errors`. Exit code 2: usage, file or input in the wrong format, with the message in
+`error`.
 Warnings do not block, but must be read.

@@ -8,7 +8,10 @@ import datetime
 import io
 import json
 import os
+import hashlib
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -1713,6 +1716,171 @@ class Prices(unittest.TestCase):
         self.assertIn("veo", r["removed"])
         self.assertEqual(snap["models"]["brand_new"]["added_at"], datetime.date.today().isoformat())
         self.assertNotIn("added_at", snap["models"]["cs4"])
+
+
+HAS_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+FAKE_UPSCALER = """#!/usr/bin/env python3
+# a stand-in for realesrgan-ncnn-vulkan: copies each frame unchanged, or with FAIL set writes none (no GPU)
+import os, shutil, sys
+a = sys.argv
+src, dst = a[a.index("-i") + 1], a[a.index("-o") + 1]
+if os.environ.get("HFD_FAKE_FAIL"):
+    print("vkCreateInstance failed -9", file=sys.stderr)
+    sys.exit(0)
+for name in os.listdir(src):
+    shutil.copy(os.path.join(src, name), os.path.join(dst, name))
+"""
+
+
+def _clip(path, size="320x180", seconds=1, rate=12, audio=True):
+    cmd = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"testsrc2=s={size}:rate={rate}"]
+    if audio:
+        cmd += ["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000", "-c:a", "aac", "-shortest"]
+    subprocess.run(cmd + ["-t", str(seconds), "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)], check=True)
+
+
+def _digest(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+class Upscale(unittest.TestCase):
+    """hfd.py upscale (#61): the size, the programs it needs, what it refuses, and real runs when FFmpeg is here."""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        env = mock.patch.dict(os.environ, {"HFD_REALESRGAN": ""})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def fake_backend(self):
+        folder = self.dir / "upscaler"
+        (folder / "models").mkdir(parents=True)
+        for scale in (2, 3, 4):
+            (folder / "models" / f"realesr-animevideov3-x{scale}.param").write_text("")
+        (folder / "models" / "realesrgan-x4plus.param").write_text("")
+        exe = folder / "realesrgan-ncnn-vulkan"
+        exe.write_text(FAKE_UPSCALER)
+        exe.chmod(0o755)
+        return folder
+
+    def test_the_delivery_size_keeps_the_aspect_ratio(self):
+        cases = {(854, 480, "1080p"): (1920, 1080, "16:9"), (480, 854, "1080p"): (1080, 1920, "9:16"),
+                 (1280, 720, "1080p"): (1920, 1080, "16:9"), (720, 720, "1080p"): (1080, 1080, "1:1"),
+                 (1080, 1920, "4k"): (2160, 3840, "9:16"), (1000, 700, "1080p"): (1542, 1080, "1000:700"),
+                 (640, 480, "720p"): (960, 720, "4:3")}
+        for (w, h, target), want in cases.items():
+            d = hfd.delivery_size(w, h, target)
+            self.assertEqual((d["width"], d["height"], d["aspect_ratio"]), want, (w, h, target))
+            self.assertLessEqual(d["stretch_percent"], 1)
+
+    def test_a_target_that_would_not_enlarge_or_is_unknown_is_refused(self):
+        for w, h, target in ((1920, 1080, "1080p"), (1080, 1920, "720p"), (854, 480, "8k")):
+            with self.assertRaises(hfd.Error):
+                hfd.delivery_size(w, h, target)
+
+    def test_the_licence_of_an_ffmpeg_build(self):
+        self.assertEqual(hfd.ffmpeg_licence("--enable-gpl --enable-version3 --enable-libx264"), "GPL-3.0-or-later")
+        self.assertEqual(hfd.ffmpeg_licence("--enable-gpl --enable-nonfree"), "nonfree")
+        self.assertEqual(hfd.ffmpeg_licence("--enable-shared --enable-videotoolbox"), "LGPL-2.1-or-later")
+
+    def test_without_ffmpeg_it_says_so_and_installs_nothing(self):
+        take = self.dir / "take.mp4"
+        take.write_bytes(b"not a video")
+        with mock.patch.dict(os.environ, {"PATH": str(self.dir / "empty")}):
+            code, out, err = _cli("upscale", take, "--out", self.dir / "big.mp4")
+        self.assertEqual(code, 2, err)
+        self.assertIn("ffmpeg and ffprobe not found", err)
+        self.assertIn("installs nothing", err)
+        self.assertFalse((self.dir / "big.mp4").exists())
+
+    def test_the_original_and_an_existing_output_are_never_written_over(self):
+        take, done = self.dir / "take.mp4", self.dir / "done.mp4"
+        take.write_bytes(b"x")
+        done.write_bytes(b"y")
+        for out, words in ((take, "input itself"), (done, "already exists"), (self.dir / "x.gif", "must end in"),
+                           (self.dir / "nowhere" / "big.mp4", "does not exist")):
+            code, _, err = _cli("upscale", take, "--out", out)
+            self.assertEqual(code, 2)
+            self.assertIn(words, err)
+        self.assertEqual((take.read_bytes(), done.read_bytes()), (b"x", b"y"))
+
+    @unittest.skipUnless(HAS_FFMPEG, "needs ffmpeg and ffprobe")
+    def test_a_file_that_is_not_media_is_refused(self):
+        take = self.dir / "take.mp4"
+        take.write_text("plain text")
+        code, _, err = _cli("upscale", take, "--out", self.dir / "big.mp4", "--backend", "lanczos")
+        self.assertEqual(code, 2)
+        self.assertIn("cannot read it as media", err)
+
+    @unittest.skipUnless(HAS_FFMPEG, "needs ffmpeg and ffprobe")
+    def test_lanczos_keeps_size_frames_duration_and_audio(self):
+        take, big = self.dir / "take.mp4", self.dir / "big.mp4"
+        _clip(take)
+        before = _digest(take)
+        code, out, err = _cli("upscale", take, "--out", big, "--target", "720p", "--backend", "lanczos")
+        r = json.loads(out)
+        self.assertEqual((code, r["status"]), (0, "ok"), r)
+        self.assertEqual((r["delivery"]["width"], r["delivery"]["height"]), (1280, 720))
+        self.assertTrue(all(c["ok"] for c in r["checks"]), r["checks"])
+        self.assertIn("audio offset from video (s)", [c["check"] for c in r["checks"]])
+        self.assertEqual((r["credits_spent"], r["method"]["backend"]), (0, "lanczos"))
+        self.assertEqual(_digest(take), before)
+        self.assertEqual([p.name for p in self.dir.iterdir() if p.name.startswith(".")], [])   # no partial left
+
+    @unittest.skipUnless(HAS_FFMPEG, "needs ffmpeg and ffprobe")
+    def test_auto_without_an_ai_upscaler_says_it_is_not_ai(self):
+        take = self.dir / "take.mp4"
+        _clip(take, audio=False)
+        which = shutil.which   # the same module as hfd's: keep the real one before patching it
+        with mock.patch("hfd.shutil.which", side_effect=lambda n: None if n == hfd.REALESRGAN else which(n)):
+            r = hfd.upscale(take, self.dir / "big.mp4", "720p")
+        self.assertEqual((r["status"], r["method"]["backend"]), ("ok", "lanczos"))
+        self.assertTrue(any("not AI enhancement" in w for w in r["warnings"]), r["warnings"])
+        self.assertTrue(any(c["check"] == "audio streams" and c["got"] == 0 and c["ok"] for c in r["checks"]))
+        with self.assertRaises(hfd.Error) as e:
+            hfd.upscale(take, self.dir / "other.mp4", "720p", backend="realesrgan")
+        self.assertIn("THIRD_PARTY_NOTICES.md", str(e.exception))
+
+    @unittest.skipUnless(HAS_FFMPEG, "needs ffmpeg and ffprobe")
+    def test_the_ai_path_runs_the_upscaler_with_its_models_and_cleans_up(self):
+        take, big = self.dir / "take.mp4", self.dir / "big.mp4"
+        _clip(take, size="180x320")
+        r = hfd.upscale(take, big, "720p", backend_path=self.fake_backend())
+        self.assertEqual(r["status"], "ok", r)
+        self.assertEqual((r["delivery"]["width"], r["delivery"]["height"]), (720, 1280))
+        self.assertEqual((r["method"]["model"], r["method"]["model_scale"]), ("realesr-animevideov3", 4))
+        ai = next(s for s in r["steps"] if s["step"] == "AI upscale")["command"]
+        self.assertEqual(ai[ai.index("-m") + 1], str((self.dir / "upscaler" / "models").resolve()))
+        self.assertTrue(all(c["ok"] for c in r["checks"]), r["checks"])
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["big.mp4", "take.mp4", "upscaler"])
+
+    @unittest.skipUnless(HAS_FFMPEG, "needs ffmpeg and ffprobe")
+    def test_an_upscaler_that_cannot_run_leaves_the_original_and_offers_lanczos(self):
+        take, big = self.dir / "take.mp4", self.dir / "big.mp4"
+        _clip(take)
+        before = _digest(take)
+        with mock.patch.dict(os.environ, {"HFD_FAKE_FAIL": "1", "HFD_REALESRGAN": str(self.fake_backend())}):
+            code, out, err = _cli("upscale", take, "--out", big, "--target", "720p")
+        r = json.loads(out)
+        self.assertEqual((code, r["status"], r["original"]), (1, "failed", "untouched"))
+        self.assertIn("vkCreateInstance", r["error"])
+        self.assertIn("--backend lanczos", r["fallback"])
+        self.assertFalse(big.exists())
+        self.assertEqual(_digest(take), before)
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["take.mp4", "upscaler"])
+
+    @unittest.skipUnless(HAS_FFMPEG, "needs ffmpeg and ffprobe")
+    def test_a_dry_run_runs_nothing_and_writes_nothing(self):
+        take = self.dir / "take.mp4"
+        _clip(take)
+        r = hfd.upscale(take, self.dir / "big.mp4", "720p", backend_path=self.fake_backend(), dry_run=True)
+        self.assertEqual(r["status"], "planned")
+        self.assertEqual([p["step"] for p in r["plan"]], ["extract frames", "AI upscale",
+                                                          "resize, encode and add the audio"])
+        self.assertTrue(all(isinstance(p["command"], list) for p in r["plan"]))
+        self.assertGreater(r["frames_disk_estimate_mb"], 0)
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), ["take.mp4", "upscaler"])
 
 
 if __name__ == "__main__":

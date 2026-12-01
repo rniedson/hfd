@@ -7,6 +7,16 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- `hfd.py upscale` (#61): an approved take enlarged locally to the delivery size (`--target 720p|1080p|1440p|2160p`),
+  the aspect ratio kept (a source within 1% of a common ratio is delivered at it exactly; nothing is cropped or
+  stretched past 1%). It runs ffmpeg and ffprobe, and `realesrgan-ncnn-vulkan` with `realesr-animevideov3` (#59) when
+  installed. With `--backend auto` it falls back to Lanczos and names it as conventional scaling. It copies the audio,
+  checks size, frames, rate, duration, audio and its offset against the source before writing the output, and
+  reports time, memory and zero credits. It refuses a nonfree ffmpeg, never writes over the input, replaces an
+  existing output only with `--force`, installs nothing, and with `--dry-run` prints the plan and runs nothing. When
+  the AI upscaler fails, the original is untouched and the Lanczos command is offered. The tests run FFmpeg, which
+  CI now installs. `references/workflow.md` §8 and `references/quality.md` say when to use it and how to look at
+  the result.
 - `THIRD_PARTY_NOTICES.md` (#60): the licences of the local upscaling backend chosen in #59 (Real-ESRGAN NCNN
   Vulkan: BSD-3-Clause, MIT, ncnn's BSD-3-Clause with its zlib and BSD parts, libwebp, stb, MoltenVK's Apache-2.0),
   each linked to its source, and how to install it outside the repository, with the checksum measured on 2026-11-28.

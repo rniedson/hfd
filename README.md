@@ -118,7 +118,8 @@ cd higgsfield-director && python3 -m unittest discover -s tests -v
 cd .. && python3 tools/check_repo.py
 ```
 
-`hfd.py` has no network access and no dependencies. Nothing is generated without a quoted total and an explicit "ok",
+`hfd.py` has no network access and no dependencies; only `hfd.py upscale` runs other programs (FFmpeg, and an AI
+upscaler when installed) on the operator's machine. Nothing is generated without a quoted total and an explicit "ok",
 and an "ok" never carries over to the next request. Real people's faces or voices only with consent declared by the
 operator. Results and the full list: [docs/quality.md](docs/quality.md).
 
