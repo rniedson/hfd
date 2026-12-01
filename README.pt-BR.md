@@ -112,6 +112,34 @@ Gerei no Kling uma moça andando e os pés deslizam no chão. Como corrijo o pro
 | [Qualidade](docs/quality.md) | testes, testes de roteamento e propriedades de segurança, com os resultados |
 | [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md) · [SECURITY](SECURITY.md) | mudanças, como contribuir, como relatar um problema |
 
+## Ampliação local
+
+Gere em 480p ou 720p, aprove o take e amplie aqui até o tamanho de entrega, sem créditos. O `hfd.py upscale` faz
+isso com o ampliador por IA quando ele está instalado, e com Lanczos quando não está, dizendo qual rodou. O
+`budget --routes` compara esse caminho com gerar direto na resolução de entrega e com o ampliador pago do Higgsfield.
+O `compare` e o `upscale-page` levam o resultado à página de revisão, para você julgar olhando. Os programas são
+instalados à parte ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), em inglês); os guias são o
+[fluxo §8](higgsfield-director/references/workflow.md) e a [qualidade](higgsfield-director/references/quality.md).
+
+Medido em 01/12/2026 num Apple M1 (8 GB) com o
+[`upscale_bench.py`](higgsfield-director/scripts/upscale_bench.py), em clipes sintéticos de 48 quadros. Todas as
+conferências passaram, e tamanhos e contagens de quadros bateram entre a origem e a saída:
+
+| Caso | Lanczos | IA (`realesr-animevideov3`) | IA, pico de memória |
+|---|---|---|---|
+| 480p → 1080p, paisagem e retrato | 0,05 s por quadro | 0,65–0,71 s por quadro | 0,6–0,8 GB |
+| 720p → 1080p, paisagem e retrato | 0,05 s por quadro | 1,27–1,29 s por quadro | 0,7–0,8 GB |
+| 1080p → 2160p, paisagem | 0,17 s por quadro | 3,7 s por quadro | 1,0 GB |
+
+O que mostrou olhar os quadros:
+- **Bordas e padrões finos:** a IA deixou mais limpos que o Lanczos.
+- **Grão:** a IA apagou.
+- **Texto pequeno:** a partir de 480p, a IA **reescreveu dígitos de uns 6 px de altura**, que o Lanczos deixou moles
+  mas certos. A partir de 1080p, os mesmos dígitos saíram certos nos dois.
+
+Texto pequeno e grão são as primeiras coisas a conferir antes de entregar uma ampliação por IA. Ainda não testado:
+pessoas reais, rostos e mãos, logos reais, Macs Intel, Linux e Windows.
+
 ## Qualidade
 
 ```bash

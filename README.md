@@ -111,6 +111,35 @@ I made a woman walking in Kling and her feet slide on the floor. How do I fix th
 | [Quality](docs/quality.md) | tests, routing checks and security properties, with their results |
 | [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md) · [SECURITY](SECURITY.md) | changes, how to contribute, how to report a problem |
 
+## Local upscaling
+
+Generate at 480p or 720p, approve the take, and enlarge it here to the delivery size with no credits. `hfd.py
+upscale` does it, with the AI upscaler when it is installed and Lanczos when not, saying which ran. `budget --routes`
+compares this with generating at the delivery resolution and with Higgsfield's paid upscaler. `compare` and
+`upscale-page` put the result on the review page for you to judge by looking. The programs are installed separately
+([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)); the guides are
+[workflow §8](higgsfield-director/references/workflow.md) and
+[quality](higgsfield-director/references/quality.md).
+
+Measured on 2026-12-01 on an Apple M1 (8 GB) with
+[`upscale_bench.py`](higgsfield-director/scripts/upscale_bench.py), on synthetic clips of 48 frames. All the checks
+passed, and the source and output sizes and frame counts matched:
+
+| Case | Lanczos | AI (`realesr-animevideov3`) | AI, peak memory |
+|---|---|---|---|
+| 480p → 1080p, landscape and portrait | 0.05 s a frame | 0.65–0.71 s a frame | 0.6–0.8 GB |
+| 720p → 1080p, landscape and portrait | 0.05 s a frame | 1.27–1.29 s a frame | 0.7–0.8 GB |
+| 1080p → 2160p, landscape | 0.17 s a frame | 3.7 s a frame | 1.0 GB |
+
+What looking at the frames showed:
+- **Edges and fine patterns:** the AI made them cleaner than Lanczos.
+- **Grain:** the AI erased it.
+- **Small text:** from 480p, the AI **rewrote digits about 6 px tall**, where Lanczos left them soft but right. From
+  1080p, the same digits were correct in both.
+
+Small text and grain are the first things to check before delivering an AI upscale. Not yet tried: real people,
+faces and hands, real logos, Intel Macs, Linux and Windows.
+
 ## Quality
 
 ```bash
