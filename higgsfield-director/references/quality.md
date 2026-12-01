@@ -123,6 +123,20 @@ Checks that spend no credits:
   while the panel sent 16:9, and nobody noticed.
 Without the ability to see images, ask the operator for a description and say that the evaluation is the operator's.
 
+### An upscaled take
+
+`hfd.py upscale` checks the numbers: size, frames, rate, duration, audio and its offset. Whether the picture is better
+is a look, never a score from a file nobody saw.
+- **Frames to compare.** Take the start, middle and end frames of the original, of the upscaled take and of a Lanczos
+  version (`--backend lanczos`), and put them side by side at the same crop: faces, hands, the product, text and
+  logos, the grain.
+- **Flicker.** Look at two consecutive frames: frame-by-frame AI can flicker.
+- **What a measurement on synthetic clips found (#59, 2026-11-28).** The AI made small text and fine lines sharper
+  than Lanczos, erased intentional grain and smoothed dark gradients. `realesrgan-x4plus` drew a light halo around
+  letters.
+- **When to reject the upscale.** If a face, a logo or the grain matters and the upscale changed it, deliver the
+  Lanczos version or generate at the delivery resolution, and say why.
+
 ## Score with evidence
 
 `templates/evaluation.json` → `hfd.py score`. Criteria and weights (`data/weights.json`): identity 20, motion 15,

@@ -5,6 +5,8 @@ Independent, unofficial project, not affiliated with or endorsed by Higgsfield.
 
 Standard library only (Python 3.9+). It does not touch the network, generate anything or spend credits.
 What generates and charges is the Higgsfield connector, called by the agent, after the operator's "ok".
+Only `upscale` runs other programs: ffmpeg, ffprobe and, if the operator installed it, an AI upscaler; it downloads and
+installs nothing.
 
 Subcommands:
   validate  <project.json>            rules, camera, continuity, axis, dialogue and model
@@ -21,6 +23,8 @@ Subcommands:
   blind     --with with.json --without without.json --out <folder>   draws X and Y and writes the key unseen
   result    --key blind-key.json --vote X|Y|tie ... --out calibration/<file>.json
   crop      <sheet.png> <folder> name:x0,y0,x1,y1 [...]   ffmpeg commands that crop the sketch sheet
+  upscale   <take.mp4> --out <new.mp4> [--target 1080p] [--backend auto|realesrgan|lanczos] [--dry-run] [--force]
+            an approved take enlarged locally to the delivery size, checked against the source; no credits
 
 --snapshot file.json (in validate, compile, export and models) uses another models snapshot instead of
 data/models.json. No command writes inside the skill folder unless the path is given. `preferences` uses
@@ -41,10 +45,20 @@ import json
 import math
 import os
 import re
+import fractions
 import secrets
 import shlex
+import shutil
+import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
+
+try:
+    import resource   # not on Windows: the peak memory of the programs run is then not reported
+except ImportError:
+    resource = None
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -1661,6 +1675,345 @@ def export(p, folder, catalog=None):
     return {"folder": str(out), "files": files, "total_duration_s": start, "warnings": c["warnings"]}
 
 
+# --------------------------------------------------------------------------- local upscaling (#58)
+# `upscale` runs programs, unlike `crop`, which only prints its commands: each step needs the one before (the frame
+# count, the sizes), and the result has to be checked before anyone delivers it. `--dry-run` prints the same commands
+# and runs nothing. It runs ffmpeg, ffprobe and, if the operator installed one, an upscaling program, always as
+# argument lists, never through a shell. It downloads and installs nothing, never writes over the input, and writes
+# over an existing output only with --force.
+
+UPSCALE_TARGETS = {"720p": 720, "1080p": 1080, "1440p": 1440, "2160p": 2160, "4k": 2160}
+# geometry, not catalog data: the aspect ratios a generated take is cut to, so 854x480 is delivered as 1920x1080
+ASPECT_RATIOS = {"16:9": (16, 9), "9:16": (9, 16), "1:1": (1, 1), "4:3": (4, 3), "3:4": (3, 4), "3:2": (3, 2),
+                 "2:3": (2, 3), "4:5": (4, 5), "5:4": (5, 4), "21:9": (21, 9), "9:21": (9, 21)}
+UPSCALE_BACKENDS = ("auto", "realesrgan", "lanczos")
+REALESRGAN = "realesrgan-ncnn-vulkan"
+REALESRGAN_MODEL = "realesr-animevideov3"   # the choice measured in #59 (rniedson/hfd#59, 2026-11-28)
+_PARAM = re.compile(r"^(.+?)(?:-x(\d))?\.param$")
+
+
+def delivery_size(width, height, target):
+    """The delivery size for a target: the short side becomes the target, the aspect ratio stays. A source within 1%
+    of a common ratio (854x480 is 16:9 rounded) is delivered at that ratio exactly; any other keeps its own. Never
+    cropped, never reframed; the stretch left by rounding is reported and refused above 1%."""
+    if target not in UPSCALE_TARGETS:
+        raise Error(f"--target must be one of {', '.join(UPSCALE_TARGETS)}")
+    if not (isinstance(width, int) and isinstance(height, int) and width > 0 and height > 0):
+        raise Error(f"invalid source size {width}x{height}")
+    short = UPSCALE_TARGETS[target]
+    if short <= min(width, height):
+        raise Error(f"the source is {width}x{height}: {target} would not enlarge it (its short side is already "
+                    f"{min(width, height)} px)")
+    ratio = width / height
+    named = min(((n, a / b) for n, (a, b) in ASPECT_RATIOS.items()), key=lambda x: abs(ratio / x[1] - 1))
+    if abs(ratio / named[1] - 1) <= 0.01:
+        name, ratio = named
+    else:
+        name = f"{width}:{height}"
+    if width >= height:
+        w, h = 2 * round(short * ratio / 2), short
+    else:
+        w, h = short, 2 * round(short / ratio / 2)
+    stretch = abs((w / h) / (width / height) - 1)
+    if stretch > 0.01:
+        raise Error(f"{width}x{height} cannot reach {target} without stretching it {100 * stretch:.2f}%")
+    return {"width": w, "height": h, "aspect_ratio": name, "stretch_percent": round(100 * stretch, 3),
+            "scale": round(h / height, 4)}
+
+
+def _fraction(text):
+    try:
+        f = fractions.Fraction(str(text))
+    except (ValueError, ZeroDivisionError):
+        return None
+    return f if f > 0 else None
+
+
+def _cmd(cmd, timeout=None):
+    """Runs an argument list (never a shell); returns (code, stdout, stderr) and turns a missing program into Error."""
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except FileNotFoundError:
+        raise Error(f"{cmd[0]} was not found")
+    except subprocess.TimeoutExpired:
+        return 124, "", f"timed out after {timeout} s"
+    return p.returncode, p.stdout, p.stderr
+
+
+def probe_media(path, ffprobe, count=False):
+    """What ffprobe says about the file: size, rate, frames, duration and audio. Error if it is not a video."""
+    code, out, err = _cmd([ffprobe, "-v", "error", "-print_format", "json", "-show_format", "-show_streams"] +
+                          (["-count_frames"] if count else []) + [str(path)])
+    try:
+        data = json.loads(out) if code == 0 else None
+    except json.JSONDecodeError:
+        data = None
+    if not isinstance(data, dict):
+        raise Error(f"{path}: ffprobe cannot read it as media ({(err or 'no output').strip()[:300]})")
+    streams = [s for s in data.get("streams") or [] if isinstance(s, dict)]
+    v = next((s for s in streams if s.get("codec_type") == "video"
+              and not (s.get("disposition") or {}).get("attached_pic")), None)
+    if not v or not v.get("width") or not v.get("height"):
+        raise Error(f"{path}: no video stream")
+    w, h = int(v["width"]), int(v["height"])
+    rotation = 0
+    for sd in v.get("side_data_list") or []:
+        if isinstance(sd, dict) and is_number(sd.get("rotation")):
+            rotation = int(sd["rotation"])
+    if is_text((v.get("tags") or {}).get("rotate")):
+        rotation = int(float(v["tags"]["rotate"]))
+    if abs(rotation) % 180 == 90:   # ffmpeg turns the frames upright when it decodes them
+        w, h = h, w
+    sar = _fraction(v.get("sample_aspect_ratio")) if v.get("sample_aspect_ratio") not in (None, "0:1") else None
+    if sar and sar != 1:   # non-square pixels: the size the picture is shown at
+        w = int(round(w * sar))
+    rate, avg = _fraction(v.get("r_frame_rate")), _fraction(v.get("avg_frame_rate"))
+    frames = v.get("nb_read_frames") if count else v.get("nb_frames")
+    duration = v.get("duration") or (data.get("format") or {}).get("duration")
+    audio = [{"codec": a.get("codec_name"), "duration": float(a["duration"]) if a.get("duration") else None,
+              "start": float(a.get("start_time") or 0)} for a in streams if a.get("codec_type") == "audio"]
+    return {"width": w, "height": h, "rotation": rotation, "pixel_format": v.get("pix_fmt"),
+            "codec": v.get("codec_name"),
+            "rate": str(rate) if rate else None, "average_rate": str(avg) if avg else None,
+            "variable_rate": bool(rate and avg and rate != avg),
+            "frames": int(frames) if str(frames or "").isdigit() else None,
+            "duration": float(duration) if duration else None, "start": float(v.get("start_time") or 0),
+            "audio": audio}
+
+
+def ffmpeg_licence(buildconf):
+    """The licence class of an ffmpeg build, from `ffmpeg -buildconf` (https://ffmpeg.org/legal.html)."""
+    v3 = "--enable-version3" in buildconf
+    if "--enable-nonfree" in buildconf:
+        return "nonfree"
+    if "--enable-gpl" in buildconf:
+        return "GPL-3.0-or-later" if v3 else "GPL-2.0-or-later"
+    return "LGPL-3.0-or-later" if v3 else "LGPL-2.1-or-later"
+
+
+def upscale_tools(backend_path=None, model=REALESRGAN_MODEL):
+    """The programs on this machine: ffmpeg and ffprobe (required), their licence class, the H.264 encoder at hand,
+    and the AI upscaler with its models, if installed. Looks only at PATH, HFD_REALESRGAN and the path given."""
+    ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    tools = {"ffmpeg": ffmpeg, "ffprobe": ffprobe, "missing": [n for n, p in (("ffmpeg", ffmpeg),
+                                                                              ("ffprobe", ffprobe)) if not p]}
+    if ffmpeg:
+        _, out, _ = _cmd([ffmpeg, "-hide_banner", "-version"], timeout=30)
+        tools["ffmpeg_version"] = (out.splitlines() or ["?"])[0]
+        _, conf, _ = _cmd([ffmpeg, "-hide_banner", "-buildconf"], timeout=30)
+        tools["ffmpeg_licence"] = ffmpeg_licence(conf)
+        _, enc, _ = _cmd([ffmpeg, "-hide_banner", "-encoders"], timeout=30)
+        names = {line.split()[1] for line in enc.splitlines() if len(line.split()) > 1}
+        tools["encoder"] = next((e for e in ("libx264", "h264_videotoolbox") if e in names), None)
+    path = backend_path or os.environ.get("HFD_REALESRGAN") or shutil.which(REALESRGAN)
+    backend = None
+    if path:
+        exe = Path(path).expanduser()
+        if exe.is_dir():
+            exe = exe / REALESRGAN
+        models_dir = exe.parent / "models"
+        found = {}
+        if models_dir.is_dir():
+            for f in sorted(models_dir.glob("*.param")):
+                m = _PARAM.match(f.name)
+                name, scale = m.group(1), m.group(2)
+                if not scale:
+                    s = re.search(r"x(\d)", name)
+                    scale = s.group(1) if s else "4"
+                found.setdefault(name, []).append(int(scale))
+        backend = {"path": str(exe.resolve()) if exe.exists() else str(exe), "exists": exe.is_file(),
+                   "executable": exe.is_file() and os.access(exe, os.X_OK), "models_dir": str(models_dir.resolve())
+                   if models_dir.is_dir() else None, "models": {k: sorted(v) for k, v in found.items()},
+                   "model": model, "has_model": model in found}
+    tools["realesrgan"] = backend
+    return tools
+
+
+def _encoder_args(encoder, w, h, rate):
+    if encoder == "libx264":
+        return ["-c:v", "libx264", "-crf", "18", "-preset", "slow", "-pix_fmt", "yuv420p"]
+    # h264_videotoolbox (an LGPL build on macOS) takes a bitrate: 0.2 bits a pixel a frame (about 10 Mb/s at 1080p24)
+    bits = int(0.2 * w * h * float(fractions.Fraction(rate or "24")))
+    return ["-c:v", "h264_videotoolbox", "-b:v", str(bits), "-pix_fmt", "yuv420p"]
+
+
+def _audio_sync(info):
+    return round(info["audio"][0]["start"] - info["start"], 4) if info["audio"] else None
+
+
+def _checks(src, out, size):
+    """The output against the source: size, frames, rate, duration, audio and its offset."""
+    frame = 1 / float(fractions.Fraction(src["rate"])) if src.get("rate") else 0.05
+    rows = [("width", size["width"], out["width"], out["width"] == size["width"]),
+            ("height", size["height"], out["height"], out["height"] == size["height"]),
+            ("frames", src["frames"], out["frames"], out["frames"] == src["frames"]),
+            ("frame rate", src["rate"], out["rate"], out["rate"] == src["rate"] or src["variable_rate"])]
+    if src.get("duration") and out.get("duration"):
+        rows.append(("duration (s)", src["duration"], out["duration"],
+                     abs(out["duration"] - src["duration"]) <= frame + 0.01))
+    rows.append(("audio streams", len(src["audio"]), len(out["audio"]), len(out["audio"]) == len(src["audio"])))
+    if src["audio"] and out["audio"]:
+        a, b = src["audio"][0].get("duration"), out["audio"][0].get("duration")
+        if a and b:
+            rows.append(("audio duration (s)", a, b, abs(a - b) <= 0.05))
+        rows.append(("audio offset from video (s)", _audio_sync(src), _audio_sync(out),
+                     abs(_audio_sync(out) - _audio_sync(src)) <= frame))
+    return [{"check": c, "expected": e, "got": g, "ok": bool(ok)} for c, e, g, ok in rows]
+
+
+def _peak_child_mb():
+    if resource is None:
+        return None
+    peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss   # bytes on macOS, kilobytes on Linux
+    return round(peak / (1 << 20 if sys.platform == "darwin" else 1 << 10))
+
+
+def upscale(src, out, target="1080p", backend="auto", backend_path=None, model=REALESRGAN_MODEL, dry_run=False,
+            force=False, work=None, keep_frames=False):
+    """Enlarges a take to the delivery size, locally: AI frames (Real-ESRGAN NCNN Vulkan) or Lanczos, then the exact
+    size, the audio copied, and the output checked against the source. Spends no credits; reports the time it takes."""
+    if backend not in UPSCALE_BACKENDS:
+        raise Error(f"--backend must be one of {', '.join(UPSCALE_BACKENDS)}")
+    src, out = Path(src).expanduser(), Path(out).expanduser()
+    if not src.is_file():
+        raise Error(f"{src} is not a file")
+    if out.resolve() == src.resolve():
+        raise Error("--out is the input itself: the original is never written over")
+    if out.exists() and not force and not dry_run:
+        raise Error(f"{out} already exists; choose another name, or --force to replace it")
+    if out.suffix.lower() not in (".mp4", ".mov", ".mkv"):
+        raise Error("--out must end in .mp4, .mov or .mkv")
+    if not out.parent.is_dir():
+        raise Error(f"{out.parent} does not exist; create the output's folder first")
+    if work and not Path(work).expanduser().is_dir():
+        raise Error(f"--work {work} is not a folder")
+    tools = upscale_tools(backend_path, model)
+    if tools["missing"]:
+        raise Error(f"{' and '.join(tools['missing'])} not found: install FFmpeg (THIRD_PARTY_NOTICES.md in the "
+                    "repository); hfd.py installs nothing")
+    if tools["ffmpeg_licence"] == "nonfree":
+        raise Error("this ffmpeg is a nonfree build (--enable-nonfree), which may not be redistributed; use an LGPL or "
+                    "GPL build")
+    if not tools["encoder"]:
+        raise Error("this ffmpeg has no H.264 encoder (libx264 or h264_videotoolbox)")
+    info = probe_media(src, tools["ffprobe"])
+    if info["frames"] is None:
+        info = {**probe_media(src, tools["ffprobe"], count=True), "rate": info["rate"]}
+    size = delivery_size(info["width"], info["height"], target)
+    warnings = []
+    rb = tools["realesrgan"]
+    usable = bool(rb and rb["executable"] and rb["has_model"])
+    if backend == "realesrgan" and not usable:
+        why = ("not found (PATH, HFD_REALESRGAN or --backend-path)" if not rb else
+               f"{rb['path']} is not an executable file" if not rb["executable"] else
+               f"model {model} is not in {rb['models_dir'] or 'a models folder beside it'}")
+        raise Error(f"{REALESRGAN} {why}; install it as THIRD_PARTY_NOTICES.md says, or use --backend lanczos")
+    chosen = "realesrgan" if backend == "realesrgan" or (backend == "auto" and usable) else "lanczos"
+    if backend == "auto" and chosen == "lanczos":
+        warnings.append(f"no usable AI upscaler ({REALESRGAN} with model {model}): this is conventional Lanczos "
+                        "scaling, not AI enhancement")
+    if info["variable_rate"]:
+        warnings.append(f"variable frame rate ({info['average_rate']} on average): the frames are kept one for one, "
+                        "check the timing")
+    if info["pixel_format"] and re.search(r"1[02]", info["pixel_format"]):
+        warnings.append(f"the source is {info['pixel_format']}; the output is 8-bit yuv420p")
+    rate = info["rate"] or "24"
+    vf = f"scale={size['width']}:{size['height']}:flags=lanczos,setsar=1"
+    enc = _encoder_args(tools["encoder"], size["width"], size["height"], rate)
+    partial = out.with_name(f".{out.stem}.hfd-partial{out.suffix}")
+    workdir = Path(work).expanduser() if work else out.parent
+    tag = "<work>"
+    frames_in, frames_up = f"{tag}/in/%08d.png", f"{tag}/up/%08d.png"
+    tail = ["-c:a", "copy"] + (["-movflags", "+faststart"] if out.suffix.lower() in (".mp4", ".mov") else [])
+    ff = [tools["ffmpeg"], "-hide_banner", "-v", "error", "-nostdin", "-y"]
+    if chosen == "lanczos":
+        plan = [("resize and encode", ff + ["-i", str(src), "-map", "0:v:0", "-map", "0:a?", "-fps_mode",
+                                            "passthrough", "-vf", vf] + enc + tail + [str(partial)])]
+        method = {"backend": "lanczos", "kind": "conventional scaling (no AI)"}
+        need = 0
+    else:
+        scales = rb["models"][model]
+        short = min(info["width"], info["height"])
+        scale = next((s for s in scales if short * s >= UPSCALE_TARGETS[target]), max(scales))
+        plan = [("extract frames", ff + ["-i", str(src), "-map", "0:v:0", "-fps_mode", "passthrough", "-pix_fmt",
+                                          "rgb24", frames_in]),
+                ("AI upscale", [rb["path"], "-i", f"{tag}/in", "-o", f"{tag}/up", "-n", model, "-s", str(scale),
+                                "-f", "png", "-m", rb["models_dir"]]),
+                ("resize, encode and add the audio", ff + ["-framerate", rate, "-i", frames_up, "-i", str(src),
+                                                            "-map", "0:v:0", "-map", "1:a?", "-vf", vf] + enc + tail +
+                 [str(partial)])]
+        method = {"backend": "realesrgan", "kind": "AI upscaling", "program": rb["path"], "model": model,
+                  "model_scale": scale, "models_dir": rb["models_dir"]}
+        px = info["width"] * info["height"]
+        need = int(0.6 * 3 * (info["frames"] or 0) * (px + px * scale * scale))   # PNG frames, measured ~60% of raw
+        warnings.append("AI upscaling invents detail: before delivering, compare faces, hands, text, logos and grain "
+                        "with the original and with a Lanczos version (references/quality.md)")
+    report = {"input": str(src), "output": str(out), "source": info, "delivery": {**size, "target": target},
+              "method": method, "ffmpeg": {"path": tools["ffmpeg"], "version": tools["ffmpeg_version"],
+                                           "licence": tools["ffmpeg_licence"], "encoder": tools["encoder"]},
+              "credits_spent": 0, "frames_disk_estimate_mb": round(need / (1 << 20)) if need else 0,
+              "warnings": warnings}
+    if dry_run:
+        return {"status": "planned", **report,
+                "plan": [{"step": n, "command": c, "shell": shlex.join(c)} for n, c in plan],
+                "note": f"nothing was run; {tag} is a new folder made in {workdir} at run time"}
+    if need and shutil.disk_usage(workdir).free < need * 1.2:
+        raise Error(f"about {need >> 20} MB of frames are needed in {workdir} and there is not enough free space; "
+                    "choose another folder with --work")
+    steps, started = [], time.monotonic()
+    tmp = Path(tempfile.mkdtemp(prefix="hfd-upscale-", dir=workdir)) if chosen == "realesrgan" else None
+    failure = None
+    try:
+        for name, cmd in plan:
+            if tmp:
+                cmd = [c.replace(tag, str(tmp)) for c in cmd]
+                for sub in ("in", "up"):
+                    (tmp / sub).mkdir(exist_ok=True)
+            t0 = time.monotonic()
+            code, _, err = _cmd(cmd)
+            steps.append({"step": name, "command": cmd, "seconds": round(time.monotonic() - t0, 2), "exit": code})
+            if code != 0:
+                failure = f"{name} failed (exit {code}): {err.strip()[-600:] or 'no message'}"
+                break
+            if tmp and name == "extract frames":
+                count = len(list((tmp / "in").glob("*.png")))
+                if count != info["frames"]:
+                    failure = f"extracted {count} frames, the source has {info['frames']}"
+                    break
+            if tmp and name == "AI upscale":
+                count = len(list((tmp / "up").glob("*.png")))
+                if count != info["frames"]:
+                    failure = (f"the AI upscaler wrote {count} of {info['frames']} frames (it may not run on this "
+                               f"machine's GPU): {err.strip()[-300:] or 'no message'}")
+                    break
+        if not failure:
+            got = probe_media(partial, tools["ffprobe"], count=True)
+            checks = _checks(info, got, size)
+            report["checks"] = checks
+            bad = [c["check"] for c in checks if not c["ok"]]
+            if bad:
+                failure = f"the output failed its checks: {', '.join(bad)}"
+            else:
+                os.replace(partial, out)
+                report["output_bytes"] = out.stat().st_size
+    finally:
+        if partial.exists():
+            partial.unlink()
+        if tmp and not keep_frames:
+            shutil.rmtree(tmp, ignore_errors=True)
+    report.update({"steps": steps, "seconds_total": round(time.monotonic() - started, 2),
+                   "peak_child_memory_mb": _peak_child_mb(), **({"frames_kept": str(tmp)} if tmp and keep_frames
+                                                                else {})})
+    if failure:
+        report.update({"status": "failed", "error": failure, "original": "untouched"})
+        if chosen == "realesrgan":
+            again = ["python3", str(Path(__file__).resolve()), "upscale", str(src), "--out", str(out), "--target",
+                     target, "--backend", "lanczos"]
+            report["fallback"] = "conventional Lanczos scaling, named as such in its report: " + shlex.join(again)
+        return report
+    return {"status": "ok", **report}
+
+
 # --------------------------------------------------------------------------- CLI
 
 def _models_cli(a):
@@ -1815,6 +2168,18 @@ def main(argv=None):
     s.add_argument("folder")
     s.add_argument("boxes", nargs="+", metavar="name:x0,y0,x1,y1")
     s.add_argument("--margin", type=float, default=0.01, help="fraction removed from each side (the frame border)")
+    s = sub.add_parser("upscale", help="enlarge an approved take to the delivery size, locally, and check it")
+    s.add_argument("input")
+    s.add_argument("--out", required=True, help="the new file (.mp4, .mov or .mkv); the input is never written over")
+    s.add_argument("--target", default="1080p", choices=list(UPSCALE_TARGETS), help="the short side (default 1080p)")
+    s.add_argument("--backend", default="auto", choices=UPSCALE_BACKENDS,
+                   help="auto: AI if installed, else Lanczos, named as such (default)")
+    s.add_argument("--backend-path", help=f"the {REALESRGAN} program or its folder (default: HFD_REALESRGAN or PATH)")
+    s.add_argument("--model", default=REALESRGAN_MODEL, help=f"AI model (default {REALESRGAN_MODEL})")
+    s.add_argument("--dry-run", action="store_true", help="probe and print the plan; run nothing, write nothing")
+    s.add_argument("--force", action="store_true", help="replace --out if it exists")
+    s.add_argument("--work", help="folder for the temporary frames (default: the output's folder)")
+    s.add_argument("--keep-frames", action="store_true", help="keep the frames folder after the run")
     a = ap.parse_args(argv)
     try:
         return _run(a)
@@ -1965,6 +2330,10 @@ def _run(a):
     elif a.cmd == "crop":
         r = crop(a.sheet, a.folder, a.boxes, a.margin)
         code = 1 if r["errors"] else 0
+    elif a.cmd == "upscale":
+        r = upscale(a.input, a.out, a.target, a.backend, a.backend_path, a.model, a.dry_run, a.force, a.work,
+                    a.keep_frames)
+        code = 0 if r["status"] in ("ok", "planned") else 1
     else:
         r = _models_cli(a)
         code = 0

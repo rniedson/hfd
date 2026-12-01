@@ -32,6 +32,7 @@ flowchart LR
 | `prices [--plan] [--import ANSWERS]` | the day's price table in `.higgsfield-director/prices.json`: the free quotes to ask for, their import with what changed since the last table (only the credits, in the plan's order, with `--plan-file`), or reading it; `budget --prices` plans the shots without a quote from it |
 | `preferences [--mode M]` | read or store how the operator wants to work (`follow`, `price`, `ceiling`); refuses a spending field |
 | `crop SHEET DIR NAME:x0,y0,x1,y1...` | write the ffmpeg commands that cut a sketch sheet into frames; runs nothing |
+| `upscale TAKE --out NEW [--target 1080p] [--backend auto\|realesrgan\|lanczos] [--dry-run] [--force]` | enlarge an approved take locally to the delivery size (aspect ratio kept), copy its audio, and check size, frames, duration and audio against the source; runs ffmpeg and, if installed, the AI upscaler; spends no credits |
 | `blind`, `result` | draw X, Y and the order for a blind test, and build its record; only when the operator asks for one |
 
 `--snapshot FILE` swaps the model snapshot for one job. Exit code `1`: the project has errors, listed in `errors`. Exit code `2`: usage, file or input in the wrong format,

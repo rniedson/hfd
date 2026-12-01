@@ -166,6 +166,21 @@ and a quote prices one take.
 
 ## 8. After generation
 
+**Local upscaling.** An approved take generated at 480p or 720p can be enlarged here, with no credits:
+`hfd.py upscale take.mp4 --out take-1080p.mp4 --target 1080p`.
+- **What it does.** Keeps the aspect ratio (never crops or stretches), copies the audio, and checks the size, frame
+  count, duration and audio against the source before it writes the output.
+- **Backends.** With `--backend auto` it uses the AI upscaler when installed (`realesrgan-ncnn-vulkan`; the
+  repository's `THIRD_PARTY_NOTICES.md` says how) and otherwise Lanczos, and the report says which ran.
+- **What to tell the operator first.** Credits saved and time spent are separate: zero credits is not zero time. In
+  the measurement of 2026-11-28 (#59, an M1), the AI upscaler took 0.7 to 2 s a frame, about 1.5 to 4 min for a 5 s
+  take; Lanczos takes seconds.
+- **When the plan uses it.** Plan it before the "ok": generating at 480p and upscaling is a choice to show next to
+  generating at 1080p, with the live quote of each. Never on a rejected take.
+- **After it runs.** Look at the result as `references/quality.md` says ("An upscaled take") before delivering it.
+- **When it fails.** The original stays as it was and the report gives the Lanczos command as a fallback, named as
+  conventional scaling.
+
 Editing, music, voice and subtitles belong to other tools: an audio skill or tool for voice and music, a local video
 editor, or the connector's `video-montage` workflow. Tell the operator where each generated file is.
 

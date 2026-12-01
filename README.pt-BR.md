@@ -119,8 +119,9 @@ cd higgsfield-director && python3 -m unittest discover -s tests -v
 cd .. && python3 tools/check_repo.py
 ```
 
-O `hfd.py` não acessa a rede e não tem dependências. Nada é gerado sem o total cotado e um "ok" explícito, e um "ok"
-nunca vale para o pedido seguinte. Rosto ou voz de pessoa real só com consentimento declarado pelo operador.
+O `hfd.py` não acessa a rede e não tem dependências; só o `hfd.py upscale` roda outros programas (o FFmpeg e, se
+estiver instalado, um ampliador por IA) na máquina do operador. Nada é gerado sem o total cotado e um "ok" explícito,
+e um "ok" nunca vale para o pedido seguinte. Rosto ou voz de pessoa real só com consentimento declarado pelo operador.
 Resultados e a lista completa: [docs/quality.md](docs/quality.md).
 
 ## Aviso
