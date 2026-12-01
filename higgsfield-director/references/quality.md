@@ -163,6 +163,10 @@ The report also carries:
 | Flicker | detail that changes between two frames where the original is still | – |
 | Timing and audio | any check of the report that failed | – |
 
+**Small text from 480p** (2026-12-01, `scripts/upscale_bench.py`): the AI rewrote timecode digits about 6 px tall,
+where Lanczos kept them soft but right; from 1080p they were right in both. Check every small letter and number
+against the original.
+
 **What a measurement on synthetic clips found** (#59, 2026-11-28):
 - The AI made small text and fine lines sharper than Lanczos.
 - It erased intentional grain and smoothed dark gradients.

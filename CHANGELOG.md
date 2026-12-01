@@ -7,6 +7,16 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Local upscaling, the last task (#65, closing #58):
+  - **`scripts/upscale_bench.py`:** a reproducible benchmark of `hfd.py upscale` on clips drawn by ffmpeg. Each clip
+    is made at the delivery size as the truth, then shrunk and compressed like a generated take. The script reports
+    time, seconds a frame, peak memory, size, PSNR, SSIM, temporal PSNR and the checks.
+  - **"Local upscaling" in README.md and README.pt-BR.md:** what the commands do, with the measurement of 2026-12-01
+    on an Apple M1. Lanczos took 0.05 s a frame. The AI took 0.65 to 0.71 s a frame from 480p, 1.27 to 1.29 s from
+    720p and 3.7 s from 1080p to 2160p, all checks passing.
+  - **Findings, also in `references/quality.md`:** from 480p the AI rewrote digits about 6 px tall, and it erased
+    grain.
+  - **Pending:** real people and logos, Intel Macs, Linux and Windows.
 - `hfd.py upscale-page` (#64): the review page's section for an upscaled take, one HTML file written from the
   reports of `upscale`, `compare` and `budget --routes`, with links relative to the page. It shows:
   - the original and upscaled videos and the comparison sheets;
