@@ -21,6 +21,7 @@ class PublicBoundaryTests(unittest.TestCase):
         self.assertEqual([], check_public_path("docs/manual/visual/assets/CAM001.png"))
         self.assertEqual([], check_public_path("lessons-learned/README.md"))
         self.assertEqual([], check_public_path("tools/tests/test_public_boundary.py"))
+        self.assertEqual([], check_public_path("THIRD_PARTY_NOTICES.md"))   # the licences of what the skill calls (#60)
 
     def test_frame_sheets_of_skill_tests_pass_but_not_video(self):
         self.assertEqual([], check_public_path("lessons-learned/tests/2026-11-25-timed-beats/A1-sheet.jpg"))

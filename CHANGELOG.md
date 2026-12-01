@@ -7,6 +7,11 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- `THIRD_PARTY_NOTICES.md` (#60): the licences of the local upscaling backend chosen in #59 (Real-ESRGAN NCNN
+  Vulkan: BSD-3-Clause, MIT, ncnn's BSD-3-Clause with its zlib and BSD parts, libwebp, stb, MoltenVK's Apache-2.0),
+  each linked to its source, and how to install it outside the repository, with the checksum measured on 2026-11-28.
+  Flagged for the maintainer: the model weights state no licence of their own, and the Homebrew FFmpeg build is
+  GPL-3.0-or-later. Nothing is bundled. README.md and README.pt-BR.md point to it.
 - Blocking studio, procedural hands (#44, closed by #56): the human generator's hands are one library that adapts to
   every body (`blocking-studio/human-generator/hands/`). It has the maintainer's 24 poses (Hand DNA v1), three modes
   (articulated bones, a baked preset, simplified meshes) and levels of detail 0 to 4 (332, 70 or 40, 20, 16 and 0
