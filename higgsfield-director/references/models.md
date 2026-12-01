@@ -77,6 +77,13 @@ Never use a remembered number.
 - **Cinema Studio 3.5:** `prompt_language` defaults to `zh` and `generate_audio` to off (live catalog, 2026-11-25).
 - **MiniMax:** there is a third-party report that Hailuo 2.3 became legacy and H3 is the current one (not confirmed).
 
+## Paid upscalers
+
+The snapshot lists Higgsfield's own upscalers: `bytedance_video_upscale` (resolution 1080p, 2k or 4k in the snapshot of
+2026-11-24), `video_upscale` and `bytedance_image_upscale`. Check them live (`models_explore get`) and quote each
+approved take before planning with one. They are one of the routes `hfd.py budget --routes` compares with generating
+at the delivery resolution and with upscaling here, which costs no credits (`references/workflow.md` §8).
+
 ## Validate against the live limits (studio mode, with connector)
 
 Save the `models_explore get` response for the chosen model in a project file and import only that one:

@@ -1,0 +1,22 @@
+{
+ "delivery": "1080p",
+ "reserve": 20,
+ "fps": 24,
+ "local_seconds_per_frame": null,
+ "shots": [
+  {"id": "T01", "duration": 5, "attempts": 2},
+  {"id": "T02", "duration": 5, "attempts": 2}
+ ],
+ "routes": [
+  {"name": "native 1080p", "kind": "native", "model": "seedance_2_0", "resolution": "1080p",
+   "quotes": {"T01": {"test_cost": null, "final_cost": null}, "T02": {"test_cost": null, "final_cost": null}}},
+  {"name": "480p + local AI", "kind": "local_ai", "model": "seedance_2_0", "resolution": "480p",
+   "quotes": {"T01": {"test_cost": null, "final_cost": null}, "T02": {"test_cost": null, "final_cost": null}}},
+  {"name": "480p + Lanczos", "kind": "local_lanczos", "model": "seedance_2_0", "resolution": "480p",
+   "quotes": {"T01": {"test_cost": null, "final_cost": null}, "T02": {"test_cost": null, "final_cost": null}}},
+  {"name": "480p + Higgsfield upscale", "kind": "paid_upscale", "model": "seedance_2_0", "resolution": "480p",
+   "upscaler": "bytedance_video_upscale",
+   "quotes": {"T01": {"test_cost": null, "final_cost": null}, "T02": {"test_cost": null, "final_cost": null}},
+   "upscale_quotes": {"T01": null, "T02": null}}
+ ]
+}

@@ -1718,6 +1718,72 @@ class Prices(unittest.TestCase):
         self.assertNotIn("added_at", snap["models"]["cs4"])
 
 
+class Routes(unittest.TestCase):
+    """budget --routes (#62): the routes to the delivery resolution side by side, credits and local time apart."""
+
+    def routes(self):
+        q = lambda t, f: {"T01": {"test_cost": t, "final_cost": f}, "T02": {"test_cost": t, "final_cost": f}}
+        return {"delivery": "1080p", "reserve": 10, "fps": 24, "local_seconds_per_frame": 2,
+                "shots": [{"id": "T01", "duration": 5, "attempts": 1}, {"id": "T02", "duration": 5}],
+                "routes": [
+                    {"name": "native", "kind": "native", "model": "m", "resolution": "1080p", "quotes": q(1000, 4000)},
+                    {"name": "ai", "kind": "local_ai", "model": "m", "resolution": "480p", "quotes": q(1000, 1000)},
+                    {"name": "lanczos", "kind": "local_lanczos", "model": "m", "resolution": "480p",
+                     "quotes": q(1000, 1000)},
+                    {"name": "paid", "kind": "paid_upscale", "model": "m", "resolution": "480p", "upscaler": "u",
+                     "quotes": q(1000, 1000), "upscale_quotes": {"T01": 1000, "T02": 1000}}]}
+
+    def test_the_routes_side_by_side(self):
+        r = hfd.routes_budget(self.routes())
+        rows = {x["name"]: x for x in r["routes"]}
+        # T01 one attempt + final, T02 two attempts (the default) + final
+        self.assertEqual(rows["native"]["credits"], {"generation": 11000, "upscale": 0, "reserve": 1100,
+                                                     "total": 12100})
+        self.assertEqual(rows["ai"]["credits"]["total"], 5500)
+        self.assertEqual(rows["ai"]["credits"]["saved_vs_native"], 6600)
+        self.assertEqual(rows["paid"]["credits"]["upscale"], 2000)
+        self.assertEqual(rows["paid"]["credits"]["total"], 7700)
+        self.assertEqual(rows["ai"]["local_time"], {"frames": 240, "seconds": 480,
+                                                    "basis": "2 s a frame, measured on this machine (an hfd.py "
+                                                             "upscale report)"})
+        self.assertIsNone(rows["lanczos"]["local_time"]["seconds"])   # never a guessed time
+        self.assertIsNone(rows["native"]["local_time"])
+        self.assertIn(r["cheapest_in_credits"], ("ai", "lanczos"))
+        self.assertIn("never widens", r["reminder"])
+
+    def test_missing_quotes_are_listed_once_each_never_guessed(self):
+        d = self.routes()
+        del d["routes"][1]["quotes"]["T02"]
+        d["routes"][3]["upscale_quotes"] = {}
+        with self.assertRaises(hfd.Error) as e:
+            hfd.routes_budget(d)
+        msg = str(e.exception)
+        self.assertIn("2 estimate(s) missing", msg)
+        self.assertIn("m at 480p, 5 s", msg)
+        self.assertIn("u at 1080p, 5 s (upscale_quotes", msg)
+        template = json.loads((ROOT / "templates" / "routes.json").read_text(encoding="utf-8"))
+        with self.assertRaises(hfd.Error) as e:
+            hfd.routes_budget(template)
+        self.assertIn("3 estimate(s) missing", str(e.exception))
+
+    def test_the_cli_and_what_it_refuses(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "routes.json"
+            f.write_text(json.dumps(self.routes()), encoding="utf-8")
+            code, out, err = _cli("budget", "--routes", f)
+            self.assertEqual(code, 0, err)
+            self.assertEqual(len(json.loads(out)["routes"]), 4)
+            code, _, err = _cli("budget", f, "--routes", f)
+            self.assertEqual(code, 2)
+            self.assertIn("not both", err)
+            bad = self.routes()
+            bad["routes"][0]["kind"] = "magic"
+            f.write_text(json.dumps(bad), encoding="utf-8")
+            code, _, err = _cli("budget", "--routes", f)
+            self.assertEqual(code, 2)
+            self.assertIn("'kind'", err)
+
+
 HAS_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
 FAKE_UPSCALER = """#!/usr/bin/env python3
 # a stand-in for realesrgan-ncnn-vulkan: copies each frame unchanged, or with FAIL set writes none (no GPU)
@@ -1825,6 +1891,7 @@ class Upscale(unittest.TestCase):
         self.assertTrue(all(c["ok"] for c in r["checks"]), r["checks"])
         self.assertIn("audio offset from video (s)", [c["check"] for c in r["checks"]])
         self.assertEqual((r["credits_spent"], r["method"]["backend"]), (0, "lanczos"))
+        self.assertGreater(r["seconds_per_frame"], 0)   # what budget --routes prices the local time with
         self.assertEqual(_digest(take), before)
         self.assertEqual([p.name for p in self.dir.iterdir() if p.name.startswith(".")], [])   # no partial left
 

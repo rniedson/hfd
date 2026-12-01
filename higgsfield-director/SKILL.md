@@ -84,7 +84,9 @@ video stays with the skill that owns it.
 6. **Cost and ok** — quote each step of the preview below in the connector (free), fill in `test_cost`/`final_cost`,
    run `hfd.py budget` and **stop**: show what each step generates, its cost, the cheaper options for it by model and
    resolution (non-negotiable rules), the total and what was already spent
-   in this session. Go on only with an explicit "ok", or within the ceiling in `ceiling` mode.
+   in this session. Go on only with an explicit "ok", or within the ceiling in `ceiling` mode. When the delivery is
+   above the generation resolution, show the routes with `hfd.py budget --routes` (native, upscaled here, paid
+   upscale; `references/workflow.md` §8): local time is not credits, and never widens the ok.
 7. **Preview before spending more** — climb one step at a time, and let the operator change the goal on each one,
    while a change is still cheap:
 

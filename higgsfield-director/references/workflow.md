@@ -148,6 +148,8 @@ S=<skill-folder>
 python3 $S/scripts/hfd.py validate project.json         # errors (exit 1) and warnings
 python3 $S/scripts/hfd.py compile project.json --text   # prompts + parameters ready for the connector
 python3 $S/scripts/hfd.py budget project.json --reserve 20
+python3 $S/scripts/hfd.py budget --routes routes.json      # native vs upscaled routes, credits and local time apart
+python3 $S/scripts/hfd.py upscale take.mp4 --out take-1080p.mp4 --target 1080p   # §8
 python3 $S/scripts/hfd.py export project.json out/      # script.md, shots.csv, subtitles.srt
 python3 $S/scripts/hfd.py optics 85 2 1.8               # field of view and focus range
 ```
@@ -175,8 +177,20 @@ and a quote prices one take.
 - **What to tell the operator first.** Credits saved and time spent are separate: zero credits is not zero time. In
   the measurement of 2026-11-28 (#59, an M1), the AI upscaler took 0.7 to 2 s a frame, about 1.5 to 4 min for a 5 s
   take; Lanczos takes seconds.
-- **When the plan uses it.** Plan it before the "ok": generating at 480p and upscaling is a choice to show next to
-  generating at 1080p, with the live quote of each. Never on a rejected take.
+- **Where it sits.** Approved take → local upscaling → final review (`references/quality.md`) → delivery. Never on
+  a rejected take. Do not regenerate a shot only to raise its resolution when an approved upscale meets the delivery;
+  keep the native route when it is clearly better for the shot (faces, grain, logos).
+- **When the plan uses it.** Before the "ok", whenever the delivery is above the resolution the plan generates at.
+  Put the routes side by side with `hfd.py budget --routes routes.json` (`templates/routes.json`):
+  - native at the delivery resolution;
+  - low resolution plus the AI upscaler here;
+  - low resolution plus Lanczos here;
+  - low resolution plus Higgsfield's own paid upscaler (`bytedance_video_upscale` in the snapshot, quoted once per
+    approved take).
+- **What `budget --routes` asks and gives.** With a quote missing, it lists each distinct estimate to ask the connector
+  for (free). With all of them, it gives each route's credits and what it saves against native, and the local time
+  apart. The local time is priced only from a measurement on this machine: the `seconds_per_frame` of an
+  `hfd.py upscale` report, written as `local_seconds_per_frame`. Without one, the time shows as not measured.
 - **After it runs.** Look at the result as `references/quality.md` says ("An upscaled take") before delivering it.
 - **When it fails.** The original stays as it was and the report gives the Lanczos command as a fallback, named as
   conventional scaling.
