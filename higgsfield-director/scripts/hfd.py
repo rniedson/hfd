@@ -26,6 +26,7 @@ Subcommands:
   upscale   <take.mp4> --out <new.mp4> [--target 1080p] [--backend auto|realesrgan|lanczos] [--dry-run] [--force]
             an approved take enlarged locally to the delivery size, checked against the source; no credits
   compare   <original> <candidate> [...] --out <folder> [--crop name:x0,y0,x1,y1]   sheets to judge an upscale by
+  upscale-page <upscale.json> --out <page.html> [--compare c.json] [--routes r.json --route NAME] [--verdict ...]
 
 --snapshot file.json (in validate, compile, export and models) uses another models snapshot instead of
 data/models.json. No command writes inside the skill folder unless the path is given. `preferences` uses
@@ -47,6 +48,7 @@ import math
 import os
 import re
 import fractions
+import html
 import secrets
 import shlex
 import shutil
@@ -2227,6 +2229,139 @@ def compare(original, candidates, out, crops=()):
                     "take nobody looked at"}
 
 
+VERDICTS = ("pending", "accepted", "rejected")
+APPROVALS = ("pending", "approved", "refused")
+
+
+def _rel(path, base):
+    """A path as the page links it: relative to the page's folder, so the project folder can move as a whole."""
+    try:
+        return Path(os.path.relpath(Path(path).resolve(), base.resolve())).as_posix()
+    except ValueError:   # another drive on Windows
+        return Path(path).resolve().as_uri()
+
+
+def upscale_page(upscale_report, out, compare_report=None, routes_report=None, route=None, spent=None,
+                 verdict="pending", approval="pending", notes=None, title=None):
+    """The review page's section for an upscaled take (#64): one HTML file written from the JSON reports of `upscale`,
+    `compare` and `budget --routes`. It states only what the reports and the operator give; a saving is estimated
+    from quotes, and actual only from the credits the operator says were charged."""
+    if verdict not in VERDICTS or approval not in APPROVALS:
+        raise Error(f"--verdict must be one of {', '.join(VERDICTS)}; --approval one of {', '.join(APPROVALS)}")
+    u = upscale_report
+    if not isinstance(u, dict) or "status" not in u or "source" not in u or "delivery" not in u:
+        raise Error("the first file must be the JSON report of hfd.py upscale (saved with > upscale.json)")
+    if u["status"] == "planned":
+        raise Error("that report is a --dry-run: nothing was upscaled yet")
+    c = compare_report
+    if c is not None and (not isinstance(c, dict) or "sheets" not in c):
+        raise Error("--compare must be the JSON report of hfd.py compare")
+    if verdict != "pending" and not c:
+        raise Error("a verdict needs the sheets it was given on: add --compare (references/quality.md)")
+    out = Path(out).expanduser()
+    if out.suffix.lower() != ".html":
+        raise Error("--out must be an .html file")
+    if not out.parent.is_dir():
+        raise Error(f"{out.parent} does not exist")
+    base = out.parent
+    esc = html.escape
+    s, d, m = u["source"], u["delivery"], u.get("method") or {}
+    rows, problems = [], []
+
+    def row(k, v):
+        rows.append(f"<tr><th>{esc(k)}</th><td>{esc(str(v))}</td></tr>")
+
+    row("Source", f"{s['width']}×{s['height']}, {s.get('frames')} frames at {s.get('rate')} fps, "
+                  f"{s.get('duration')} s, {len(s.get('audio') or [])} audio stream(s)")
+    row("Delivery", f"{d['width']}×{d['height']} ({d.get('target')}, {d.get('aspect_ratio')}, stretch "
+                    f"{d.get('stretch_percent')}%)")
+    row("Method", m.get("kind", "?") + (f": {m['model']} ×{m['model_scale']}" if m.get("model") else ""))
+    if m.get("program"):
+        row("Program", m["program"])
+    ff = u.get("ffmpeg") or {}
+    row("FFmpeg", f"{ff.get('version')} ({ff.get('licence')}), encoder {ff.get('encoder')}")
+    row("Processing time", f"{u.get('seconds_total')} s"
+        + (f", {u['seconds_per_frame']} s a frame" if u.get("seconds_per_frame") else "")
+        + (f", peak memory of the programs run {u['peak_child_memory_mb']} MB" if u.get("peak_child_memory_mb")
+           else ""))
+    row("Credits spent by the upscale", u.get("credits_spent", 0))
+    estimated = actual = "not recorded"
+    if routes_report is not None:
+        rs = {r.get("name"): r for r in (routes_report.get("routes") or []) if isinstance(r, dict)} \
+            if isinstance(routes_report, dict) else {}
+        if route not in rs:
+            names = ", ".join(map(str, rs)) or "none"
+            raise Error(f"--route must name a route of the budget --routes report ({names})")
+        cr = rs[route]["credits"]
+        native = next((r for r in rs.values() if r.get("kind") == "native"), None)
+        n = lambda v: int(v) if float(v).is_integer() else v   # 3000, not 3000.0
+        if "saved_vs_native" in cr:
+            estimated = f"{n(cr['saved_vs_native'])} credits against native ({route}, from the quotes)"
+        if spent is not None and native:
+            actual = (f"{n(round(native['credits']['total'] - spent, 2))} credits: native quoted "
+                      f"{n(native['credits']['total'])}, {n(spent)} charged (as the operator confirmed)")
+    elif route or spent is not None:
+        raise Error("--route and --spent need --routes (the budget --routes report)")
+    row("Credit saving, estimated", estimated)
+    row("Credit saving, actual", actual)
+    checks = u.get("checks") or []
+    crow = "".join(f"<tr class={'ok' if x['ok'] else 'bad'}><td>{esc(x['check'])}</td><td>{esc(str(x['expected']))}"
+                   f"</td><td>{esc(str(x['got']))}</td><td>{'yes' if x['ok'] else 'NO'}</td></tr>" for x in checks)
+    if u["status"] == "failed":
+        problems.append(f"The upscale failed: {u.get('error')}. The original is {u.get('original', 'untouched')}.")
+        if u.get("fallback"):
+            problems.append(f"Offered, not run: {u['fallback']}")
+    problems += [w for w in u.get("warnings") or []]
+    videos = [f"<figure><video controls preload=metadata src=\"{esc(_rel(u['input'], base))}\"></video>"
+              f"<figcaption>original</figcaption></figure>"]
+    if u["status"] == "ok" and Path(u["output"]).exists():
+        videos.append(f"<figure><video controls preload=metadata src=\"{esc(_rel(u['output'], base))}\"></video>"
+                      f"<figcaption>upscaled ({esc(m.get('kind', ''))})</figcaption></figure>")
+    sheets = ""
+    if c:
+        for sh in c["sheets"]:
+            sheets += (f"<figure><img loading=lazy src=\"{esc(_rel(sh['file'], base))}\" alt=\"{esc(sh['what'])}\">"
+                       f"<figcaption>{esc(sh['what'])}. Columns: {esc(', '.join(sh['columns']))}</figcaption>"
+                       "</figure>")
+        metrics = "; ".join(f"{k}: SSIM {v.get('ssim_vs_original')}, frame-difference PSNR "
+                            f"{v.get('temporal_psnr_vs_original')}" for k, v in (c.get("metrics") or {}).items())
+        sheets += f"<p class=note>{esc(metrics)}. {esc(c.get('metrics_note', ''))}</p>"
+        problems += [f"{k}: check failed: {x['check']}" for k, v in (c.get("checks") or {}).items() for x in v
+                     if not x["ok"]]
+    else:
+        sheets = "<p class=bad>No comparison sheets yet: run hfd.py compare before judging (references/quality.md).</p>"
+    judged = {"pending": "not judged yet: nobody has looked at the sheets", "accepted": "accepted",
+              "rejected": "rejected: the original stays, see the notes"}[verdict]
+    approved = {"pending": "waiting for the operator", "approved": "approved by the operator",
+                "refused": "refused by the operator"}[approval]
+    name = title or Path(u["input"]).stem
+    page = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Upscale review: {esc(name)}</title>
+<style>body{{font:15px/1.45 system-ui,sans-serif;margin:24px;max-width:1400px}}
+table{{border-collapse:collapse;margin:8px 0}}
+th,td{{border:1px solid #ccc;padding:4px 8px;text-align:left;vertical-align:top}}figure{{margin:12px 0}}
+img,video{{max-width:100%}}.videos{{display:grid;grid-template-columns:1fr 1fr;gap:12px}}.bad{{color:#a00}}
+.ok td:last-child{{color:#070}}.note{{color:#555}}</style></head><body>
+<h1>Upscale review: {esc(name)}</h1>
+<p><b>Status:</b> {esc(u['status'])} · <b>Verdict:</b> {esc(judged)} · <b>Approval:</b> {esc(approved)}</p>
+{f"<p><b>Notes:</b> {esc(notes)}</p>" if notes else ""}
+<div class=videos>{''.join(videos)}</div>
+<h2>Take and processing</h2><table>{''.join(rows)}</table>
+<h2>Checks against the source</h2><table><tr><th>Check</th><th>Expected</th><th>Got</th><th>OK</th></tr>{crow}</table>
+<h2>Side by side</h2>{sheets}
+<h2>Errors and limitations</h2>{''.join(f'<p>{esc(p)}</p>' for p in problems) or '<p>None reported.</p>'}
+<p class=note>Written by hfd.py upscale-page from the reports of hfd.py upscale and compare. A saving is estimated from
+the connector's quotes; it is actual only from the credits the operator confirms were charged.</p>
+</body></html>
+"""
+    if out.exists() and out.read_text(encoding="utf-8", errors="replace").find("hfd.py upscale-page") < 0:
+        raise Error(f"{out} exists and was not written by upscale-page; choose another name")
+    out.write_text(page, encoding="utf-8")
+    return {"page": str(out), "status": u["status"], "verdict": verdict, "approval": approval,
+            "saving": {"estimated": estimated, "actual": actual},
+            "next": "link this file from the project's review.html and open it for the operator"}
+
+
 # --------------------------------------------------------------------------- CLI
 
 def _models_cli(a):
@@ -2401,6 +2536,17 @@ def main(argv=None):
     s.add_argument("--out", required=True, help="a new (or empty) folder for the sheets")
     s.add_argument("--crop", action="append", default=[], metavar="name:x0,y0,x1,y1",
                    help="a region to see at 1:1 (a face, a logo, the product), in fractions; default the centre")
+    s = sub.add_parser("upscale-page", help="the review page's section for an upscaled take, from the reports")
+    s.add_argument("upscale_report", help="the JSON report of hfd.py upscale")
+    s.add_argument("--out", required=True, help="the .html file to write, in the project's review folder")
+    s.add_argument("--compare", help="the JSON report of hfd.py compare")
+    s.add_argument("--routes", help="the JSON report of hfd.py budget --routes")
+    s.add_argument("--route", help="the route this take followed, as named in --routes")
+    s.add_argument("--spent", type=float, help="credits actually charged for the take, as the operator confirmed")
+    s.add_argument("--verdict", default="pending", choices=VERDICTS, help="after looking at the sheets")
+    s.add_argument("--approval", default="pending", choices=APPROVALS, help="the operator's, never assumed")
+    s.add_argument("--notes", help="what was seen, and why the verdict")
+    s.add_argument("--title")
     a = ap.parse_args(argv)
     try:
         return _run(a)
@@ -2556,6 +2702,11 @@ def _run(a):
     elif a.cmd == "crop":
         r = crop(a.sheet, a.folder, a.boxes, a.margin)
         code = 1 if r["errors"] else 0
+    elif a.cmd == "upscale-page":
+        r = upscale_page(read_json(a.upscale_report), a.out, read_json(a.compare) if a.compare else None,
+                         read_json(a.routes) if a.routes else None, a.route, a.spent, a.verdict, a.approval, a.notes,
+                         a.title)
+        code = 0
     elif a.cmd == "compare":
         r = compare(a.original, a.candidates, a.out, a.crop)
         code = 0

@@ -2005,5 +2005,97 @@ class Compare(unittest.TestCase):
         self.assertIn("favour the Lanczos", r["metrics_note"])
 
 
+class UpscalePage(unittest.TestCase):
+    """hfd.py upscale-page (#64): the review page's section for an upscaled take, from the reports alone."""
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        for name in ("take.mp4", "take-ai.mp4"):
+            (self.dir / name).write_bytes(b"x")
+        (self.dir / "sheets").mkdir()
+        (self.dir / "sheets" / "start-frame5.png").write_bytes(b"x")
+
+    def upscale(self, **kw):
+        r = {"status": "ok", "input": str(self.dir / "take.mp4"), "output": str(self.dir / "take-ai.mp4"),
+             "source": {"width": 854, "height": 480, "frames": 24, "rate": "24", "duration": 1.0, "audio": [{}]},
+             "delivery": {"width": 1920, "height": 1080, "target": "1080p", "aspect_ratio": "16:9",
+                          "stretch_percent": 0.078},
+             "method": {"kind": "AI upscaling", "model": "realesr-animevideov3", "model_scale": 3},
+             "ffmpeg": {"version": "ffmpeg version 9", "licence": "GPL-3.0-or-later", "encoder": "libx264"},
+             "credits_spent": 0, "seconds_total": 15.2, "seconds_per_frame": 0.63, "peak_child_memory_mb": 480,
+             "checks": [{"check": "frames", "expected": 24, "got": 24, "ok": True}], "warnings": ["AI invents detail"]}
+        r.update(kw)
+        return r
+
+    def compare(self):
+        return {"sheets": [{"file": str(self.dir / "sheets" / "start-frame5.png"), "what": "the whole start frame (5)",
+                            "columns": ["original", "take-ai"]}],
+                "metrics": {"take-ai": {"ssim_vs_original": 0.8, "temporal_psnr_vs_original": 32.6}},
+                "metrics_note": "they favour the Lanczos version", "checks": {"take-ai": []}}
+
+    def routes(self):
+        return {"routes": [{"name": "native", "kind": "native", "credits": {"total": 5000}},
+                           {"name": "ai", "kind": "local_ai", "credits": {"total": 2000, "saved_vs_native": 3000}}]}
+
+    def test_the_page_holds_every_item_and_links_relative(self):
+        page = self.dir / "upscale-take.html"
+        r = hfd.upscale_page(self.upscale(), page, self.compare(), self.routes(), "ai", 2000, "accepted", "pending",
+                             "the digits keep their shape")
+        text = page.read_text(encoding="utf-8")
+        for item in ('src="take.mp4"', 'src="take-ai.mp4"', 'src="sheets/start-frame5.png"', "854×480", "1920×1080",
+                     "realesr-animevideov3 ×3", "15.2 s, 0.63 s a frame", "Credits spent by the upscale",
+                     "3000 credits against native (ai, from the quotes)",
+                     "3000 credits: native quoted 5000, 2000 charged", "Verdict:</b> accepted",
+                     "waiting for the operator", "AI invents detail", "favour the Lanczos",
+                     "Columns: original, take-ai"):
+            self.assertIn(item, text)
+        self.assertEqual(r["saving"]["actual"], "3000 credits: native quoted 5000, 2000 charged (as the operator "
+                                                "confirmed)")
+
+    def test_nothing_is_claimed_that_was_not_given(self):
+        page = self.dir / "p.html"
+        hfd.upscale_page(self.upscale(), page)
+        text = page.read_text(encoding="utf-8")
+        self.assertIn("not judged yet: nobody has looked", text)
+        self.assertIn("No comparison sheets yet", text)
+        self.assertEqual(text.count("not recorded"), 2)   # neither saving, without the routes and the charge
+        for kw, words in (({"verdict": "accepted"}, "needs the sheets"), ({"route": "ai"}, "need --routes"),
+                          ({"spent": 2000}, "need --routes")):
+            with self.assertRaises(hfd.Error) as e:
+                hfd.upscale_page(self.upscale(), page, **kw)
+            self.assertIn(words, str(e.exception))
+        with self.assertRaises(hfd.Error):
+            hfd.upscale_page(self.upscale(), page, routes_report=self.routes(), route="magic")
+        with self.assertRaises(hfd.Error):
+            hfd.upscale_page(self.upscale(status="planned"), page)
+
+    def test_a_failed_upscale_shows_the_error_and_the_fallback_not_run(self):
+        page = self.dir / "p.html"
+        hfd.upscale_page(self.upscale(status="failed", error="the AI upscaler wrote 0 of 24 frames",
+                                      original="untouched", fallback="python3 hfd.py upscale ... --backend lanczos"),
+                         page)
+        text = page.read_text(encoding="utf-8")
+        self.assertIn("The upscale failed: the AI upscaler wrote 0 of 24 frames. The original is untouched.", text)
+        self.assertIn("Offered, not run: python3 hfd.py upscale", text)
+        self.assertNotIn('src="take-ai.mp4"', text)
+
+    def test_it_escapes_text_and_keeps_other_files(self):
+        page = self.dir / "p.html"
+        hfd.upscale_page(self.upscale(), page, notes="<script>alert(1)</script>")
+        self.assertNotIn("<script>", page.read_text(encoding="utf-8"))
+        hfd.upscale_page(self.upscale(), page)   # its own page is rewritten
+        other = self.dir / "review.html"
+        other.write_text("<p>the operator's page</p>", encoding="utf-8")
+        with self.assertRaises(hfd.Error):
+            hfd.upscale_page(self.upscale(), other)
+        self.assertEqual(other.read_text(encoding="utf-8"), "<p>the operator's page</p>")
+        report = self.dir / "upscale.json"
+        report.write_text(json.dumps(self.upscale()), encoding="utf-8")
+        code, out, err = _cli("upscale-page", report, "--out", self.dir / "q.html")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out)["verdict"], "pending")
+
+
 if __name__ == "__main__":
     unittest.main()
