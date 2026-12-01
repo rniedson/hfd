@@ -138,3 +138,5 @@ Resultados e a lista completa: [docs/quality.md](docs/quality.md).
 Código e texto da skill: [MIT](LICENSE), © 2026 Robson Niedson. O manual ilustrado e o emblema:
 [CC BY-SA 4.0](docs/manual/LICENSE-DOCS.md). O demo, as imagens de referência e os manequins têm a licença registrada
 na própria pasta. Higgsfield, Kling, Seedance, Veo e outros nomes são marcas dos seus donos.
+A ampliação local em construção usa programas que o operador instala à parte, nenhum incluído aqui: as licenças e
+como instalá-los estão em [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (em inglês).
