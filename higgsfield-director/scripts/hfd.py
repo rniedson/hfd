@@ -11,7 +11,7 @@ installs nothing.
 Subcommands:
   validate  <project.json>            rules, camera, continuity, axis, dialogue and model
   compile   <project.json> [--text]   one prompt per shot + parameters ready for the connector
-  budget    <project.json> | --shots N --test-cost X --final-cost Y
+  budget    <project.json> | --shots N --test-cost X --final-cost Y | --routes routes.json
   optics    <mm> <distance_m> [aperture]
   export    <project.json> <folder>   script.md, shots.csv and (with dialogue) subtitles.srt
   score     <evaluation.json>         score 0-100 with mandatory evidence
@@ -1080,6 +1080,85 @@ def budget(shots, reserve=20.0, attempts=None):
             "reminder": "the cost is the connector's estimate; generate only after the operator's ok with this total"}
 
 
+ROUTE_KINDS = {"native": "generated at the delivery resolution",
+               "local_ai": "generated low, enlarged here by the AI upscaler (hfd.py upscale)",
+               "local_lanczos": "generated low, enlarged here by Lanczos (hfd.py upscale --backend lanczos)",
+               "paid_upscale": "generated low, enlarged by Higgsfield's own upscaler (credits)"}
+
+
+def routes_budget(d):
+    """The routes to the delivery resolution side by side (#62): the credits of each, from the connector's quotes, and
+    the local time of each, apart. A missing quote is named, never guessed; a local route's time comes only from a
+    measurement on this machine (the seconds_per_frame of an hfd.py upscale report)."""
+    if not isinstance(d, dict) or not isinstance(d.get("routes"), list) or not d["routes"]:
+        raise Error("the routes file needs 'shots' and a non-empty 'routes' list (references/workflow.md §8)")
+    shots = d.get("shots")
+    if not isinstance(shots, list) or not shots or not all(isinstance(t, dict) and is_text(t.get("id"))
+                                                           for t in shots):
+        raise Error("'shots' must be a non-empty list of objects with an 'id'")
+    reserve = d.get("reserve", 20)
+    fps, spf = d.get("fps"), d.get("local_seconds_per_frame")
+    out, native, missing = [], None, {}   # each distinct estimate to ask for -> the route/shot pairs it fills
+    for r in d["routes"]:
+        if not isinstance(r, dict) or r.get("kind") not in ROUTE_KINDS or not is_text(r.get("name")):
+            raise Error(f"every route needs a 'name' and a 'kind' ({', '.join(ROUTE_KINDS)})")
+        quotes, up = r.get("quotes") or {}, r.get("upscale_quotes") or {}
+        lines = []
+        for t in shots:
+            q = quotes.get(t["id"]) if isinstance(quotes, dict) else None
+            if not isinstance(q, dict) or not is_number(q.get("test_cost")) or not is_number(q.get("final_cost")):
+                missing.setdefault(f"{r.get('model') or 'the model'} at {r.get('resolution') or 'the route resolution'}"
+                                   f", {t.get('duration', '?')} s (test_cost and final_cost)", []).append(
+                    f"{r['name']}/{t['id']}")
+                continue
+            lines.append({"id": t["id"], "test_cost": q["test_cost"], "final_cost": q["final_cost"],
+                          **({"attempts": t["attempts"]} if "attempts" in t else {})})
+        upscale_credits = 0.0
+        if r["kind"] == "paid_upscale":
+            for t in shots:
+                c = up.get(t["id"]) if isinstance(up, dict) else None
+                if not is_number(c) or c < 0:
+                    missing.setdefault(f"{r.get('upscaler') or 'the upscaler model'} at "
+                                       f"{d.get('delivery') or 'the delivery resolution'}, {t.get('duration', '?')} s "
+                                       "(upscale_quotes, once per approved take)", []).append(f"{r['name']}/{t['id']}")
+                    continue
+                upscale_credits += c
+        if missing:
+            continue
+        gen = budget(lines, 0)
+        base = round(gen["base"] + upscale_credits, 2)
+        kept = round(base * reserve / 100, 2) if is_number(reserve) and reserve >= 0 else 0
+        local = None
+        if r["kind"] in ("local_ai", "local_lanczos"):
+            seconds = sum(t["duration"] for t in shots if is_number(t.get("duration")))
+            frames = seconds * fps if is_number(fps) else None
+            measured = r.get("local_seconds_per_frame", spf if r["kind"] == "local_ai" else None)
+            local = ({"frames": round(frames), "seconds": round(frames * measured), "basis":
+                      f"{measured} s a frame, measured on this machine (an hfd.py upscale report)"}
+                     if frames and is_number(measured) else
+                     {"frames": round(frames) if frames else None, "seconds": None,
+                      "basis": "not measured: run hfd.py upscale on one approved take and read its seconds_per_frame"})
+        row = {"name": r["name"], "kind": r["kind"], "what": ROUTE_KINDS[r["kind"]],
+               "model": r.get("model"), "resolution": r.get("resolution"),
+               "credits": {"generation": gen["base"], "upscale": round(upscale_credits, 2), "reserve": kept,
+                           "total": round(base + kept, 2)},
+               "local_time": local}
+        if r["kind"] == "native" and native is None:
+            native = row
+        out.append(row)
+    if missing:
+        raise Error(f"{len(missing)} estimate(s) missing; ask the connector for each (free) and fill them in, never "
+                    "a remembered price: " + "; ".join(f"{k} for {', '.join(v)}" for k, v in missing.items()))
+    for row in out:
+        if native and row is not native:
+            row["credits"]["saved_vs_native"] = round(native["credits"]["total"] - row["credits"]["total"], 2)
+    cheapest = min(out, key=lambda x: x["credits"]["total"])["name"]
+    return {"delivery": d.get("delivery"), "reserve_pct": reserve, "routes": out, "cheapest_in_credits": cheapest,
+            "reminder": "credits and local time are apart: zero credits is not zero time. The ok covers the credits "
+                        "of the route chosen; local processing never widens it. Only an approved take is upscaled, "
+                        "and a local route is judged by looking at it (references/quality.md)"}
+
+
 def optics(f, d, n=2.8, sensor=36.0, coc=0.03):
     if not all(is_number(x) and x > 0 for x in (f, d, n, sensor, coc)):
         raise Error("use positive numbers: focal length (mm), distance (m), aperture")
@@ -1996,6 +2075,8 @@ def upscale(src, out, target="1080p", backend="auto", backend_path=None, model=R
             else:
                 os.replace(partial, out)
                 report["output_bytes"] = out.stat().st_size
+                # what a route plan uses to price the local time (budget --routes): this machine, this take
+                report["seconds_per_frame"] = round(sum(x["seconds"] for x in steps) / max(info["frames"], 1), 3)
     finally:
         if partial.exists():
             partial.unlink()
@@ -2115,6 +2196,8 @@ def main(argv=None):
     s.add_argument("--prices", nargs="?", const="", metavar="TABLE",
                    help="fill the shots without a price from today's table (default .higgsfield-director/prices.json)")
     s.add_argument("--snapshot", help="models snapshot to use instead of data/models.json")
+    s.add_argument("--routes", metavar="ROUTES",
+                   help="compare the routes to the delivery resolution (native, local AI, Lanczos, paid upscale)")
     s = sub.add_parser("prices", help="the day's price table: --plan the free quotes, --import the answers, or read it")
     s.add_argument("--plan", action="store_true", help="list the estimate requests that make the table")
     s.add_argument("--type", choices=["video", "image", "all"], default="video")
@@ -2248,6 +2331,11 @@ def _run(a):
             for w in r["warnings"]:
                 print(f"WARNING: {w}")
             return 0
+    elif a.cmd == "budget" and a.routes:
+        if a.file:
+            raise Error("use a project or --routes, not both")
+        r = routes_budget(read_json(a.routes))
+        code = 0
     elif a.cmd == "budget":
         if a.file:
             p = load_project(a.file, loaded)

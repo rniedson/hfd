@@ -44,3 +44,9 @@ it for them, instead of saying "I checked and it is right".
   and the operator said "ok" to it.
 - Ambiguous error, expired quote or a parameter change: follow the protocol in `references/connector.md` in every
   mode.
+- **Local upscaling** (`hfd.py upscale`, `references/workflow.md` §8) spends no credits, so it never uses up or widens
+  an authorization: the "ok", the total or the ceiling cover the credits of the route chosen, and choosing a
+  low-resolution route does not free the difference for anything else. Its time is said apart from the credits. In
+  `follow` mode, the operator sees the upscaled take next to the original before it is delivered; in `price` and
+  `ceiling`, the skill checks it and shows it at the end. Higgsfield's paid upscaler is a generation like any other:
+  quoted, and inside the "ok" or the ceiling.

@@ -7,6 +7,14 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- `hfd.py budget --routes` (#62): the routes to the delivery resolution side by side. They are native, low
+  resolution plus the AI upscaler here, plus Lanczos, and plus Higgsfield's paid upscaler. Each shows its credits
+  from the connector's quotes and what it saves against native, with the local time apart. A missing quote is
+  listed as the distinct estimates to ask for, and never guessed. The local time comes only from a measurement on
+  the operator's machine: `hfd.py upscale` now reports `seconds_per_frame`. `templates/routes.json` is the starting
+  point. `references/workflow.md` §8 places the stage (approved take, then upscaling, then final review), and
+  `references/modes.md` says local processing never widens an ok or a ceiling. `references/models.md` lists the
+  paid upscalers, and step 6 of `SKILL.md` names the routes.
 - `hfd.py upscale` (#61): an approved take enlarged locally to the delivery size (`--target 720p|1080p|1440p|2160p`),
   the aspect ratio kept (a source within 1% of a common ratio is delivered at it exactly; nothing is cropped or
   stretched past 1%). It runs ffmpeg and ffprobe, and `realesrgan-ncnn-vulkan` with `realesr-animevideov3` (#59) when
