@@ -18,7 +18,7 @@
     "storyboard",
     "credits"
   ],
-  "icon": "./assets/icon.png",
+  "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://rniedson.github.io/hfd/",
   "supportUrl": "https://github.com/rniedson/hfd/issues",
   "privacyPolicyUrl": "https://github.com/rniedson/hfd/blob/main/PRIVACY.md"

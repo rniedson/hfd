@@ -136,7 +136,7 @@ python3 <skill>/scripts/hfd.py budget project.json --prices  # a shot with no qu
 Each quote is a small tool call. In the main conversation, though, the large model writes every request and re-reads
 the whole conversation on each turn. Take the cheapest way available:
 
-1. **The script, with no model** ([`scripts/connector.py`](../scripts/README.md#the-connector-script)). It talks to
+1. **The script, with no model** ([`scripts/connector.py`](https://github.com/rniedson/hfd/blob/v6.1.0/higgsfield-director/scripts/README.md#the-connector-script)). It talks to
    the connector's server itself, with the operator's own sign-in, and runs the whole routine: the plan, one quote per
    request, the import.
 

@@ -17,7 +17,9 @@ credits, billing or the connector itself go to Higgsfield support; tell the oper
 kind.
 
 Paths below are relative to the folder of this `SKILL.md`. The program is `scripts/hfd.py` (Python 3.9+, standard
-library only, no network): run `python3 <skill-folder>/scripts/hfd.py ...` from the operator's project folder.
+library only, no network): run `python3 <skill-folder>/scripts/hfd.py ...` from the operator's project folder. **No
+`scripts/` beside this file** (the plugin from Claude's plugin directory is text only): do by hand what a step gives
+to `hfd.py`, say so, and keep every rule; the full skill with its scripts is in the repository's marketplace.
 
 This is a shared skill containing reusable methods only. Keep each production's brief, characters, scripts,
 sketches, images, preferences, quotes and results in the operator's project folder, **outside this skill and its

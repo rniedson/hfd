@@ -46,4 +46,4 @@ writes what came back into the shot; until then `budget` refuses to run.
 ## Fill only what the request gives
 
 `project.json` fills camera, optics and lighting to show where they go when a request asks for a look. For a plain
-request, leave them out: `compile` joins only what is filled in ([`scripts/`](../scripts/README.md#a-plain-shot-compiled)).
+request, leave them out: `compile` joins only what is filled in ([`scripts/`](https://github.com/rniedson/hfd/blob/v6.1.0/higgsfield-director/scripts/README.md#a-plain-shot-compiled)).
