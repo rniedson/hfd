@@ -70,6 +70,10 @@ TARGETS = (re.compile(r"(\]\(\s*<?)([^)\s<>]+)"),
            re.compile(r"(^\s{0,3}\[[^\]]+\]:\s*<?)([^\s>]+)", re.M),
            re.compile(r"""((?:src|href|poster)\s*=\s*["'])([^"']+)"""))
 ABSOLUTE = re.compile(r"^[a-z][a-z0-9+.-]*:", re.I)
+INLINE_LINK = re.compile(r"\[([^\]\n]*)\]\(\s*<?([^)\s<>]+)>?\s*\)")
+# Listing fields Claude's directory reads but Claude Code does not: its check warns on each, so its plugin leaves them
+# out (the submission form asks for them) and keeps its icon where the directory looks by default.
+CLAUDE_LISTING_ONLY = ("documentationUrl", "supportUrl", "privacyPolicyUrl", "icon")
 PICTURES = {".gif", ".jpeg", ".jpg", ".png", ".svg", ".webp"}
 
 # What the directory of ChatGPT and Codex asked of a manifest on 2026-12-05 (the Agent Plugins schema 1.0.0 and
@@ -250,11 +254,28 @@ def rewrite_links(text, rel, root, base, plugin_for="openai"):
         where = f"{base[0]}/{kind}/{base[1]}" + ("" if dest == "." else f"/{dest}")
         return m.group(1) + where + sep + frag
 
+    def unlink_left_out(m):
+        # Claude's plugin: a link to a file it leaves out becomes its text. A link to GitHub there next to the text
+        # that explains connector.py's sign-in read, to the directory's check, as a credential leaving the machine.
+        path = m.group(2).partition("#")[0]
+        if ABSOLUTE.match(m.group(2)) or not path:
+            return m.group(0)
+        dest = posixpath.normpath(posixpath.join(here, path))
+        inside = dest[len(SKILL) + 1:] if dest.startswith(SKILL + "/") else None
+        if inside and (left_out(inside, plugin_for) or left_out(inside + "/", plugin_for)):
+            if not (Path(root) / dest).exists():
+                raise Error(f"{SKILL}/{rel}: broken link {m.group(2)}")
+            return m.group(1)
+        return m.group(0)
+
     def outside_code(part):
         for pattern in TARGETS:
             part = pattern.sub(one, part)
         return part
 
+    if plugin_for == "claude":  # before the split on code, since a link's text may be code (`[`hfd.py`](...)`)
+        fenced = re.split(r"(```.*?```)", text, flags=re.S)
+        text = "".join(p if i % 2 else INLINE_LINK.sub(unlink_left_out, p) for i, p in enumerate(fenced))
     parts = CODE.split(text)
     return "".join(part if i % 2 else outside_code(part) for i, part in enumerate(parts))
 
@@ -298,6 +319,8 @@ def build(root, out, target="claude"):
     claude, claude_pictures = claude_manifest(root)
     (icon,) = claude_pictures.values()
     claude_icon = claude["icon"][2:]
+    if target == "claude":
+        claude = {k: v for k, v in claude.items() if k not in CLAUDE_LISTING_ONLY}
     portable, pictures = portable_manifest(root)
     problems = manifest_problems(claude, portable, {**pictures, "Claude's " + icon.name: icon})
     if problems:

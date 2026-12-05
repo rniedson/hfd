@@ -122,7 +122,11 @@ class Repository(unittest.TestCase):
         for f in files:
             self.assertFalse(f.endswith((".py", ".sh")), f)
         readme = (self.tmp / "claude/README.md").read_text(encoding="utf-8")
-        self.assertIn(f"/blob/v{self.manifest['version']}/{SKILL}/scripts/README.md", readme)
+        self.assertNotIn(f"{SKILL}/scripts/", readme, "a link to what Claude's plugin leaves out becomes its text")
+        self.assertIn("`scripts/connector.py`", readme)
+        built = json.loads((self.tmp / "claude" / CLAUDE).read_text(encoding="utf-8"))
+        for key in ("documentationUrl", "supportUrl", "privacyPolicyUrl", "icon"):
+            self.assertNotIn(key, built, "a listing field the directory warns about; the form asks for it")
         self.assertIn("No\n`scripts/` beside this file", (self.tmp / "claude" / IN_PLUGIN / "SKILL.md").read_text())
 
     def test_two_builds_are_the_same(self):

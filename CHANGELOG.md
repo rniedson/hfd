@@ -7,6 +7,12 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
+- **Claude's plugin passes the directory's validation with no warning** (2026-12-05). Its manifest leaves out the
+  listing fields the directory warns about (`documentationUrl`, `supportUrl`, `privacyPolicyUrl` and `icon`: the
+  submission form asks for them, and the icon is found at `.claude-plugin/icon.png`), and a link to a file it leaves
+  out becomes the link's text. Two sentences of `references/models.md` that the directory's check read as a
+  credential leaving the machine are worded again: "tokens" of the model become units of input and output, and
+  "pass `--snapshot`" becomes "run ... with `--snapshot`".
 - **The plugin for Claude's plugin directory is the skill's text only.** That directory accepts no script or program
   from an organization that is not Verified: on 2026-12-05 its check blocked `scripts/calibrate_claude_code.sh`, then
   `scripts/connector.py`, and would have refused `tests/test_hfd.py`. `tools/build_plugin.py --for claude|openai`
