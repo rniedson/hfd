@@ -33,10 +33,10 @@ flowchart TD
 |---|---|---|
 | [`SKILL.md`](skills/higgsfield-director/SKILL.md) | the scope, the 9-step flow and the rules that never bend | the agent, on every request |
 | [`references/`](skills/higgsfield-director/references/README.md) | 9 guides: flow, pre-production, prompt, vocabulary, models, connector, quality, modes, calibration | the agent, one guide per step |
-| [`scripts/`](https://github.com/rniedson/hfd/blob/v6.1.0/higgsfield-director/scripts/README.md) | `hfd.py`, the offline helper; `connector.py`, the day's quotes without the model; the blind-test runner | the agent, in studio mode |
+| `scripts/` | `hfd.py`, the offline helper; `connector.py`, the day's quotes without the model; the blind-test runner | the agent, in studio mode |
 | [`data/`](skills/higgsfield-director/data/README.md) | the dated model snapshot and the scoring weights | `hfd.py` |
 | [`templates/`](skills/higgsfield-director/templates/README.md) | projects to copy and fill in | the agent, at the start of a studio job |
-| [`tests/`](https://github.com/rniedson/hfd/blob/v6.1.0/higgsfield-director/tests/README.md) | the unit tests, standard library only | CI and contributors |
+| `tests/` | the unit tests, standard library only | CI and contributors |
 | [`agents/openai.yaml`](skills/higgsfield-director/agents/openai.yaml) | the name and default prompt Codex shows | Codex only |
 
 ## What happens on a request, for example
@@ -83,11 +83,11 @@ installs nothing and downloads no code.
 
 | What | It runs | Network | It writes |
 |---|---|---|---|
-| [`scripts/hfd.py`](https://github.com/rniedson/hfd/blob/v6.1.0/higgsfield-director/scripts/README.md) | Python, standard library only | none | only the paths it is given; by default `.higgsfield-director/preferences.json` and `.higgsfield-director/prices.json` in the current folder |
+| `scripts/hfd.py` | Python, standard library only | none | only the paths it is given; by default `.higgsfield-director/preferences.json` and `.higgsfield-director/prices.json` in the current folder |
 | `hfd.py upscale` and `compare` | FFmpeg and, when you installed one, an AI upscaler, on the takes you name | none | the files and folders you name |
 | `scripts/upscale_bench.py` | FFmpeg and `hfd.py upscale`, on clips it draws itself | none | only under `--out` |
-| [`scripts/connector.py`](https://github.com/rniedson/hfd/blob/v6.1.0/higgsfield-director/scripts/README.md#the-connector-script) | Python, standard library only; your browser, once, for your own sign-in | the Higgsfield connector's server and the sign-in server it names, nothing else | the sign-in, in `~/.config/higgsfield-director/connector.json`, which only you can read; the day's price table in the current folder |
-| [`scripts/calibrate_claude_code.sh`](https://github.com/rniedson/hfd/blob/v6.1.0/higgsfield-director/scripts/README.md#the-blind-test-runner) | two Claude Code sessions that cannot generate, for a blind test you ask for | what those sessions send to your agent's provider and to the connector's free tools | the new folder you name |
+| `scripts/connector.py` | Python, standard library only; your browser, once, for your own sign-in | the Higgsfield connector's server and the sign-in server it names, nothing else | the sign-in, in `~/.config/higgsfield-director/connector.json`, which only you can read; the day's price table in the current folder |
+| `scripts/calibrate_claude_code.sh` | two Claude Code sessions that cannot generate, for a blind test you ask for | what those sessions send to your agent's provider and to the connector's free tools | the new folder you name |
 | looking at a result | FFmpeg, on a take you generated, to see its first, middle and last frames; Whisper, when you installed it, to check a generated line of dialogue | none | the frames, beside the take |
 | the review page | your system's default application, on `review.html`, a file in your project | none | nothing |
 

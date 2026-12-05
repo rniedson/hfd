@@ -136,7 +136,7 @@ python3 <skill>/scripts/hfd.py budget project.json --prices  # a shot with no qu
 Each quote is a small tool call. In the main conversation, though, the large model writes every request and re-reads
 the whole conversation on each turn. Take the cheapest way available:
 
-1. **The script, with no model** ([`scripts/connector.py`](https://github.com/rniedson/hfd/blob/v6.1.0/higgsfield-director/scripts/README.md#the-connector-script)). It talks to
+1. **The script, with no model** (`scripts/connector.py`). It talks to
    the connector's server itself, with the operator's own sign-in, and runs the whole routine: the plan, one quote per
    request, the import.
 
@@ -160,14 +160,14 @@ the whole conversation on each turn. Take the cheapest way available:
 3. **The main conversation**, when neither is available.
 
 Measured on 2026-11-27, with that day's 29 quotes, which came back with the same 29 prices each way: the script took
-43.2 s and no tokens; the subagent took 23.5 s and 5 turns of the small model, plus one turn of the main conversation
-to send the brief and one to read the summary; the main conversation alone took two turns of the large model, which wrote 5,276 tokens and
-re-read 550,485 (the whole conversation, each turn).
+43.2 s and no model at all; the subagent took 23.5 s and 5 turns of the small model, plus one turn of the main
+conversation to hand over the brief and one to read the summary; the main conversation alone took two turns of the
+large model, which wrote 5,276 units of output and re-read 550,485 of input (the whole conversation, each turn).
 
 ### New models
 
 New models come out often. Reading the whole catalog (`models_explore list`, video and image, every page, about 7
-pages) costs tens of thousands of tokens, so it happens once a week or when the operator asks, not every day.
+pages) costs tens of thousands of units of model input, so it happens once a week or when the operator asks, not every day.
 `hfd.py prices` says when the project's catalog is more than 7 days old.
 
 ```bash
@@ -177,5 +177,5 @@ python3 <skill>/scripts/hfd.py models --import video-1.json video-2.json ... ima
 
 The result lists the models that appeared (`added`) and disappeared (`removed`). A new model is dated (`added_at`)
 and joins the day's price table for its first 30 days, so its price is known the day after it appears. Tell the
-operator what is new; then pass `--snapshot .higgsfield-director/models.json` to the commands of the project.
+operator what is new; then run the commands of the project with `--snapshot .higgsfield-director/models.json`.
 
