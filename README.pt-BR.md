@@ -110,7 +110,7 @@ Gerei no Kling uma moça andando e os pés deslizam no chão. Como corrijo o pro
 | [Casos](docs/showcases/README.md) | o que a skill fez em pedidos reais, com os créditos gastos |
 | [`blocking-studio/`](blocking-studio/README.md) | storyboards 3D animados com manequins cinza, com mãos procedurais que fazem poses, para planejar uma tomada antes de gastar créditos |
 | [Qualidade](docs/quality.md) | testes, testes de roteamento e propriedades de segurança, com os resultados |
-| [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md) · [SECURITY](SECURITY.md) · [PRIVACY](PRIVACY.md) | mudanças, como contribuir, como relatar um problema, o que a skill faz com os dados |
+| [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md) · [SECURITY](SECURITY.md) · [PRIVACY](PRIVACY.md) · [TERMS](TERMS.md) | mudanças, como contribuir, como relatar um problema, o que a skill faz com os dados, os termos de uso (em inglês) |
 
 ## Ampliação local
 

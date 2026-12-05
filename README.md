@@ -109,7 +109,7 @@ I made a woman walking in Kling and her feet slide on the floor. How do I fix th
 | [Showcases](docs/showcases/README.md) | what the skill did on real requests, with the credits spent |
 | [`blocking-studio/`](blocking-studio/README.md) | animated 3D storyboards with gray mannequins, with posable procedural hands, to plan a shot before spending credits |
 | [Quality](docs/quality.md) | tests, routing checks and security properties, with their results |
-| [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md) · [SECURITY](SECURITY.md) · [PRIVACY](PRIVACY.md) | changes, how to contribute, how to report a problem, what the skill does with data |
+| [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md) · [SECURITY](SECURITY.md) · [PRIVACY](PRIVACY.md) · [TERMS](TERMS.md) | changes, how to contribute, how to report a problem, what the skill does with data, the terms of use |
 
 ## Local upscaling
 

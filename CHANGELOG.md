@@ -5,6 +5,12 @@ All notable changes to this project are listed here. The format follows
 
 ## Unreleased
 
+### Added
+
+- **`TERMS.md`:** the terms of use (unofficial project, your account and credits, what not to do, no warranty),
+  linked from both READMEs and named as the terms address in both plugin manifests (`termsOfServiceUrl`,
+  `termsOfServiceURL`). Claude's plugin leaves it out of its manifest, with the other listing addresses.
+
 ### Changed
 
 - **Claude's plugin passes the directory's validation with no warning** (2026-12-05). Its manifest leaves out the

@@ -73,7 +73,7 @@ ABSOLUTE = re.compile(r"^[a-z][a-z0-9+.-]*:", re.I)
 INLINE_LINK = re.compile(r"\[([^\]\n]*)\]\(\s*<?([^)\s<>]+)>?\s*\)")
 # Listing fields Claude's directory reads but Claude Code does not: its check warns on each, so its plugin leaves them
 # out (the submission form asks for them) and keeps its icon where the directory looks by default.
-CLAUDE_LISTING_ONLY = ("documentationUrl", "supportUrl", "privacyPolicyUrl", "icon")
+CLAUDE_LISTING_ONLY = ("documentationUrl", "supportUrl", "privacyPolicyUrl", "termsOfServiceUrl", "icon")
 PICTURES = {".gif", ".jpeg", ".jpg", ".png", ".svg", ".webp"}
 
 # What the directory of ChatGPT and Codex asked of a manifest on 2026-12-05 (the Agent Plugins schema 1.0.0 and
