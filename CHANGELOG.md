@@ -5,7 +5,16 @@ All notable changes to this project are listed here. The format follows
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+
+- **The plugin for Claude's plugin directory is the skill's text only.** That directory accepts no script or program
+  from an organization that is not Verified: on 2026-12-05 its check blocked `scripts/calibrate_claude_code.sh`, then
+  `scripts/connector.py`, and would have refused `tests/test_hfd.py`. `tools/build_plugin.py --for claude|openai`
+  builds per directory: Claude's plugin leaves out `scripts/` and `tests/`, carries only its own manifest, and has its
+  icon at `.claude-plugin/icon.png`; links to what it leaves out go to GitHub. The ZIP for ChatGPT and Codex keeps the
+  scripts (without the tests and the blind-test runner). Built from this change, Claude's plugin passes the
+  directory's validation with warnings only. `SKILL.md` says what to do when `scripts/` is missing: do by hand what a
+  step gives to `hfd.py`, say so, and keep every rule.
 
 ## [6.1.0] — 2026-12-05
 
