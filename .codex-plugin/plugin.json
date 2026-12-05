@@ -21,6 +21,7 @@
     "websiteURL": "https://rniedson.github.io/hfd/",
     "supportURL": "https://github.com/rniedson/hfd/issues",
     "privacyPolicyURL": "https://github.com/rniedson/hfd/blob/main/PRIVACY.md",
+    "termsOfServiceURL": "https://github.com/rniedson/hfd/blob/main/TERMS.md",
     "defaultPrompt": [
       "Use $higgsfield-director to plan the shots, write the prompts, estimate the credit cost and wait for my ok before generating."
     ],
