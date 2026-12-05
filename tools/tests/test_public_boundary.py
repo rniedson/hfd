@@ -22,6 +22,9 @@ class PublicBoundaryTests(unittest.TestCase):
         self.assertEqual([], check_public_path("lessons-learned/README.md"))
         self.assertEqual([], check_public_path("tools/tests/test_public_boundary.py"))
         self.assertEqual([], check_public_path("THIRD_PARTY_NOTICES.md"))   # the licences of what the skill calls (#60)
+        self.assertEqual([], check_public_path("PRIVACY.md"))               # what the skill does with data
+        self.assertEqual([], check_public_path("docs/assets/icon.png"))     # the plugin's icon, beside the emblem
+        self.assertNotEqual([], check_public_path("higgsfield-director/.claude-plugin/plugin.json"))  # see build_plugin
 
     def test_frame_sheets_of_skill_tests_pass_but_not_video(self):
         self.assertEqual([], check_public_path("lessons-learned/tests/2026-11-25-timed-beats/A1-sheet.jpg"))

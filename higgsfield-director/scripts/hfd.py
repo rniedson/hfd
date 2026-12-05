@@ -5,8 +5,8 @@ Independent, unofficial project, not affiliated with or endorsed by Higgsfield.
 
 Standard library only (Python 3.9+). It does not touch the network, generate anything or spend credits.
 What generates and charges is the Higgsfield connector, called by the agent, after the operator's "ok".
-Only `upscale` runs other programs: ffmpeg, ffprobe and, if the operator installed it, an AI upscaler; it downloads and
-installs nothing.
+Only `upscale` and `compare` run other programs: ffmpeg, ffprobe and, for `upscale`, an AI upscaler if the operator
+installed one; they download and install nothing.
 
 Subcommands:
   validate  <project.json>            rules, camera, continuity, axis, dialogue and model

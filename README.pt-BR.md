@@ -110,7 +110,7 @@ Gerei no Kling uma moça andando e os pés deslizam no chão. Como corrijo o pro
 | [Casos](docs/showcases/README.md) | o que a skill fez em pedidos reais, com os créditos gastos |
 | [`blocking-studio/`](blocking-studio/README.md) | storyboards 3D animados com manequins cinza, com mãos procedurais que fazem poses, para planejar uma tomada antes de gastar créditos |
 | [Qualidade](docs/quality.md) | testes, testes de roteamento e propriedades de segurança, com os resultados |
-| [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md) · [SECURITY](SECURITY.md) | mudanças, como contribuir, como relatar um problema |
+| [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md) · [SECURITY](SECURITY.md) · [PRIVACY](PRIVACY.md) | mudanças, como contribuir, como relatar um problema, o que a skill faz com os dados |
 
 ## Ampliação local
 
@@ -147,10 +147,10 @@ cd higgsfield-director && python3 -m unittest discover -s tests -v
 cd .. && python3 tools/check_repo.py
 ```
 
-O `hfd.py` não acessa a rede e não tem dependências; só o `hfd.py upscale` roda outros programas (o FFmpeg e, se
-estiver instalado, um ampliador por IA) na máquina do operador. Nada é gerado sem o total cotado e um "ok" explícito,
-e um "ok" nunca vale para o pedido seguinte. Rosto ou voz de pessoa real só com consentimento declarado pelo operador.
-Resultados e a lista completa: [docs/quality.md](docs/quality.md).
+O `hfd.py` não acessa a rede e não tem dependências; só o `hfd.py upscale` e o `compare` rodam outros programas (o
+FFmpeg e, no `upscale`, um ampliador por IA se estiver instalado) na máquina do operador. Nada é gerado sem o total
+cotado e um "ok" explícito, e um "ok" nunca vale para o pedido seguinte. Rosto ou voz de pessoa real só com
+consentimento declarado pelo operador. Resultados e a lista completa: [docs/quality.md](docs/quality.md).
 
 ## Aviso
 
@@ -159,13 +159,15 @@ Resultados e a lista completa: [docs/quality.md](docs/quality.md).
 - **Os créditos são seus.** Toda geração roda na sua conta do Higgsfield; você responde pelo que aprova.
 - **O suporte é separado.** Conta, créditos, cobrança e o conector são do Higgsfield; as issues aqui tratam só da
   skill e desta documentação.
+- **Nada vem para este projeto.** A skill não tem telemetria nem servidor próprio. O que sai do seu computador vai
+  para o provedor do seu agente e, na sua conta, para o Higgsfield ([PRIVACY.md](PRIVACY.md), em inglês).
 - **Sem garantia**, como diz a [Licença MIT](LICENSE). Modelos e preços mudam: o catálogo ao vivo e as cotações do
   próprio Higgsfield sempre valem mais.
 
 ## Licença
 
-Código e texto da skill: [MIT](LICENSE), © 2026 Robson Niedson. O manual ilustrado e o emblema:
-[CC BY-SA 4.0](docs/manual/LICENSE-DOCS.md). O demo, as imagens de referência e os manequins têm a licença registrada
-na própria pasta. Higgsfield, Kling, Seedance, Veo e outros nomes são marcas dos seus donos.
+Código e texto da skill: [MIT](LICENSE), © 2026 Robson Niedson. O manual ilustrado, o emblema e o ícone do plugin,
+feito a partir dele: [CC BY-SA 4.0](docs/manual/LICENSE-DOCS.md). O demo, as imagens de referência e os manequins têm
+a licença registrada na própria pasta. Higgsfield, Kling, Seedance, Veo e outros nomes são marcas dos seus donos.
 A ampliação local em construção usa programas que o operador instala à parte, nenhum incluído aqui: as licenças e
 como instalá-los estão em [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (em inglês).

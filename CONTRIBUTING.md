@@ -148,6 +148,27 @@ to [`price-history/`](price-history/README.md), so its chart shows how prices mo
 The record is history. The skill never reads it; it plans from the day's table in the project and quotes before
 spending ([`AGENTS.md`](AGENTS.md#no-data-that-goes-stale)).
 
+## Cut a release
+
+A release is a pull request, then a tag, then the plugin's branch.
+
+1. **The pull request.** In `CHANGELOG.md` the *Unreleased* entries become `## [X.Y.Z] — YYYY-MM-DD`, with a new,
+   empty *Unreleased* above them and the compare link at the end. The plugin manifests (`.claude-plugin/plugin.json`
+   and `.codex-plugin/plugin.json`) take the same version; `check_repo.py` fails while they differ, because an agent
+   keeps a copy of an installed plugin per version.
+2. **The tag.** After the merge, the maintainer tags the merge commit `vX.Y.Z` and publishes the GitHub release.
+3. **The plugin's branch.** From a checkout of that tag, build the plugin that Claude's plugin directory takes, validate
+   it with the Claude Code you have, and commit it to the branch the directory follows:
+
+   ```bash
+   python3 tools/build_plugin.py --out /tmp/hfd-plugin
+   claude plugin validate --profile directory --strict /tmp/hfd-plugin
+   python3 tools/build_plugin.py --commit      # the next commit of the local branch `plugin`; pushes nothing
+   ```
+
+   The maintainer pushes it (`git push origin plugin`). The branch holds only what the build writes; nobody commits to
+   it by hand ([tools/README.md](tools/README.md#the-plugin-for-claudes-plugin-directory)).
+
 ## License
 
 Contributions are accepted under the license of the files they change (see *Licensing* in the README).

@@ -1,8 +1,8 @@
 # Manual and image license
 
 The illustrated manual in this folder, both its text (`README.md`) and its images (`visual/`), and the emblem in
-`docs/assets/` are licensed under the Creative Commons Attribution-ShareAlike 4.0 International license
-(CC BY-SA 4.0). Legal code: https://creativecommons.org/licenses/by-sa/4.0/legalcode.en
+`docs/assets/`, with the plugin's icon made from it, are licensed under the Creative Commons Attribution-ShareAlike
+4.0 International license (CC BY-SA 4.0). Legal code: https://creativecommons.org/licenses/by-sa/4.0/legalcode.en
 
 Attribution: "Higgsfield Director PRO, by Robson Niedson and contributors". Link to
 https://github.com/rniedson/hfd and to the license, and say what you changed.

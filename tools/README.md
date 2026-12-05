@@ -1,8 +1,9 @@
 # Repository checks: `tools/`
 
-The scripts that keep the repository publishable. They read files and never touch the network; the one that writes is
-`aggregate_calibration.py --write`, which rewrites the scoreboard. None of them is part of the skill. Run them before every pull request ([CONTRIBUTING.md](../CONTRIBUTING.md#run-the-checks)); CI runs
-them again.
+The scripts that keep the repository publishable. They read files and never touch the network; the ones that write
+are `aggregate_calibration.py --write`, which rewrites the scoreboard, and `build_plugin.py`, which writes the plugin
+to the folder or the branch it is given. None of them is part of the skill. Run them before every pull request
+([CONTRIBUTING.md](../CONTRIBUTING.md#run-the-checks)); CI runs them again.
 
 ```mermaid
 flowchart LR
@@ -25,6 +26,7 @@ flowchart LR
 | [public_boundary.py](public_boundary.py) | the guard: decides by path, by content and by a file's first bytes which files may be in a public repository |
 | [aggregate_calibration.py](aggregate_calibration.py) | adds up the blind-round records of [`calibration/`](../calibration/README.md) into its scoreboard; `check_repo` fails if the scoreboard is out of date |
 | [aggregate_prices.py](aggregate_prices.py) | adds a week's price table to [`price-history/`](../price-history/README.md) and redraws its page (the index chart and the table); refuses a second record in the same week; `check_repo` fails if the page is out of date |
+| [build_plugin.py](build_plugin.py) | builds the plugin Claude's plugin directory takes: the skill's folder with its manifest, its icon and the license; `--out` writes it to a folder, `--commit` to the local branch `plugin` ([below](#the-plugin-for-claudes-plugin-directory)) |
 | [tests/](tests/) | 26 tests: 20 of the guard (what must pass and what must be refused, one test per hole a review found) and 6 of the price record |
 
 ```bash
@@ -32,6 +34,7 @@ python3 tools/check_repo.py                      # ok: skill, JSON, links, ancho
 python3 -m unittest discover -s tools/tests      # the guard's tests
 python3 tools/aggregate_calibration.py --write   # rewrite the scoreboard after adding a record
 python3 tools/aggregate_prices.py --add <prices.json>   # add this week's price table and redraw its page
+python3 tools/build_plugin.py --out <new-folder>        # the plugin for Claude's plugin directory, to read or validate
 ```
 
 ## What the guard lets through
@@ -63,3 +66,43 @@ Anything else that looks like a production is refused: a video outside the demo,
 extension; a `review.html`; a folder named `project`, `client` or `projetos`, at any depth and as one word of a longer
 name; a path from someone's machine, in a text file or inside an image. A production's material stays in the operator's project
 folder ([AGENTS.md](../AGENTS.md)).
+
+## The plugin for Claude's plugin directory
+
+The repository's root is a plugin already (`.claude-plugin/plugin.json`), and installing it from the marketplace here
+brings everything beside the skill: the manual, the demo, the blocking studio. Claude's plugin directory reads and scans
+one folder of one branch, so it gets the skill alone, built by `build_plugin.py`:
+
+```mermaid
+flowchart LR
+    S[higgsfield-director/<br/>every published file] --> B[build_plugin.py]
+    M[.claude-plugin/plugin.json<br/>the root manifest] --> B
+    I[docs/assets/icon.png] --> B
+    L[LICENSE] --> B
+    B -->|--out DIR| V[claude plugin validate<br/>--profile directory --strict]
+    B -->|--commit| P[(branch plugin<br/>local)]
+    P -->|the maintainer pushes| D([the plugin directory follows it])
+    classDef gold fill:#bca271,stroke:#8a7448,color:#101217
+    class D gold
+```
+
+| In the plugin | Where it comes from |
+|---|---|
+| `SKILL.md`, `README.md`, `references/`, `scripts/`, `templates/`, `data/`, `tests/`, `agents/` at its root | `higgsfield-director/`, every file the repository publishes there |
+| `.claude-plugin/plugin.json` | the root manifest, without `skills` (a `SKILL.md` at a plugin's root is its skill) and with the icon's path in the plugin |
+| `.claude-plugin/icon.png` | the file the root manifest's `icon` names (`docs/assets/icon.png`, rendered from `icon.svg`) |
+| `LICENSE` | the repository's |
+
+- **Why not a manifest inside `higgsfield-director/`.** It would give the directory that folder with no build, but a
+  skill folder that holds `.claude-plugin/plugin.json` loads as the plugin `higgsfield-director@skills-dir` once it is
+  linked into `.claude/skills/`, which is how `install.sh` installs it (measured with Claude Code 2.1.336, on
+  2026-12-05). The build refuses a manifest there.
+- **Links.** A link in the skill's Markdown that leaves the skill's folder becomes the address of the same file on
+  GitHub at the version's tag (`v<version>`; a picture gets the address that serves the file). So the plugin is built
+  from the tagged checkout, and it has no link that leaves it or points at nothing: the build stops on one.
+- **The directory's own rules** (sizes, file types, the icon's format) are not copied here, because they change
+  without this repository noticing. `claude plugin validate --profile directory --strict <folder>` runs the checks
+  the installed Claude Code knows; the directory runs more, with a safety scan and a person's review.
+- **Submitting** is the maintainer's step, at [claude.ai/directory/manage](https://claude.ai/directory/manage): the
+  repository, the branch `plugin`, and no plugin path (the plugin is the branch's root). The repository and the folder
+  of a submission cannot be changed afterwards; the branch can.
