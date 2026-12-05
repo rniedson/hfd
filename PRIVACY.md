@@ -1,25 +1,59 @@
-# Privacy
+# Privacy policy
 
-Higgsfield Director is a skill: text your agent reads and a few scripts it runs on your own computer. This page says
-what it does with data. It covers the skill as this repository distributes it: the linked folder, the plugin from the
-marketplace here, and the plugin made for the plugin directories (Claude's, and the one ChatGPT and Codex share). It
-is an independent, unofficial project, not affiliated with Higgsfield.
+**Publisher:** Robson Niedson (GitHub `rniedson`), for Higgsfield Director, an independent and unofficial open-source
+project: <https://github.com/rniedson/hfd>. **Contact:** <https://github.com/rniedson/hfd/issues>. **Effective:**
+2026-12-05.
 
-**The project receives nothing.** The skill has no telemetry, no analytics and no server of its own. Nothing you
-write, plan or generate is sent to the maintainer, or to anyone the maintainer chose.
+Higgsfield Director is a skill: text your agent reads, and a few scripts it runs on your own computer. This policy
+covers the skill as this repository distributes it: the linked folder, the plugin from the marketplace here, and the
+plugins made for the plugin directories (Claude's, and the one ChatGPT and Codex share). It is not affiliated with
+Higgsfield, Anthropic or OpenAI.
+
+## Summary
+
+- **Personal data we collect:** none. The project has no server, no account, no telemetry and no analytics; nothing
+  you write, plan or generate reaches the publisher.
+- **Purposes:** none, since nothing is collected. What the skill handles on your computer serves only the task you ask
+  for.
+- **Recipients:** none chosen by the publisher. Your requests go to the AI agent you use and, when you approve a
+  generation, to the generation service you connected, each under its own policy (table below).
+- **Retention:** the publisher retains nothing. Files the skill writes stay on your computer until you delete them;
+  the one sign-in it can store is deleted by `connector.py logout`.
+- **Your controls:** you choose what to put in a request; nothing is generated or spent without your explicit "ok";
+  you can delete the project files at any time, revoke and delete the stored sign-in with `connector.py logout`, and
+  uninstall the plugin or the skill.
+
+## Personal data
+
+The skill asks for no personal data and collects none. What you put in a brief or a prompt is yours to choose, and
+the skill's rule is that a real person's face or voice is used only with that person's consent, which you declare.
+The publisher receives no metadata either: no IP address, timestamp, usage count or query.
 
 ## Where your data goes
 
-| Data | Where it goes | Who handles it |
+| Data | Recipient | Under whose terms |
 |---|---|---|
-| Your requests, and the files the agent reads to answer them | to the model behind your agent, as in any session | your agent's provider, under its own terms |
-| Free quotes and catalog reads | to Higgsfield, through your agent's Higgsfield connector, on your account | Higgsfield, under its own terms and privacy policy |
-| The prompts, parameters and reference media of a generation | the same, and only after you were shown the cost and said "ok" | Higgsfield |
-| The requests of `connector.py` (below) | to the Higgsfield connector's server, on your account | Higgsfield |
-| Your project: briefs, scripts, sketches, images, quotes, the review page, your preferences | nowhere: it stays in your project folder | you |
+| Your requests, and the files the agent reads to answer them | the model behind the AI agent you use, as in any session | your agent's provider |
+| Free price quotes and catalog reads | the generation service you connected (Higgsfield), through its connector, on your account | that service |
+| The prompts, parameters and reference media of a generation | the same, and only after you were shown the cost and said "ok" | that service |
+| The requests of `connector.py` (below) | the same service's connector server, on your account | that service |
+| Your project: briefs, scripts, sketches, images, quotes, the review page, your preferences | nobody: it stays in your project folder | you |
 
-The skill asks for no personal data. What you put in a brief or a prompt is yours to choose, and the skill's rule is
-that a real person's face or voice is used only with that person's consent, which you declare.
+## Retention
+
+- **The publisher:** retains nothing, because it receives nothing.
+- **Your computer:** the files listed under "What the skill writes on your computer" stay there until you delete them.
+  The stored sign-in stays until you run `connector.py logout`, which revokes it with the service and deletes the file.
+- **Other services:** what reaches your agent's provider or the generation service is retained under their policies.
+
+## Your controls
+
+- Nothing is generated and no credit is spent without a shown cost and your explicit "ok"; an "ok" never carries over
+  to the next request.
+- Delete any file the skill wrote; nothing else holds a copy.
+- `connector.py logout` revokes and deletes the stored sign-in; not signing in means the script never connects.
+- Uninstall the plugin or remove the skill's folder at any time.
+- Ask a question or request a change in an [issue](https://github.com/rniedson/hfd/issues).
 
 ## The one script that uses the network
 
@@ -66,5 +100,6 @@ without the model. It runs only when you or your agent start it.
 ## Questions and changes
 
 Ask in an [issue](https://github.com/rniedson/hfd/issues); report a vulnerability in private
-([SECURITY.md](SECURITY.md)). This page changes by pull request, so its history is the repository's. Last reviewed on
-2026-12-05, for version 6.1.0.
+([SECURITY.md](SECURITY.md)). This policy changes by pull request, so its history is the repository's; a change that
+would make the project receive data would be announced in the CHANGELOG before it ships. Last reviewed on
+2026-12-05, for version 6.3.0.
