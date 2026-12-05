@@ -160,14 +160,14 @@ the whole conversation on each turn. Take the cheapest way available:
 3. **The main conversation**, when neither is available.
 
 Measured on 2026-11-27, with that day's 29 quotes, which came back with the same 29 prices each way: the script took
-43.2 s and no tokens; the subagent took 23.5 s and 5 turns of the small model, plus one turn of the main conversation
-to send the brief and one to read the summary; the main conversation alone took two turns of the large model, which wrote 5,276 tokens and
-re-read 550,485 (the whole conversation, each turn).
+43.2 s and no model at all; the subagent took 23.5 s and 5 turns of the small model, plus one turn of the main
+conversation to hand over the brief and one to read the summary; the main conversation alone took two turns of the
+large model, which wrote 5,276 units of output and re-read 550,485 of input (the whole conversation, each turn).
 
 ### New models
 
 New models come out often. Reading the whole catalog (`models_explore list`, video and image, every page, about 7
-pages) costs tens of thousands of tokens, so it happens once a week or when the operator asks, not every day.
+pages) costs tens of thousands of units of model input, so it happens once a week or when the operator asks, not every day.
 `hfd.py prices` says when the project's catalog is more than 7 days old.
 
 ```bash
