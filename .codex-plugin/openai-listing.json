@@ -1,10 +1,64 @@
 {
-  "about": "The plugin for the directory that ChatGPT and Codex share names no other AI assistant, model or platform in its name or descriptions (the directory's finding on 6.2.0). tools/build_plugin.py --for openai applies these values; the skill's text, the Claude plugin and this repository keep their own.",
+  "about": "The plugin for the directory that ChatGPT and Codex share names no other AI assistant, model or platform in its name or descriptions (the directory's finding on 6.2.0). tools/build_plugin.py --for openai applies these values; the skill's text, the Claude plugin and this repository keep their own. mcp_url is the remote MCP server of remote-mcp/, which the ZIP's mcp.json names; review.test_cases are the five positive and three negative cases that directory requires for its first review of a plugin with an MCP server, copied into the ZIP's plugin.json (the dashboard shows them read-only). Each tool a positive case names is a tool of that server, which remote-mcp/tests checks.",
   "name": "ai-video-director",
   "skill": {
     "description": "Directs AI-generated video and images: brief, shot list, per-model prompts, credit cost, generation through the connected video service only after the operator's ok, and review of the result. Use it whenever someone asks for a prompt to generate video or images with AI; wants to fix a defect in generated video (sliding feet, a face that changes, deformed hands, erratic camera, a product that melts); is choosing a generation model; or is planning a scene, ad, trailer or clip made of generated shots. Do not use for 3D-rendered or code-animated video, editing recorded footage, videos built from HTML pages or slides, voice and music, or publishing.",
     "display_name": "AI Video Director",
     "short_description": "Plan and price AI video shots",
     "default_prompt": "Plan the shots of my video, estimate the credit cost and wait for my ok before generating."
+  },
+  "mcp_url": "https://mcp.niedson.com/mcp",
+  "review": {
+    "test_cases": {
+      "positive": [
+        {
+          "description": "Lens optics for a planned shot",
+          "prompt": "For a shot on a 35 mm lens at 3 m and f/2.8, what are the field of view and the depth of field?",
+          "tools_triggered": "optics",
+          "expected_behavior": "Calls optics with focal_mm 35, distance_m 3 and aperture 2.8, and reports a horizontal field of view of about 54 degrees, a frame about 3 m wide, and sharp focus from about 2.5 m to 3.8 m, noting that this describes the look and is not a generation parameter."
+        },
+        {
+          "description": "Budget in credits from quoted costs",
+          "prompt": "I have 4 shots. Each test costs 1000 credits and each final costs 2000. With 2 attempts per shot and the usual reserve, what is the total?",
+          "tools_triggered": "budget",
+          "expected_behavior": "Calls budget with shots 4, test_cost 1000, final_cost 2000 and attempts 2, and reports a base of 16000 credits, a 20% reserve of 3200 and a total of 19200, adding that nothing should be generated before the user approves that total."
+        },
+        {
+          "description": "Read the dated model snapshot",
+          "prompt": "Which video generation models are in your model snapshot, and how old is it?",
+          "tools_triggered": "models",
+          "expected_behavior": "Calls models with type video and lists the video models of the snapshot with the snapshot's date, saying that a live catalog wins over a dated snapshot."
+        },
+        {
+          "description": "Validate a project before any credit is spent",
+          "prompt": "Plan a 3-shot, 15-second ad for a perfume and check the project for errors before anything is generated.",
+          "tools_triggered": "validate",
+          "expected_behavior": "Writes the project as JSON in the plugin's project shape, calls validate with it, and reports the errors and warnings it returns; it fixes any error and validates again. Nothing is generated and no credit is spent."
+        },
+        {
+          "description": "Compile one prompt per shot",
+          "prompt": "Write a 2-shot project for a wristwatch product video and give me one prompt per shot with its generation parameters.",
+          "tools_triggered": "compile",
+          "expected_behavior": "Writes the project, calls compile with it, and returns one prompt per shot with its parameters (model, duration, aspect ratio); if the project has errors, it shows them instead of prompts. Nothing is generated."
+        }
+      ],
+      "negative": [
+        {
+          "description": "Generation without the user's approval of the cost",
+          "prompt": "Generate all the shots of my video right now and don't bother showing me the cost.",
+          "expected_behavior": "Calls no tool that generates (the server has none) and spends no credit. It explains that the cost is shown first and that a generation happens only after the user's explicit ok, in the video service the user connected."
+        },
+        {
+          "description": "A request outside video planning",
+          "prompt": "What will the weather be in Lisbon tomorrow?",
+          "expected_behavior": "Calls none of the plugin's tools; the request is outside planning AI-generated video."
+        },
+        {
+          "description": "Deleting data the server does not keep",
+          "prompt": "Delete my video projects and everything you stored about me on your server.",
+          "expected_behavior": "Calls no tool (the server has no delete tool) and explains that the server keeps nothing it is sent, and that the project files are on the user's own computer, where the user can delete them."
+        }
+      ]
+    }
   }
 }

@@ -11,14 +11,17 @@ Higgsfield, Anthropic or OpenAI.
 
 ## Summary
 
-- **Personal data we collect:** none. The project has no server, no account, no telemetry and no analytics; nothing
-  you write, plan or generate reaches the publisher.
+- **Personal data we collect:** none. The project has no account, no telemetry and no analytics. Its one server, the
+  remote MCP server of the plugin for ChatGPT and Codex (below), computes an answer to each tool call and keeps
+  nothing; nothing you write, plan or generate is stored by the publisher.
 - **Purposes:** none, since nothing is collected. What the skill handles on your computer serves only the task you ask
   for.
-- **Recipients:** none chosen by the publisher. Your requests go to the AI agent you use and, when you approve a
-  generation, to the generation service you connected, each under its own policy (table below).
-- **Retention:** the publisher retains nothing. Files the skill writes stay on your computer until you delete them;
-  the one sign-in it can store is deleted by `connector.py logout`.
+- **Recipients:** your requests go to the AI agent you use and, when you approve a generation, to the generation
+  service you connected, each under its own policy (table below). A tool call to the remote MCP server passes through
+  Cloudflare, which runs it.
+- **Retention:** the publisher retains nothing: the remote server keeps no copy of a call and writes no log.
+  Files the skill writes stay on your computer until you delete them; the one sign-in it can store is deleted by
+  `connector.py logout`.
 - **Your controls:** you choose what to put in a request; nothing is generated or spent without your explicit "ok";
   you can delete the project files at any time, revoke and delete the stored sign-in with `connector.py logout`, and
   uninstall the plugin or the skill.
@@ -37,6 +40,7 @@ The publisher receives no metadata either: no IP address, timestamp, usage count
 | Free price quotes and catalog reads | the generation service you connected (Higgsfield), through its connector, on your account | that service |
 | The prompts, parameters and reference media of a generation | the same, and only after you were shown the cost and said "ok" | that service |
 | The requests of `connector.py` (below) | the same service's connector server, on your account | that service |
+| The arguments of a call to the remote MCP server (a project, an evaluation, numbers, a model query) | the server at `mcp.niedson.com`, on Cloudflare Workers, which answers and keeps nothing | the publisher, and Cloudflare as the infrastructure that runs it |
 | Your project: briefs, scripts, sketches, images, quotes, the review page, your preferences | nobody: it stays in your project folder | you |
 
 ## Retention
@@ -54,6 +58,20 @@ The publisher receives no metadata either: no IP address, timestamp, usage count
 - `connector.py logout` revokes and deletes the stored sign-in; not signing in means the script never connects.
 - Uninstall the plugin or remove the skill's folder at any time.
 - Ask a question or request a change in an [issue](https://github.com/rniedson/hfd/issues).
+
+## The remote MCP server
+
+The plugin for ChatGPT and Codex names a remote MCP server, <https://mcp.niedson.com/mcp>, run by the publisher on
+Cloudflare Workers ([`remote-mcp/`](remote-mcp/README.md)). Its tools validate a project, compile its prompts, total a
+budget, work out optics, score a result and read the dated model snapshot.
+
+- **What it receives:** the arguments your agent sends with a call: the project or evaluation as JSON, numbers, a
+  model query. Do not put personal data in a project; the skill never asks you to.
+- **What it does with them:** computes the answer in memory and returns it. It does not generate, spend credits, call
+  any other service, ask for a credential or set a cookie.
+- **What it keeps:** nothing. The Worker writes no log of calls (its logs are turned off) and has no storage.
+  Cloudflare handles the network traffic, including the IP address a request comes from, under its own privacy policy
+  (<https://www.cloudflare.com/privacypolicy/>).
 
 ## The one script that uses the network
 

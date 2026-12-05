@@ -69,7 +69,9 @@ parameters: {"model": "cinematic_studio_video_4_0", "duration": 5, "aspect_ratio
 `export`. The agent calls a tool instead of writing a shell command; each call runs `hfd.py` with the arguments as a
 list, never a shell line, and refuses an unknown tool or argument and a value that starts with `-`. Pass the project
 folder as `cwd`. It never touches the network, generates or spends; `connector.py` and `hfd.py upscale` stay commands.
-The plugin from this repository's marketplace starts it by itself, in Claude Code and in Codex.
+The plugin from this repository's marketplace starts it by itself, in Claude Code and in Codex. The plugin in the
+directory of ChatGPT and Codex names a remote server instead, with the tools that need no file of the user's, each
+taking the project as JSON: it lives outside the skill, in the repository's `remote-mcp/` folder.
 
 ## The connector script
 

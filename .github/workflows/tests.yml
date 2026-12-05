@@ -44,6 +44,8 @@ jobs:
         run: python -m pip install --disable-pip-version-check pyyaml==6.0.2
       - name: Public/private boundary tests
         run: python -m unittest discover -s tools/tests -v
+      - name: Remote MCP server tests
+        run: python -m unittest discover -s remote-mcp/tests -v
       - name: Repository and public/private boundary checks
         run: python tools/check_repo.py --require-yaml
 

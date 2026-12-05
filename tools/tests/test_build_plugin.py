@@ -12,9 +12,9 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-from build_plugin import (ASSETS, BRANCH, CLAUDE, CODEX, LISTING, MCP_FILE, PORTABLE, PORTABLE_KEYS, SCHEMA,  # noqa: E402
-                          SKILL, Error, build, commit, component_files, left_out, listing_problems, rewrite_links,
-                          zip_plugin)
+from build_plugin import (ASSETS, BRANCH, CLAUDE, CODEX, LISTING, MCP_FILE, MCP_SCHEMA, PORTABLE,  # noqa: E402
+                          PORTABLE_KEYS, SCHEMA, SKILL, Error, build, commit, component_files, left_out,
+                          listing_problems, rewrite_links, zip_plugin)
 from public_boundary import published_files  # noqa: E402
 
 BASE = ("https://github.com/example/hfd", "v9.9.9")
@@ -23,6 +23,11 @@ IN_PLUGIN = f"skills/{SKILL}"
 OPENAI_NAME = json.loads((ROOT / LISTING).read_text(encoding="utf-8"))["name"]
 OPENAI_IN = f"skills/{OPENAI_NAME}"
 SANDBOX_NAME = "video-planner"
+# The review cases the directory's first review of a plugin with an MCP server takes: five positive, three negative.
+SANDBOX_REVIEW = {"test_cases": {
+    "positive": [{"description": f"Case {i}", "prompt": f"Plan shot {i}.", "tools_triggered": "plan",
+                  "expected_behavior": f"Plans shot {i}."} for i in range(1, 6)],
+    "negative": [{"description": f"Refusal {i}", "prompt": f"Do unrelated thing {i}."} for i in range(1, 4)]}}
 # A git that reads nobody's settings: a signing rule or a hook of the machine must not decide these tests.
 GIT_ENV = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "Test",
            "GIT_AUTHOR_EMAIL": "test@example.com", "GIT_COMMITTER_NAME": "Test",
@@ -155,11 +160,20 @@ class Repository(unittest.TestCase):
             self.assertNotIn(key, built, "a listing field the directory warns about; the form asks for it")
         self.assertIn("No\n`scripts/` beside this file", (self.tmp / "claude" / IN_PLUGIN / "SKILL.md").read_text())
 
-    def test_the_zip_declares_the_local_mcp_server(self):
-        mcp = json.loads((self.out / MCP_FILE).read_text(encoding="utf-8"))["mcpServers"][OPENAI_NAME]
-        self.assertEqual((mcp["type"], mcp["command"]), ("stdio", "python3"))
-        server = mcp["args"][0].replace("${PLUGIN_ROOT}", str(self.out))
-        self.assertTrue(Path(server).is_file(), server)
+    def test_the_zip_names_the_remote_mcp_server_only(self):
+        mcp = json.loads((self.out / MCP_FILE).read_text(encoding="utf-8"))
+        listing = json.loads((ROOT / LISTING).read_text(encoding="utf-8"))
+        self.assertEqual(mcp, {"$schema": MCP_SCHEMA,
+                               "mcpServers": {OPENAI_NAME: {"type": "streamable-http", "url": listing["mcp_url"]}}})
+        self.assertTrue(listing["mcp_url"].startswith("https://"))
+        self.assertTrue((self.out / OPENAI_IN / "scripts/mcp_server.py").is_file(), "the local server stays in the skill")
+
+    def test_the_zip_carries_the_review_cases_of_the_listing(self):
+        listing = json.loads((ROOT / LISTING).read_text(encoding="utf-8"))
+        built = json.loads((self.out / PORTABLE).read_text(encoding="utf-8"))
+        self.assertEqual(built["extensions"]["com.openai"]["review"], listing["review"])
+        cases = listing["review"]["test_cases"]
+        self.assertEqual((len(cases["positive"]), len(cases["negative"])), (5, 3))
 
     def test_two_builds_are_the_same(self):
         build(ROOT, self.tmp / "again", "openai")
@@ -256,7 +270,7 @@ class Sandbox(unittest.TestCase):
             "composerIcon": "./docs/assets/icon.png"}}))
         self.write(LISTING, json.dumps({"name": SANDBOX_NAME, "skill": {
             "description": "Plans a video.", "display_name": "Video Planner", "short_description": "Plan a video",
-            "default_prompt": "Plan my video."}}))
+            "default_prompt": "Plan my video."}, "mcp_url": "https://mcp.example.com/mcp", "review": SANDBOX_REVIEW}))
         self.write("LICENSE", "MIT\n")
         self.write("README.md", "# Top\n")
         (self.repo / "docs/assets").mkdir(parents=True)
@@ -315,11 +329,33 @@ class Build(Sandbox):
     def test_a_name_or_description_naming_a_platform_stops_the_build_for_chatgpt_and_codex(self):
         self.write(LISTING, json.dumps({"name": SANDBOX_NAME, "skill": {
             "description": "Plans video on Higgsfield.", "display_name": "Video Planner",
-            "short_description": "Plan a video", "default_prompt": "Plan my video."}}))
+            "short_description": "Plan a video", "default_prompt": "Plan my video."},
+            "mcp_url": "https://mcp.example.com/mcp", "review": SANDBOX_REVIEW}))
         with self.assertRaisesRegex(Error, "names another platform: SKILL.md name and description: 'higgsfield'"):
             build(self.repo, self.tmp / "out", "openai")
         self.assertFalse((self.tmp / "out").exists())
         build(self.repo, self.tmp / "claude")  # Claude's plugin keeps the skill's own text
+
+    def test_the_review_cases_are_five_and_three_complete_and_neutral(self):
+        def review(change):
+            data = json.loads(json.dumps(SANDBOX_REVIEW))
+            change(data["test_cases"])
+            self.edit(LISTING, review=data)
+        for change, said in [
+                (lambda c: c["positive"].pop(), "positive takes exactly 5 cases"),
+                (lambda c: c["negative"].append(dict(c["negative"][0])), "negative takes exactly 3 cases"),
+                (lambda c: c["positive"][1].pop("tools_triggered"), "positive case 2 has no tools_triggered"),
+                (lambda c: c["negative"][2].update(prompt=" "), "negative case 3 has no prompt"),
+                (lambda c: c.pop("negative"), "takes positive and negative cases"),
+                (lambda c: c["positive"][0].update(prompt="Make it look like Sora."), "review.test_cases.positive 1")]:
+            review(change)
+            with self.assertRaisesRegex(Error, said):
+                build(self.repo, self.tmp / "out", "openai")
+            self.assertFalse((self.tmp / "out").exists())
+        self.edit(LISTING, review=None)
+        with self.assertRaisesRegex(Error, "takes positive and negative cases"):
+            build(self.repo, self.tmp / "out", "openai")
+        build(self.repo, self.tmp / "claude")  # Claude's plugin does not read the listing
 
     def test_a_new_file_git_would_publish_goes_in_and_an_ignored_one_does_not(self):
         self.write(f"{SKILL}/references/new.md", "# New\n")

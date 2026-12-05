@@ -95,6 +95,7 @@ flowchart LR
 | `README.md` | that README, at the plugin's root, where both directories read it |
 | `.claude-plugin/plugin.json` | the root manifest, without `skills` (the `skills/` folder is found by itself); not in the ZIP |
 | `plugin.json` | the Agent Plugins manifest ChatGPT and Codex read, made from `.codex-plugin/plugin.json`: its fields, and its `interface` under `extensions["com.openai"]` |
+| `mcp.json` | only in the ZIP: the remote MCP server of [`remote-mcp/`](../remote-mcp/README.md), at the `mcp_url` of `.codex-plugin/openai-listing.json` |
 | `assets/icon.png` | the picture the manifests name (`docs/assets/icon.png`, rendered from `icon.svg`) |
 | `LICENSE` | the repository's |
 
@@ -113,6 +114,12 @@ flowchart LR
   assistant, model or platform, so its plugin takes its name (`ai-video-director`) and the skill's description and
   labels from `.codex-plugin/openai-listing.json`, and the build stops on a word it flagged. The skill's text and the
   Claude plugin keep their own.
+- **A remote MCP server for ChatGPT and Codex.** That directory counts a plugin as more than skills only when its
+  `mcp.json` names a remote server; it ignored the local one (its finding on 6.4.0, 2026-12-05). So the ZIP names the
+  server of [`remote-mcp/`](../remote-mcp/README.md), deployed before the upload, and the local `mcp_server.py` stays
+  in the skill's scripts. The five positive and three negative cases its first review of such a plugin takes are in
+  `.codex-plugin/openai-listing.json` (`review.test_cases`); the build copies them into the ZIP's `plugin.json`, where
+  the dashboard shows them read-only, and stops when they are not five and three or a case lacks a required field.
 - **The directories' own rules.** Claude's (sizes, file types, the icon's format) are not copied here, because they
   change without this repository noticing: `claude plugin validate --profile directory --strict <folder>` runs the
   checks the installed Claude Code knows. The directory of ChatGPT and Codex has no such command, so the build holds

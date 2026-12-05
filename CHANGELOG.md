@@ -7,6 +7,42 @@ All notable changes to this project are listed here. The format follows
 
 Nothing yet.
 
+## [6.5.0] — 2026-12-05
+
+The directory of ChatGPT and Codex still read 6.4.0 as "skills only": it counts only a remote MCP server, and it said
+the plugin "does not reference any MCP server" (the local one in its `mcp.json` did not count). This release gives it
+one.
+
+### Added
+
+- **A remote MCP server, `remote-mcp/`, on Cloudflare Workers at <https://mcp.niedson.com/mcp>.** The offline tools
+  of `hfd.py` that need no file of the user's: `validate`, `compile`, `budget`, `optics`, `score` and `models`. A
+  remote server cannot read the user's files, so each tool takes the project or the evaluation as JSON. All are
+  read-only, with `structuredContent`; none generates, spends credits, calls another service, asks for a credential
+  or keeps what it is sent. MCP over Streamable HTTP, stateless, standard library only, run on Python Workers.
+  `GET /.well-known/openai-apps-challenge` answers the directory's domain check with a Worker secret.
+  `remote-mcp/build.py` assembles what Cloudflare deploys from the repository as it is (the skill's `hfd.py` and its
+  data files), so there is no second copy to keep in step. 11 tests, in CI; one loads the built bundle alone, as the
+  Worker does, after removing its data files.
+- **The review cases of the plugin for ChatGPT and Codex**, in `.codex-plugin/openai-listing.json`: the five positive
+  and three negative cases that directory requires for its first review of a plugin with an MCP server. The build
+  copies them into the ZIP's `plugin.json` (`extensions["com.openai"].review.test_cases`, which the dashboard shows
+  read-only) and stops when there are not exactly five and three, when a case lacks a required field, or when one
+  names a flagged platform. A test of `remote-mcp/` checks that each positive case names a tool of the server and that
+  the figures it expects are the ones the server computes.
+- `CONTRIBUTING.md`: deploy the remote server again on each release, before the ZIP is uploaded; and the maintainer's
+  rule that releases after this one raise only the last number (6.5.1 and on).
+
+### Changed
+
+- **The ZIP for ChatGPT and Codex names the remote server in its `mcp.json`**, at the `mcp_url` of
+  `.codex-plugin/openai-listing.json`, instead of the local stdio server: a `streamable-http` entry with the Agent
+  Plugins MCP schema, as that directory's documentation gives it. `tools/build_plugin.py` requires an https address
+  there. The Claude plugin and the repository's own marketplace are unchanged, and the local `mcp_server.py`
+  stays in the skill's scripts.
+- `PRIVACY.md`: a section on the remote server (what it receives, what it does, that it keeps nothing and writes no
+  log), and Cloudflare among the recipients, as the infrastructure that runs it.
+
 ## [6.4.0] — 2026-12-05
 
 ### Changed
@@ -886,6 +922,7 @@ Generated in ChatGPT and kept out of this repository.
 | v4.0 | master modules and illustrated manual |
 | v4.1 RC1 – RC4 | packaging, hardening, public/private split, AAA illustrated README |
 
+[6.5.0]: https://github.com/rniedson/hfd/compare/v6.4.0...v6.5.0
 [6.4.0]: https://github.com/rniedson/hfd/compare/v6.3.0...v6.4.0
 [6.3.0]: https://github.com/rniedson/hfd/compare/v6.2.0...v6.3.0
 [6.2.0]: https://github.com/rniedson/hfd/compare/v6.1.0...v6.2.0
