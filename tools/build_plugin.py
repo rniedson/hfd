@@ -12,15 +12,17 @@ publishes:
     python3 tools/build_plugin.py --commit      # commit it to the local branch `plugin`, which Claude's directory follows
     python3 tools/build_plugin.py --zip FILE    # the ZIP the directory of ChatGPT and Codex takes
 
-What goes in:
-  - `skills/higgsfield-director/`: every published file of `higgsfield-director/` but its README;
+What goes in (`--for claude`, the default, and the branch; `--for openai` and the ZIP):
+  - `skills/higgsfield-director/`: every published file of `higgsfield-director/` but its README, its tests and the
+    blind-test runner (LEFT_OUT); for Claude, without `scripts/` either (FOR);
   - `README.md`: that README, at the plugin's root;
-  - `.claude-plugin/plugin.json`: the root manifest without `skills`, for Claude;
-  - `plugin.json`: the Agent Plugins manifest ChatGPT and Codex read, made from `.codex-plugin/plugin.json`, with its
+  - `.claude-plugin/plugin.json` and `.claude-plugin/icon.png`: the root manifest without `skills`, and its icon, for
+    Claude;
+  - for ChatGPT and Codex only, `plugin.json`: the Agent Plugins manifest ChatGPT and Codex read, made from `.codex-plugin/plugin.json`, with its
     `interface` under `extensions["com.openai"]`;
-  - `assets/`: the pictures the manifests name;
+  - for ChatGPT and Codex only, `assets/`: the pictures its manifest names;
   - `LICENSE`.
-The ZIP is the same plugin without `.claude-plugin/`. A link in the skill's Markdown that leaves the skill's folder
+The ZIP is the plugin for ChatGPT and Codex without `.claude-plugin/`. A link in the skill's Markdown that leaves the skill's folder
 becomes the address of the same file on GitHub, at the version's tag (`v<version>`), so build from the tagged checkout.
 Standard library only. It never touches the network, `--commit` never pushes and `--zip` never uploads.
 """
@@ -51,6 +53,14 @@ LICENSE = "LICENSE"
 README = "README.md"
 BRANCH = "plugin"
 ONLY_CLAUDE = ".claude-plugin/"         # left out of the ZIP
+# Files of the skill's folder that stay out of the plugin. Claude's plugin directory accepts a script only from a
+# Verified organization, and on 2026-12-05 its check refused the blind-test runner and would have refused the tests
+# (read as reading a credential from the machine). Neither is needed to use the skill; links to them go to GitHub.
+LEFT_OUT = ("scripts/calibrate_claude_code.sh", "tests/")
+# Claude's directory takes no script or program at all from an organization that is not Verified: after the two above,
+# it blocked scripts/connector.py on 2026-12-05. So its plugin (FOR["claude"]) is the skill's text only, which
+# works without hfd.py (SKILL.md says how), and the ZIP for ChatGPT and Codex keeps the scripts.
+FOR = {"claude": LEFT_OUT + ("scripts/",), "openai": LEFT_OUT}
 
 CODE = re.compile(r"(```.*?```|`[^`\n]*`)", re.S)
 # Where a link's target is written, as tools/check_repo.py reads them: an inline link or image, a reference
@@ -86,10 +96,15 @@ def place(rel):
     return README if rel == README else f"skills/{SKILL}/{rel}"
 
 
-def skill_files(root):
+def left_out(rel, target="openai"):
+    """Whether a file of the skill's folder stays out of the plugin made for `target` (claude or openai)."""
+    return any(rel == x or (x.endswith("/") and rel.startswith(x)) for x in FOR[target])
+
+
+def skill_files(root, target="openai"):
     """The skill's files the repository publishes, as paths inside the skill's folder."""
     prefix = SKILL + "/"
-    files = [p[len(prefix):] for p in published_files(root) if p.startswith(prefix)]
+    files = [p[len(prefix):] for p in published_files(root) if p.startswith(prefix) and not left_out(p[len(prefix):], target)]
     for rel in files:
         if (Path(root) / SKILL / rel).is_symlink():
             raise Error(f"{prefix}{rel}: a symbolic link cannot go into the plugin; commit the file itself")
@@ -133,7 +148,7 @@ def claude_manifest(root):
         raise Error(f"{CLAUDE}: repository is not a GitHub address, and the plugin's links go there")
     icon = _picture(root, data["icon"], f"{CLAUDE}: icon")
     manifest = {k: v for k, v in data.items() if k != "skills"}
-    manifest["icon"] = f"./{ASSETS}/{icon.name}"
+    manifest["icon"] = f"./.claude-plugin/icon{icon.suffix.lower()}"
     return manifest, {icon.name: icon}
 
 
@@ -206,7 +221,7 @@ def manifest_problems(claude, portable, pictures):
     return problems
 
 
-def rewrite_links(text, rel, root, base):
+def rewrite_links(text, rel, root, base, plugin_for="openai"):
     """The text of the skill's file `rel` as it reads from its place in the plugin. A link to a file of the skill
     follows that file to its own place; a link that leaves the skill's folder becomes the address of the same file on
     GitHub (`base` is the repository's address and the ref), and a picture gets the address that serves the file
@@ -222,8 +237,9 @@ def rewrite_links(text, rel, root, base):
         dest = posixpath.normpath(posixpath.join(here, path))
         if dest == ".." or dest.startswith("../") or dest.startswith("/"):
             raise Error(f"{SKILL}/{rel}: link leaves the repository {target}")
-        if dest == SKILL or dest.startswith(SKILL + "/"):
-            inside = dest[len(SKILL) + 1:]
+        inside = dest[len(SKILL) + 1:] if dest.startswith(SKILL + "/") else None
+        if dest == SKILL or (inside is not None and not left_out(inside, plugin_for) and not left_out(inside + "/", plugin_for)):
+            inside = inside or ""
             new = posixpath.relpath(place(inside) if inside else f"skills/{SKILL}", there)
             # Two files that keep their places relative to each other keep the link as it was written.
             return m.group(0) if new == posixpath.normpath(path) else m.group(1) + new + sep + frag
@@ -270,25 +286,29 @@ def sources(root):
     return [SKILL, CLAUDE, CODEX, LICENSE] + pictures
 
 
-def build(root, out):
-    """Write the plugin to `out`, a new or empty folder. Returns Claude's manifest and the paths written."""
+def build(root, out, target="claude"):
+    """Write the plugin for `target` to `out`, a new or empty folder. Returns Claude's manifest and the paths written.
+    claude: the skill's text, Claude's manifest and its icon, the license (the branch Claude's directory follows).
+    openai: the skill with its scripts, both manifests, the pictures, the license (the ZIP, less .claude-plugin/)."""
+    if target not in FOR:
+        raise Error(f"target {target!r}: claude or openai")
     root, out = Path(root), Path(out)
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
         raise Error(f"{out}: not a new or empty folder")
-    claude, pictures = claude_manifest(root)
-    portable, more = portable_manifest(root)
-    for name, f in more.items():
-        if pictures.setdefault(name, f) != f:
-            raise Error(f"{name}: two different pictures of the manifests have this name")
-    problems = manifest_problems(claude, portable, pictures)
+    claude, claude_pictures = claude_manifest(root)
+    (icon,) = claude_pictures.values()
+    claude_icon = claude["icon"][2:]
+    portable, pictures = portable_manifest(root)
+    problems = manifest_problems(claude, portable, {**pictures, "Claude's " + icon.name: icon})
     if problems:
         raise Error("the manifests: " + "; ".join(problems))
     if not (root / LICENSE).is_file():
         raise Error(f"{LICENSE}: missing")
     base = (claude["repository"].rstrip("/"), "v" + claude["version"])
-    files = skill_files(root)
+    files = skill_files(root, target)
     # Every text is ready before a file is written, so a link the build refuses leaves nothing behind.
-    texts = {rel: rewrite_links((root / SKILL / rel).read_bytes().decode("utf-8"), rel, root, base).encode("utf-8")
+    texts = {rel: rewrite_links((root / SKILL / rel).read_bytes().decode("utf-8"), rel, root, base,
+                                target).encode("utf-8")
              for rel in files if rel.lower().endswith(".md")}
     out.mkdir(parents=True, exist_ok=True)
     for rel in files:
@@ -299,10 +319,15 @@ def build(root, out):
         else:
             shutil.copyfile(src, dst)
         shutil.copymode(src, dst)
-    for rel, manifest in ((CLAUDE, claude), (PORTABLE, portable)):
+    manifests = ((CLAUDE, claude),) if target == "claude" else ((CLAUDE, claude), (PORTABLE, portable))
+    for rel, manifest in manifests:
         (out / rel).parent.mkdir(parents=True, exist_ok=True)
         (out / rel).write_bytes((json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
-    (out / ASSETS).mkdir()
+    shutil.copyfile(icon, out / claude_icon)
+    if target == "claude":
+        pictures = {}
+    else:
+        (out / ASSETS).mkdir()
     for name, f in pictures.items():
         shutil.copyfile(f, out / ASSETS / name)
     shutil.copyfile(root / LICENSE, out / LICENSE)
@@ -311,7 +336,8 @@ def build(root, out):
         for child in out.iterdir():  # the folder was new or empty: what is in it is this build's
             shutil.rmtree(child) if child.is_dir() else child.unlink()
         raise Error("the plugin's links: " + "; ".join(problems))
-    written = [place(rel) for rel in files] + [CLAUDE, PORTABLE, LICENSE] + [f"{ASSETS}/{name}" for name in pictures]
+    written = ([place(rel) for rel in files] + [rel for rel, _ in manifests] + [claude_icon, LICENSE]
+               + [f"{ASSETS}/{name}" for name in pictures])
     return claude, sorted(written)
 
 
@@ -322,7 +348,7 @@ def zip_plugin(root, file):
     if file.exists():
         raise Error(f"{file}: exists already")
     with tempfile.TemporaryDirectory() as tmp:
-        manifest, files = build(root, Path(tmp) / "plugin")
+        manifest, files = build(root, Path(tmp) / "plugin", "openai")
         names = [name for name in files if not name.startswith(ONLY_CLAUDE)]
         try:
             with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
@@ -386,6 +412,8 @@ def main(argv=None):
     how.add_argument("--out", metavar="DIR", help="write the plugin to this new or empty folder")
     how.add_argument("--commit", action="store_true", help="commit the plugin to the local branch; pushes nothing")
     how.add_argument("--zip", metavar="FILE", help="write the ZIP the directory of ChatGPT and Codex takes")
+    ap.add_argument("--for", dest="target", choices=sorted(FOR), default="claude",
+                    help="with --out: the plugin for Claude's directory (default) or the one in the ZIP for ChatGPT and Codex")
     ap.add_argument("--branch", default=BRANCH, help=f"the branch --commit writes (default: {BRANCH})")
     a = ap.parse_args(argv)
     try:
@@ -394,7 +422,7 @@ def main(argv=None):
         elif a.zip:
             result = zip_plugin(ROOT, a.zip)
         else:
-            manifest, files = build(ROOT, a.out)
+            manifest, files = build(ROOT, a.out, a.target)
             result = {"out": str(Path(a.out).resolve()), "version": manifest["version"], "files": len(files)}
     except Error as e:
         print(json.dumps({"error": str(e)}, ensure_ascii=False), file=sys.stderr)
