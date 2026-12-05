@@ -86,6 +86,10 @@ MCP_FILE = "mcp.json"
 # "streamable-http"; its first review takes exactly five positive and three negative cases, under
 # extensions["com.openai"].review.test_cases, and a positive case names the tools it triggers and the expected behavior.
 MCP_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
+# Each server declares its authentication under its own extensions["com.openai"].auth; the upload refused 6.5.0 without
+# it ("Declare extensions.com.openai.auth.type for the MCP server", 2026-12-05). The remote server asks for no
+# credential (remote-mcp/README.md), so its type is "none".
+MCP_AUTH = {"type": "none"}
 TEST_CASES = {"positive": (5, ("description", "prompt", "tools_triggered", "expected_behavior")),
               "negative": (3, ("description", "prompt"))}
 # The directory of ChatGPT and Codex flags a name or description that "references another AI assistant, model, or
@@ -469,7 +473,8 @@ def build(root, out, target="claude"):
     if target == "openai":
         # The directory counts only a remote server: it read the local one of 6.2.0 as "skills only". The plugin there
         # names the remote server of remote-mcp/ (one server per plugin); the local one stays in the skill's scripts.
-        mcp = {"$schema": MCP_SCHEMA, "mcpServers": {folder: {"type": "streamable-http", "url": listing["mcp_url"]}}}
+        server = {"type": "streamable-http", "url": listing["mcp_url"], "extensions": {"com.openai": {"auth": MCP_AUTH}}}
+        mcp = {"$schema": MCP_SCHEMA, "mcpServers": {folder: server}}
         (out / MCP_FILE).write_bytes((json.dumps(mcp, indent=2) + "\n").encode("utf-8"))
         extra.append(MCP_FILE)
     problems = link_problems(out)
