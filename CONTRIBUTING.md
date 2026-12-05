@@ -155,7 +155,8 @@ A release is a pull request, then a tag, then the plugin for the two directories
 1. **The pull request.** In `CHANGELOG.md` the *Unreleased* entries become `## [X.Y.Z] — YYYY-MM-DD`, with a new,
    empty *Unreleased* above them and the compare link at the end. The plugin manifests (`.claude-plugin/plugin.json`
    and `.codex-plugin/plugin.json`) take the same version; `check_repo.py` fails while they differ, because an agent
-   keeps a copy of an installed plugin per version.
+   keeps a copy of an installed plugin per version. The maintainer's rule (2026-12-05): after 6.5.0, a release raises
+   only the last number (6.5.1, 6.5.2 and on), unless the maintainer asks for another.
 2. **The tag.** After the merge, the maintainer tags the merge commit `vX.Y.Z` and publishes the GitHub release.
 3. **The plugin.** From a checkout of that tag, build the plugin the two directories take, validate it with the Claude
    Code you have, commit it to the branch Claude's directory follows, and write the ZIP the directory of ChatGPT and
@@ -171,6 +172,15 @@ A release is a pull request, then a tag, then the plugin for the two directories
    The maintainer pushes the branch (`git push origin plugin`) and uploads the ZIP. The branch holds only what the
    build writes; nobody commits to it by hand
    ([tools/README.md](tools/README.md#the-plugin-for-the-plugin-directories)).
+4. **The remote MCP server.** The ZIP names it, so it is deployed again from the same checkout before the upload,
+   when `remote-mcp/` or the skill's `hfd.py` or data changed, and on every release, since it reports the version:
+
+   ```bash
+   python3 remote-mcp/build.py
+   cd remote-mcp/dist && uv run --group dev pywrangler deploy   # the maintainer's Cloudflare login
+   ```
+
+   [remote-mcp/README.md](remote-mcp/README.md) has the rest.
 
 ## License
 

@@ -77,11 +77,17 @@ INLINE_LINK = re.compile(r"\[([^\]\n]*)\]\(\s*<?([^)\s<>]+)>?\s*\)")
 # agents, Markdown only (no tool grant, no shell line), which both directories accept from anyone.
 COMPONENTS = ("commands", "agents")
 # The local MCP server of the repository's plugin (mcp_server.py). Claude's directory takes a local server only from a
-# Verified organization and the directory of ChatGPT and Codex only from approved partners (2026-12-05), so Claude's
-# plugin leaves it out; the ZIP declares it in the root mcp.json of the Agent Plugins format, as a stdio server with
-# ${PLUGIN_ROOT} paths (developers.openai.com/plugins/build/plugins and deploy/desktop-only, read on 2026-12-05).
+# Verified organization and the directory of ChatGPT and Codex only from approved partners (2026-12-05), so neither
+# directory's plugin declares it. The ZIP's root mcp.json (Agent Plugins format) names the remote server of
+# remote-mcp/ instead, at the listing's mcp_url: that directory counts only a remote server (its finding on 6.4.0).
 MCP_FILE = "mcp.json"
-MCP_SERVER = "${PLUGIN_ROOT}/skills/{folder}/scripts/mcp_server.py"
+# The portable mcp.json and the review cases, as developers.openai.com/plugins/build/plugins and deploy/submission gave
+# them on 2026-12-05 (a dated record; the directory's check on upload is the authority): a remote server is
+# "streamable-http"; its first review takes exactly five positive and three negative cases, under
+# extensions["com.openai"].review.test_cases, and a positive case names the tools it triggers and the expected behavior.
+MCP_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
+TEST_CASES = {"positive": (5, ("description", "prompt", "tools_triggered", "expected_behavior")),
+              "negative": (3, ("description", "prompt"))}
 # The directory of ChatGPT and Codex flags a name or description that "references another AI assistant, model, or
 # platform" (its finding on 6.2.0, 2026-12-05). Its plugin takes a neutral name and descriptions from this file, and the
 # build stops if a name or description it writes still holds one of the words below. A dated record of that finding,
@@ -194,11 +200,24 @@ def openai_listing(root):
     skill = data.get("skill")
     if not isinstance(data.get("name"), str) or not NAME.match(data["name"]) or not isinstance(skill, dict):
         raise Error(f"{LISTING}: a name (lowercase letters, digits and single hyphens) and a skill object")
+    if not isinstance(data.get("mcp_url"), str) or not data["mcp_url"].startswith("https://"):
+        raise Error(f"{LISTING}: mcp_url must be the https address of the remote MCP server")
     for key in ("description", "display_name", "short_description", "default_prompt"):
         if not isinstance(skill.get(key), str) or not skill[key]:
             raise Error(f"{LISTING}: skill.{key} missing")
     if len(skill["description"]) > 1024:
         raise Error(f"{LISTING}: skill.description has {len(skill['description'])} characters, 1024 at most")
+    cases = (data.get("review") or {}).get("test_cases")
+    if not isinstance(cases, dict) or set(cases) != set(TEST_CASES):
+        raise Error(f"{LISTING}: review.test_cases takes {' and '.join(TEST_CASES)} cases")
+    for kind, (count, required) in TEST_CASES.items():
+        if not isinstance(cases[kind], list) or len(cases[kind]) != count:
+            raise Error(f"{LISTING}: review.test_cases.{kind} takes exactly {count} cases")
+        for i, case in enumerate(cases[kind], 1):
+            missing = [k for k in required if not isinstance(case, dict) or not isinstance(case.get(k), str)
+                       or not case[k].strip()]
+            if missing:
+                raise Error(f"{LISTING}: review.test_cases.{kind} case {i} has no {', '.join(missing)}")
     return data
 
 
@@ -414,6 +433,9 @@ def build(root, out, target="claude"):
         named.update({f"interface.{k}": json.dumps(v) for k, v in interface.items() if k not in INTERFACE_PICTURES
                       and not k.endswith("URL")})
         named.update({f"{rel} frontmatter": text.partition("\n---\n")[0] for rel, text in components.items()})
+        portable["extensions"]["com.openai"]["review"] = listing["review"]
+        named.update({f"review.test_cases.{kind} {i}": json.dumps(case, ensure_ascii=False)
+                      for kind, cases in listing["review"]["test_cases"].items() for i, case in enumerate(cases, 1)})
         problems = listing_problems(named)
         if problems:
             raise Error("a name or description of the plugin for ChatGPT and Codex names another platform: "
@@ -445,8 +467,9 @@ def build(root, out, target="claude"):
         (out / rel).write_bytes(text.encode("utf-8"))
     extra = list(components)
     if target == "openai":
-        mcp = {"mcpServers": {folder: {"type": "stdio", "command": "python3",
-                                       "args": [MCP_SERVER.replace("{folder}", folder)], "cwd": "${PLUGIN_ROOT}"}}}
+        # The directory counts only a remote server: it read the local one of 6.2.0 as "skills only". The plugin there
+        # names the remote server of remote-mcp/ (one server per plugin); the local one stays in the skill's scripts.
+        mcp = {"$schema": MCP_SCHEMA, "mcpServers": {folder: {"type": "streamable-http", "url": listing["mcp_url"]}}}
         (out / MCP_FILE).write_bytes((json.dumps(mcp, indent=2) + "\n").encode("utf-8"))
         extra.append(MCP_FILE)
     problems = link_problems(out)

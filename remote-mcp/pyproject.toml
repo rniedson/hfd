@@ -1,0 +1,10 @@
+[project]
+name = "ai-video-director-mcp"
+version = "0.0.0"
+description = "The remote MCP server of the plugin for ChatGPT and Codex"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+# pywrangler needs uv 0.13.4 or later; this one lives in the project's environment, not on the system
+dev = ["workers-py", "uv>=0.13.4"]
