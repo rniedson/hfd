@@ -5,8 +5,26 @@ All notable changes to this project are listed here. The format follows
 
 ## Unreleased
 
+Nothing yet.
+
+## [6.2.0] — 2026-12-05
+
+The plugin gets more than one skill: a local MCP server with the offline tools, four slash commands and an agent, and
+the terms of use.
+
 ### Added
 
+- **A local MCP server, `scripts/mcp_server.py`.** The offline commands of `hfd.py` (`validate`, `compile`,
+  `budget`, `prices`, `models`, `optics`, `score`, `export`) as MCP tools over stdio, standard library only, no
+  network. Each call runs `hfd.py` with its arguments as a list; an unknown tool or argument, a wrong type and a value
+  that starts with `-` are refused before it runs. The plugin from this repository's marketplace declares it for
+  Claude Code (`mcpServers` in `.claude-plugin/plugin.json`) and Codex (`.codex-plugin/mcp.json`); both start it
+  (checked with Claude Code 2.1.336 and Codex 0.172.0). The plugin for Claude's directory leaves it out, since that
+  directory takes a local server only from a Verified organization; the ZIP for ChatGPT and Codex declares it in the
+  root `mcp.json` of the Agent Plugins format. 9 tests (`tests/test_mcp_server.py`).
+- **Slash commands** (`commands/`): `plan`, `prompt`, `quote` and `review`, each one a step of the skill, Markdown
+  only. **An agent** (`agents/quote-runner.md`): the day's price table on a small model, as `references/models.md`
+  describes. Both go into every plugin; Claude's directory validates them with nothing to report.
 - **`TERMS.md`:** the terms of use (unofficial project, your account and credits, what not to do, no warranty),
   linked from both READMEs and named as the terms address in both plugin manifests (`termsOfServiceUrl`,
   `termsOfServiceURL`). Claude's plugin leaves it out of its manifest, with the other listing addresses.
@@ -836,6 +854,7 @@ Generated in ChatGPT and kept out of this repository.
 | v4.0 | master modules and illustrated manual |
 | v4.1 RC1 – RC4 | packaging, hardening, public/private split, AAA illustrated README |
 
+[6.2.0]: https://github.com/rniedson/hfd/compare/v6.1.0...v6.2.0
 [6.1.0]: https://github.com/rniedson/hfd/compare/v6.0.0...v6.1.0
 [6.0.0]: https://github.com/rniedson/hfd/compare/v5.1.0...v6.0.0
 [5.1.0]: https://github.com/rniedson/hfd/compare/v5.0.0...v5.1.0

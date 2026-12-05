@@ -12,8 +12,8 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-from build_plugin import (ASSETS, BRANCH, CLAUDE, CODEX, PORTABLE, PORTABLE_KEYS, SCHEMA, SKILL, Error, build,  # noqa: E402
-                          commit, left_out, rewrite_links, zip_plugin)
+from build_plugin import (ASSETS, BRANCH, CLAUDE, CODEX, MCP_FILE, PORTABLE, PORTABLE_KEYS, SCHEMA, SKILL,  # noqa: E402
+                          Error, build, commit, component_files, left_out, rewrite_links, zip_plugin)
 from public_boundary import published_files  # noqa: E402
 
 BASE = ("https://github.com/example/hfd", "v9.9.9")
@@ -24,9 +24,10 @@ GIT_ENV = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUT
            "GIT_COMMITTER_EMAIL": "test@example.com"}
 CLAUDE_ICON = ".claude-plugin/icon.png"
 SANDBOX_TREE = sorted([CLAUDE_ICON, ".claude-plugin/plugin.json", "LICENSE", "README.md", "assets/icon.png", "plugin.json",
-                       f"{IN_PLUGIN}/SKILL.md", f"{IN_PLUGIN}/data/x.json", f"{IN_PLUGIN}/scripts/run.sh"])
+                       f"{IN_PLUGIN}/SKILL.md", f"{IN_PLUGIN}/data/x.json", f"{IN_PLUGIN}/scripts/run.sh", MCP_FILE])
 # Claude's: the skill's text, its manifest and icon, the license; no scripts, no Agent Plugins manifest, no assets/.
-SANDBOX_CLAUDE = sorted(f for f in SANDBOX_TREE if f not in ("plugin.json", "assets/icon.png", f"{IN_PLUGIN}/scripts/run.sh"))
+SANDBOX_CLAUDE = sorted(f for f in SANDBOX_TREE
+                        if f not in ("plugin.json", "assets/icon.png", f"{IN_PLUGIN}/scripts/run.sh", MCP_FILE))
 
 
 def files_of(folder):
@@ -54,7 +55,8 @@ class Repository(unittest.TestCase):
     def test_it_is_the_skill_its_readme_two_manifests_the_icon_and_the_license(self):
         skill = {p[len(SKILL) + 1:] for p in published_files(ROOT) if p.startswith(SKILL + "/")}
         expected = {f"{IN_PLUGIN}/{rel}" for rel in skill - {"README.md"} if not left_out(rel)} | {
-            "README.md", CLAUDE, CLAUDE_ICON, PORTABLE, "LICENSE", f"{ASSETS}/icon.png"}
+            "README.md", CLAUDE, CLAUDE_ICON, PORTABLE, "LICENSE", f"{ASSETS}/icon.png", MCP_FILE,
+            *component_files(ROOT)}
         self.assertEqual(set(files_of(self.out)), expected)
         self.assertEqual(set(self.files), expected)
         self.assertTrue((self.out / IN_PLUGIN / "SKILL.md").is_file())
@@ -117,7 +119,8 @@ class Repository(unittest.TestCase):
     def test_claude_s_plugin_is_the_text_its_manifest_its_icon_and_the_license(self):
         _, files = build(ROOT, self.tmp / "claude")
         self.assertEqual(set(files), {f for f in self.files if not f.startswith(f"{IN_PLUGIN}/scripts/")
-                                      and f not in (PORTABLE, f"{ASSETS}/icon.png")})
+                                      and f not in (PORTABLE, f"{ASSETS}/icon.png", MCP_FILE)})
+        self.assertTrue(any(f.startswith("commands/") for f in files) and any(f.startswith("agents/") for f in files))
         self.assertTrue(any(f.startswith(f"{IN_PLUGIN}/scripts/") for f in self.files), "the ZIP keeps the scripts")
         for f in files:
             self.assertFalse(f.endswith((".py", ".sh")), f)
@@ -125,9 +128,15 @@ class Repository(unittest.TestCase):
         self.assertNotIn(f"{SKILL}/scripts/", readme, "a link to what Claude's plugin leaves out becomes its text")
         self.assertIn("`scripts/connector.py`", readme)
         built = json.loads((self.tmp / "claude" / CLAUDE).read_text(encoding="utf-8"))
-        for key in ("documentationUrl", "supportUrl", "privacyPolicyUrl", "icon"):
+        for key in ("documentationUrl", "supportUrl", "privacyPolicyUrl", "icon", "mcpServers"):
             self.assertNotIn(key, built, "a listing field the directory warns about; the form asks for it")
         self.assertIn("No\n`scripts/` beside this file", (self.tmp / "claude" / IN_PLUGIN / "SKILL.md").read_text())
+
+    def test_the_zip_declares_the_local_mcp_server(self):
+        mcp = json.loads((self.out / MCP_FILE).read_text(encoding="utf-8"))["mcpServers"][SKILL]
+        self.assertEqual((mcp["type"], mcp["command"]), ("stdio", "python3"))
+        server = mcp["args"][0].replace("${PLUGIN_ROOT}", str(self.out))
+        self.assertTrue(Path(server).is_file(), server)
 
     def test_two_builds_are_the_same(self):
         build(ROOT, self.tmp / "again", "openai")
