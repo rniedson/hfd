@@ -7,6 +7,15 @@ All notable changes to this project are listed here. The format follows
 
 Nothing yet.
 
+## [6.5.1] — 2026-12-05
+
+### Fixed
+
+- **The ZIP for ChatGPT and Codex declares how its MCP server authenticates.** The directory refused the 6.5.0 upload
+  with "Declare extensions.com.openai.auth.type for the MCP server". The server entry of the ZIP's `mcp.json` now
+  carries `extensions["com.openai"].auth` with the type `none`, since the remote server asks for no credential;
+  `tools/build_plugin.py` writes it, and its test expects it.
+
 ## [6.5.0] — 2026-12-05
 
 The directory of ChatGPT and Codex still read 6.4.0 as "skills only": it counts only a remote MCP server, and it said
@@ -922,6 +931,7 @@ Generated in ChatGPT and kept out of this repository.
 | v4.0 | master modules and illustrated manual |
 | v4.1 RC1 – RC4 | packaging, hardening, public/private split, AAA illustrated README |
 
+[6.5.1]: https://github.com/rniedson/hfd/compare/v6.5.0...v6.5.1
 [6.5.0]: https://github.com/rniedson/hfd/compare/v6.4.0...v6.5.0
 [6.4.0]: https://github.com/rniedson/hfd/compare/v6.3.0...v6.4.0
 [6.3.0]: https://github.com/rniedson/hfd/compare/v6.2.0...v6.3.0

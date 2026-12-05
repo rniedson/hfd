@@ -163,8 +163,11 @@ class Repository(unittest.TestCase):
     def test_the_zip_names_the_remote_mcp_server_only(self):
         mcp = json.loads((self.out / MCP_FILE).read_text(encoding="utf-8"))
         listing = json.loads((ROOT / LISTING).read_text(encoding="utf-8"))
-        self.assertEqual(mcp, {"$schema": MCP_SCHEMA,
-                               "mcpServers": {OPENAI_NAME: {"type": "streamable-http", "url": listing["mcp_url"]}}})
+        # the upload refuses a server without extensions["com.openai"].auth.type (6.5.0, 2026-12-05); this one asks
+        # for no credential
+        self.assertEqual(mcp, {"$schema": MCP_SCHEMA, "mcpServers": {OPENAI_NAME: {
+            "type": "streamable-http", "url": listing["mcp_url"],
+            "extensions": {"com.openai": {"auth": {"type": "none"}}}}}})
         self.assertTrue(listing["mcp_url"].startswith("https://"))
         self.assertTrue((self.out / OPENAI_IN / "scripts/mcp_server.py").is_file(), "the local server stays in the skill")
 

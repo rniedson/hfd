@@ -95,7 +95,7 @@ flowchart LR
 | `README.md` | that README, at the plugin's root, where both directories read it |
 | `.claude-plugin/plugin.json` | the root manifest, without `skills` (the `skills/` folder is found by itself); not in the ZIP |
 | `plugin.json` | the Agent Plugins manifest ChatGPT and Codex read, made from `.codex-plugin/plugin.json`: its fields, and its `interface` under `extensions["com.openai"]` |
-| `mcp.json` | only in the ZIP: the remote MCP server of [`remote-mcp/`](../remote-mcp/README.md), at the `mcp_url` of `.codex-plugin/openai-listing.json` |
+| `mcp.json` | only in the ZIP: the remote MCP server of [`remote-mcp/`](../remote-mcp/README.md), at the `mcp_url` of `.codex-plugin/openai-listing.json`, declared with no authentication (`extensions["com.openai"].auth.type` `none`) |
 | `assets/icon.png` | the picture the manifests name (`docs/assets/icon.png`, rendered from `icon.svg`) |
 | `LICENSE` | the repository's |
 
