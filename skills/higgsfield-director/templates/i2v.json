@@ -1,0 +1,19 @@
+{
+  "title": "Portrait from a photo (image to video)",
+  "model": "kling3_0",
+  "mode": "i2v",
+  "aspect_ratio": "9:16",
+  "preserve": ["facial features", "hairstyle", "wardrobe", "background"],
+  "references": ["start_image: photo approved by the person portrayed (media_id after the upload)"],
+  "shots": [
+    {
+      "id": "T01",
+      "duration": 5,
+      "subject": "The person in the reference photo",
+      "action": "She blinks naturally, breathes in, then gives a small genuine smile",
+      "camera": "Very slow push-in",
+      "lighting": "Keep the soft window light of the photo",
+      "final": "Medium close-up, eyes on the upper third"
+    }
+  ]
+}
