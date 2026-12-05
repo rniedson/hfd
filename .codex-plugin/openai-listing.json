@@ -1,0 +1,10 @@
+{
+  "about": "The plugin for the directory that ChatGPT and Codex share names no other AI assistant, model or platform in its name or descriptions (the directory's finding on 6.2.0). tools/build_plugin.py --for openai applies these values; the skill's text, the Claude plugin and this repository keep their own.",
+  "name": "ai-video-director",
+  "skill": {
+    "description": "Directs AI-generated video and images: brief, shot list, per-model prompts, credit cost, generation through the connected video service only after the operator's ok, and review of the result. Use it whenever someone asks for a prompt to generate video or images with AI; wants to fix a defect in generated video (sliding feet, a face that changes, deformed hands, erratic camera, a product that melts); is choosing a generation model; or is planning a scene, ad, trailer or clip made of generated shots. Do not use for 3D-rendered or code-animated video, editing recorded footage, videos built from HTML pages or slides, voice and music, or publishing.",
+    "display_name": "AI Video Director",
+    "short_description": "Plan and price AI video shots",
+    "default_prompt": "Plan the shots of my video, estimate the credit cost and wait for my ok before generating."
+  }
+}

@@ -1,6 +1,6 @@
 ---
 name: quote-runner
-description: Makes the day's price table of the higgsfield-director skill on a small model, so the main conversation spends no tokens on many small quotes. Use it when the table in .higgsfield-director/prices.json is not from today and connector.py is not signed in. It asks only for free estimates and never generates.
+description: Makes the day's price table of the higgsfield-director skill on a small model, so the main conversation spends no tokens on many small quotes. Use it when the project's price table is not from today and connector.py is not signed in. It asks only for free estimates and never generates.
 model: haiku
 ---
 

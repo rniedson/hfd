@@ -109,6 +109,10 @@ flowchart LR
   the skill's folder becomes the address of the same file on GitHub at the version's tag (`v<version>`; a picture gets
   the address that serves the file). So the plugin is built from the tagged checkout, and it has no link that leaves
   it or points at nothing: the build stops on one.
+- **A neutral listing for ChatGPT and Codex.** That directory flags a name or description that names another AI
+  assistant, model or platform, so its plugin takes its name (`ai-video-director`) and the skill's description and
+  labels from `.codex-plugin/openai-listing.json`, and the build stops on a word it flagged. The skill's text and the
+  Claude plugin keep their own.
 - **The directories' own rules.** Claude's (sizes, file types, the icon's format) are not copied here, because they
   change without this repository noticing: `claude plugin validate --profile directory --strict <folder>` runs the
   checks the installed Claude Code knows. The directory of ChatGPT and Codex has no such command, so the build holds
