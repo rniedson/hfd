@@ -177,5 +177,5 @@ python3 <skill>/scripts/hfd.py models --import video-1.json video-2.json ... ima
 
 The result lists the models that appeared (`added`) and disappeared (`removed`). A new model is dated (`added_at`)
 and joins the day's price table for its first 30 days, so its price is known the day after it appears. Tell the
-operator what is new; then pass `--snapshot .higgsfield-director/models.json` to the commands of the project.
+operator what is new; then run the commands of the project with `--snapshot .higgsfield-director/models.json`.
 
