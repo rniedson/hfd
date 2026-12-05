@@ -81,7 +81,14 @@ COMPONENTS = ("commands", "agents")
 # plugin leaves it out; the ZIP declares it in the root mcp.json of the Agent Plugins format, as a stdio server with
 # ${PLUGIN_ROOT} paths (developers.openai.com/plugins/build/plugins and deploy/desktop-only, read on 2026-12-05).
 MCP_FILE = "mcp.json"
-MCP_SERVER = "${PLUGIN_ROOT}/skills/" + SKILL + "/scripts/mcp_server.py"
+MCP_SERVER = "${PLUGIN_ROOT}/skills/{folder}/scripts/mcp_server.py"
+# The directory of ChatGPT and Codex flags a name or description that "references another AI assistant, model, or
+# platform" (its finding on 6.2.0, 2026-12-05). Its plugin takes a neutral name and descriptions from this file, and the
+# build stops if a name or description it writes still holds one of the words below. A dated record of that finding,
+# not a list of every platform: add a word when the directory names another.
+LISTING = ".codex-plugin/openai-listing.json"
+NOT_IN_LISTING = ("higgsfield", "kling", "seedance", "veo", "wan 2", "minimax", "nano banana", "soul", "sora", "runway",
+                  "midjourney", "chatgpt", "claude", "anthropic", "openai", "codex", "gpt", "gemini")
 CLAUDE_LISTING_ONLY = ("documentationUrl", "supportUrl", "privacyPolicyUrl", "termsOfServiceUrl", "icon", "mcpServers")
 PICTURES = {".gif", ".jpeg", ".jpg", ".png", ".svg", ".webp"}
 
@@ -104,9 +111,9 @@ class Error(Exception):
     pass
 
 
-def place(rel):
-    """Where a file of the skill's folder goes in the plugin."""
-    return README if rel == README else f"skills/{SKILL}/{rel}"
+def place(rel, folder=SKILL):
+    """Where a file of the skill's folder goes in the plugin, whose skill folder is `folder`."""
+    return README if rel == README else f"skills/{folder}/{rel}"
 
 
 def left_out(rel, target="openai"):
@@ -181,6 +188,44 @@ def portable_manifest(root):
     return manifest, pictures
 
 
+def openai_listing(root):
+    """The neutral name and descriptions of the plugin for ChatGPT and Codex."""
+    data = _read(root, LISTING)
+    skill = data.get("skill")
+    if not isinstance(data.get("name"), str) or not NAME.match(data["name"]) or not isinstance(skill, dict):
+        raise Error(f"{LISTING}: a name (lowercase letters, digits and single hyphens) and a skill object")
+    for key in ("description", "display_name", "short_description", "default_prompt"):
+        if not isinstance(skill.get(key), str) or not skill[key]:
+            raise Error(f"{LISTING}: skill.{key} missing")
+    if len(skill["description"]) > 1024:
+        raise Error(f"{LISTING}: skill.description has {len(skill['description'])} characters, 1024 at most")
+    return data
+
+
+def frontmatter_set(text, key, value):
+    """The Markdown text with `key:` of its YAML frontmatter set to `value`, a JSON-quoted string."""
+    head, sep, body = text.partition("\n---\n")
+    if not text.startswith("---\n") or not sep:
+        raise Error("no frontmatter")
+    lines = head.split("\n")
+    found = [i for i, line in enumerate(lines) if line.startswith(key + ":")]
+    if len(found) != 1:
+        raise Error(f"frontmatter: {key} appears {len(found)} times")
+    lines[found[0]] = f"{key}: {json.dumps(value, ensure_ascii=False)}"
+    return "\n".join(lines) + sep + body
+
+
+def listing_problems(texts):
+    """The names and descriptions, by where they are, that still hold a word the directory flags."""
+    problems = []
+    for where, text in texts.items():
+        low = (text or "").lower()
+        for word in NOT_IN_LISTING:
+            if re.search(r"(?<![a-z])" + re.escape(word) + r"(?![a-z])", low):
+                problems.append(f"{where}: {word!r}")
+    return problems
+
+
 def _side(f):
     """The width and height of a PNG, or None for another format."""
     head = f.read_bytes()[:24]
@@ -234,13 +279,13 @@ def manifest_problems(claude, portable, pictures):
     return problems
 
 
-def rewrite_links(text, rel, root, base, plugin_for="openai"):
+def rewrite_links(text, rel, root, base, plugin_for="openai", folder=SKILL):
     """The text of the skill's file `rel` as it reads from its place in the plugin. A link to a file of the skill
     follows that file to its own place; a link that leaves the skill's folder becomes the address of the same file on
     GitHub (`base` is the repository's address and the ref), and a picture gets the address that serves the file
     itself, so it still shows. Links in code are left as they are."""
     here = posixpath.dirname(f"{SKILL}/{rel}")
-    there = posixpath.dirname(place(rel)) or "."
+    there = posixpath.dirname(place(rel, folder)) or "."
 
     def one(m):
         target = m.group(2)
@@ -253,7 +298,7 @@ def rewrite_links(text, rel, root, base, plugin_for="openai"):
         inside = dest[len(SKILL) + 1:] if dest.startswith(SKILL + "/") else None
         if dest == SKILL or (inside is not None and not left_out(inside, plugin_for) and not left_out(inside + "/", plugin_for)):
             inside = inside or ""
-            new = posixpath.relpath(place(inside) if inside else f"skills/{SKILL}", there)
+            new = posixpath.relpath(place(inside, folder) if inside else f"skills/{folder}", there)
             # Two files that keep their places relative to each other keep the link as it was written.
             return m.group(0) if new == posixpath.normpath(path) else m.group(1) + new + sep + frag
         if not (Path(root) / dest).exists():
@@ -318,7 +363,7 @@ def sources(root):
     _, a = claude_manifest(root)
     _, b = portable_manifest(root)
     pictures = sorted({f.relative_to(Path(root).resolve()).as_posix() for f in list(a.values()) + list(b.values())})
-    return [SKILL, CLAUDE, CODEX, LICENSE, *COMPONENTS] + pictures
+    return [SKILL, CLAUDE, CODEX, LISTING, LICENSE, *COMPONENTS] + pictures
 
 
 def build(root, out, target="claude"):
@@ -339,17 +384,44 @@ def build(root, out, target="claude"):
     problems = manifest_problems(claude, portable, {**pictures, "Claude's " + icon.name: icon})
     if problems:
         raise Error("the manifests: " + "; ".join(problems))
+    folder, listing = SKILL, None
+    if target == "openai":
+        listing = openai_listing(root)
+        folder = portable["name"] = listing["name"]
     if not (root / LICENSE).is_file():
         raise Error(f"{LICENSE}: missing")
     base = (claude["repository"].rstrip("/"), "v" + claude["version"])
     files = skill_files(root, target)
     # Every text is ready before a file is written, so a link the build refuses leaves nothing behind.
     texts = {rel: rewrite_links((root / SKILL / rel).read_bytes().decode("utf-8"), rel, root, base,
-                                target).encode("utf-8")
+                                target, folder)
              for rel in files if rel.lower().endswith(".md")}
+    components = {rel: (root / rel).read_text(encoding="utf-8") for rel in component_files(root)}
+    if listing:
+        s = listing["skill"]
+        texts["SKILL.md"] = frontmatter_set(frontmatter_set(texts["SKILL.md"], "name", folder), "description",
+                                            s["description"])
+        if "agents/openai.yaml" in files:
+            texts["agents/openai.yaml"] = (f"interface:\n  display_name: {json.dumps(s['display_name'])}\n"
+                                           f"  short_description: {json.dumps(s['short_description'])}\n"
+                                           f"  default_prompt: {json.dumps(s['default_prompt'])}\n")
+        components = {rel: text.replace(f"{SKILL} skill", f"{folder} skill") for rel, text in components.items()}
+        named = {"plugin.json name": portable["name"], "plugin.json description": portable.get("description"),
+                 "plugin.json keywords": " ".join(portable.get("keywords") or []),
+                 "SKILL.md name and description": texts["SKILL.md"].partition("\n---\n")[0],
+                 "agents/openai.yaml": texts.get("agents/openai.yaml")}
+        interface = portable["extensions"]["com.openai"]["interface"]
+        named.update({f"interface.{k}": json.dumps(v) for k, v in interface.items() if k not in INTERFACE_PICTURES
+                      and not k.endswith("URL")})
+        named.update({f"{rel} frontmatter": text.partition("\n---\n")[0] for rel, text in components.items()})
+        problems = listing_problems(named)
+        if problems:
+            raise Error("a name or description of the plugin for ChatGPT and Codex names another platform: "
+                        + "; ".join(problems))
+    texts = {rel: text.encode("utf-8") for rel, text in texts.items()}
     out.mkdir(parents=True, exist_ok=True)
     for rel in files:
-        src, dst = root / SKILL / rel, out / place(rel)
+        src, dst = root / SKILL / rel, out / place(rel, folder)
         dst.parent.mkdir(parents=True, exist_ok=True)
         if rel in texts:
             dst.write_bytes(texts[rel])
@@ -368,14 +440,13 @@ def build(root, out, target="claude"):
     for name, f in pictures.items():
         shutil.copyfile(f, out / ASSETS / name)
     shutil.copyfile(root / LICENSE, out / LICENSE)
-    components = component_files(root)
-    for rel in components:
+    for rel, text in components.items():
         (out / rel).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(root / rel, out / rel)
+        (out / rel).write_bytes(text.encode("utf-8"))
     extra = list(components)
     if target == "openai":
-        mcp = {"mcpServers": {SKILL: {"type": "stdio", "command": "python3", "args": [MCP_SERVER],
-                                      "cwd": "${PLUGIN_ROOT}"}}}
+        mcp = {"mcpServers": {folder: {"type": "stdio", "command": "python3",
+                                       "args": [MCP_SERVER.replace("{folder}", folder)], "cwd": "${PLUGIN_ROOT}"}}}
         (out / MCP_FILE).write_bytes((json.dumps(mcp, indent=2) + "\n").encode("utf-8"))
         extra.append(MCP_FILE)
     problems = link_problems(out)
@@ -383,7 +454,7 @@ def build(root, out, target="claude"):
         for child in out.iterdir():  # the folder was new or empty: what is in it is this build's
             shutil.rmtree(child) if child.is_dir() else child.unlink()
         raise Error("the plugin's links: " + "; ".join(problems))
-    written = ([place(rel) for rel in files] + [rel for rel, _ in manifests] + [claude_icon, LICENSE]
+    written = ([place(rel, folder) for rel in files] + [rel for rel, _ in manifests] + [claude_icon, LICENSE]
                + [f"{ASSETS}/{name}" for name in pictures] + extra)
     return claude, sorted(written)
 

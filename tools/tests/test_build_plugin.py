@@ -12,22 +12,28 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-from build_plugin import (ASSETS, BRANCH, CLAUDE, CODEX, MCP_FILE, PORTABLE, PORTABLE_KEYS, SCHEMA, SKILL,  # noqa: E402
-                          Error, build, commit, component_files, left_out, rewrite_links, zip_plugin)
+from build_plugin import (ASSETS, BRANCH, CLAUDE, CODEX, LISTING, MCP_FILE, PORTABLE, PORTABLE_KEYS, SCHEMA,  # noqa: E402
+                          SKILL, Error, build, commit, component_files, left_out, listing_problems, rewrite_links,
+                          zip_plugin)
 from public_boundary import published_files  # noqa: E402
 
 BASE = ("https://github.com/example/hfd", "v9.9.9")
 IN_PLUGIN = f"skills/{SKILL}"
+# The plugin for ChatGPT and Codex has its own, neutral name (.codex-plugin/openai-listing.json).
+OPENAI_NAME = json.loads((ROOT / LISTING).read_text(encoding="utf-8"))["name"]
+OPENAI_IN = f"skills/{OPENAI_NAME}"
+SANDBOX_NAME = "video-planner"
 # A git that reads nobody's settings: a signing rule or a hook of the machine must not decide these tests.
 GIT_ENV = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "Test",
            "GIT_AUTHOR_EMAIL": "test@example.com", "GIT_COMMITTER_NAME": "Test",
            "GIT_COMMITTER_EMAIL": "test@example.com"}
 CLAUDE_ICON = ".claude-plugin/icon.png"
+SANDBOX_IN = f"skills/{SANDBOX_NAME}"
 SANDBOX_TREE = sorted([CLAUDE_ICON, ".claude-plugin/plugin.json", "LICENSE", "README.md", "assets/icon.png", "plugin.json",
-                       f"{IN_PLUGIN}/SKILL.md", f"{IN_PLUGIN}/data/x.json", f"{IN_PLUGIN}/scripts/run.sh", MCP_FILE])
+                       f"{SANDBOX_IN}/SKILL.md", f"{SANDBOX_IN}/data/x.json", f"{SANDBOX_IN}/scripts/run.sh", MCP_FILE])
 # Claude's: the skill's text, its manifest and icon, the license; no scripts, no Agent Plugins manifest, no assets/.
-SANDBOX_CLAUDE = sorted(f for f in SANDBOX_TREE
-                        if f not in ("plugin.json", "assets/icon.png", f"{IN_PLUGIN}/scripts/run.sh", MCP_FILE))
+SANDBOX_CLAUDE = sorted([CLAUDE_ICON, ".claude-plugin/plugin.json", "LICENSE", "README.md", f"{IN_PLUGIN}/SKILL.md",
+                         f"{IN_PLUGIN}/data/x.json"])
 
 
 def files_of(folder):
@@ -54,12 +60,12 @@ class Repository(unittest.TestCase):
 
     def test_it_is_the_skill_its_readme_two_manifests_the_icon_and_the_license(self):
         skill = {p[len(SKILL) + 1:] for p in published_files(ROOT) if p.startswith(SKILL + "/")}
-        expected = {f"{IN_PLUGIN}/{rel}" for rel in skill - {"README.md"} if not left_out(rel)} | {
+        expected = {f"{OPENAI_IN}/{rel}" for rel in skill - {"README.md"} if not left_out(rel)} | {
             "README.md", CLAUDE, CLAUDE_ICON, PORTABLE, "LICENSE", f"{ASSETS}/icon.png", MCP_FILE,
             *component_files(ROOT)}
         self.assertEqual(set(files_of(self.out)), expected)
         self.assertEqual(set(self.files), expected)
-        self.assertTrue((self.out / IN_PLUGIN / "SKILL.md").is_file())
+        self.assertTrue((self.out / OPENAI_IN / "SKILL.md").is_file())
 
     def test_claude_s_manifest_is_the_root_one_without_skills(self):
         built = json.loads((self.out / CLAUDE).read_text(encoding="utf-8"))
@@ -74,17 +80,33 @@ class Repository(unittest.TestCase):
         self.assertEqual(built["$schema"], SCHEMA)
         self.assertEqual(set(built) - {"$schema", "extensions"}, set(PORTABLE_KEYS) & set(self.root_codex))
         for key in PORTABLE_KEYS:
-            if key in self.root_codex:
+            if key in self.root_codex and key != "name":
                 self.assertEqual(built[key], self.root_codex[key], key)
+        self.assertEqual(built["name"], OPENAI_NAME)
         self.assertEqual(list(built["extensions"]), ["com.openai"])
         interface = built["extensions"]["com.openai"]["interface"]
         self.assertEqual({k: v for k, v in interface.items() if k not in ("logo", "composerIcon")},
                          {k: v for k, v in self.root_codex["interface"].items() if k not in ("logo", "composerIcon")})
         self.assertEqual((interface["logo"], interface["composerIcon"]), (f"./{ASSETS}/icon.png",) * 2)
 
-    def test_the_two_manifests_name_the_same_plugin_and_version(self):
+    def test_the_two_manifests_have_the_same_version(self):
         built = json.loads((self.out / PORTABLE).read_text(encoding="utf-8"))
-        self.assertEqual((built["name"], built["version"]), (self.manifest["name"], self.manifest["version"]))
+        self.assertEqual(built["version"], self.manifest["version"])
+        self.assertEqual((self.manifest["name"], built["name"]), (SKILL, OPENAI_NAME))
+
+    def test_no_name_or_description_for_chatgpt_and_codex_names_another_platform(self):
+        listing = json.loads((ROOT / LISTING).read_text(encoding="utf-8"))
+        built = json.loads((self.out / PORTABLE).read_text(encoding="utf-8"))
+        skill = (self.out / OPENAI_IN / "SKILL.md").read_text(encoding="utf-8").partition("\n---\n")[0]
+        self.assertIn(f"name: {json.dumps(OPENAI_NAME)}", skill)
+        self.assertIn(json.dumps(listing["skill"]["description"]), skill)
+        texts = {"plugin": json.dumps({k: built[k] for k in ("name", "description", "keywords")}), "skill": skill,
+                 "openai.yaml": (self.out / OPENAI_IN / "agents/openai.yaml").read_text(encoding="utf-8")}
+        texts.update({rel: (self.out / rel).read_text(encoding="utf-8").partition("\n---\n")[0]
+                      for rel in component_files(ROOT)})
+        self.assertEqual(listing_problems(texts), [])
+        self.assertIn(f"{OPENAI_NAME} skill", (self.out / "commands/plan.md").read_text(encoding="utf-8"))
+        self.assertEqual(listing_problems({"x": "Plan video on Higgsfield"}), ["x: 'higgsfield'"])
 
     def test_the_icon_and_the_license_are_the_repository_s(self):
         self.assertEqual((self.out / ASSETS / "icon.png").read_bytes(), (ROOT / self.root_claude["icon"]).read_bytes())
@@ -98,30 +120,31 @@ class Repository(unittest.TestCase):
         self.assertEqual(width, height)
 
     def test_what_is_not_markdown_keeps_its_bytes(self):
-        for rel, data in files_of(self.out / IN_PLUGIN).items():
-            if not rel.lower().endswith(".md"):
+        for rel, data in files_of(self.out / OPENAI_IN).items():
+            if not rel.lower().endswith(".md") and rel != "agents/openai.yaml":
                 self.assertEqual(data, (ROOT / SKILL / rel).read_bytes(), rel)
 
     def test_the_readme_reads_from_the_plugin_s_root(self):
         readme = (self.out / "README.md").read_text(encoding="utf-8")
         self.assertNotIn("](../", readme)
-        self.assertIn(f"]({IN_PLUGIN}/SKILL.md)", readme)
+        self.assertIn(f"]({OPENAI_IN}/SKILL.md)", readme)
         self.assertIn(f"{self.manifest['repository']}/blob/v{self.manifest['version']}/README.md#quick-start", readme)
-        self.assertFalse((self.out / IN_PLUGIN / "README.md").exists(), "one README, at the root")
+        self.assertFalse((self.out / OPENAI_IN / "README.md").exists(), "one README, at the root")
 
     def test_the_tests_and_the_blind_test_runner_stay_out_and_their_links_go_to_github(self):
-        self.assertFalse((self.out / IN_PLUGIN / "tests").exists())
-        self.assertFalse((self.out / IN_PLUGIN / "scripts/calibrate_claude_code.sh").exists())
+        self.assertFalse((self.out / OPENAI_IN / "tests").exists())
+        self.assertFalse((self.out / OPENAI_IN / "scripts/calibrate_claude_code.sh").exists())
         self.assertTrue((ROOT / SKILL / "scripts/calibrate_claude_code.sh").is_file(), "still in the repository")
         readme = (self.out / "README.md").read_text(encoding="utf-8")
         self.assertIn(f"{self.manifest['repository']}/blob/v{self.manifest['version']}/{SKILL}/tests/README.md", readme)
 
     def test_claude_s_plugin_is_the_text_its_manifest_its_icon_and_the_license(self):
         _, files = build(ROOT, self.tmp / "claude")
-        self.assertEqual(set(files), {f for f in self.files if not f.startswith(f"{IN_PLUGIN}/scripts/")
+        openai_as_claude = {f.replace(OPENAI_IN + "/", IN_PLUGIN + "/", 1) for f in self.files}
+        self.assertEqual(set(files), {f for f in openai_as_claude if not f.startswith(f"{IN_PLUGIN}/scripts/")
                                       and f not in (PORTABLE, f"{ASSETS}/icon.png", MCP_FILE)})
         self.assertTrue(any(f.startswith("commands/") for f in files) and any(f.startswith("agents/") for f in files))
-        self.assertTrue(any(f.startswith(f"{IN_PLUGIN}/scripts/") for f in self.files), "the ZIP keeps the scripts")
+        self.assertTrue(any(f.startswith(f"{OPENAI_IN}/scripts/") for f in self.files), "the ZIP keeps the scripts")
         for f in files:
             self.assertFalse(f.endswith((".py", ".sh")), f)
         readme = (self.tmp / "claude/README.md").read_text(encoding="utf-8")
@@ -133,7 +156,7 @@ class Repository(unittest.TestCase):
         self.assertIn("No\n`scripts/` beside this file", (self.tmp / "claude" / IN_PLUGIN / "SKILL.md").read_text())
 
     def test_the_zip_declares_the_local_mcp_server(self):
-        mcp = json.loads((self.out / MCP_FILE).read_text(encoding="utf-8"))["mcpServers"][SKILL]
+        mcp = json.loads((self.out / MCP_FILE).read_text(encoding="utf-8"))["mcpServers"][OPENAI_NAME]
         self.assertEqual((mcp["type"], mcp["command"]), ("stdio", "python3"))
         server = mcp["args"][0].replace("${PLUGIN_ROOT}", str(self.out))
         self.assertTrue(Path(server).is_file(), server)
@@ -152,7 +175,7 @@ class Repository(unittest.TestCase):
             for name in names:
                 self.assertEqual(z.read(name), (self.out / name).read_bytes(), name)
             modes = {i.filename: (i.external_attr >> 16) & 0o777 for i in z.infolist()}
-        self.assertEqual(modes[f"{IN_PLUGIN}/scripts/upscale_bench.py"], 0o755)
+        self.assertEqual(modes[f"{OPENAI_IN}/scripts/upscale_bench.py"], 0o755)
         self.assertEqual(modes[PORTABLE], 0o644)
         self.assertEqual((result["files"], result["version"]), (len(names), self.manifest["version"]))
 
@@ -231,6 +254,9 @@ class Sandbox(unittest.TestCase):
             "developerName": "Test", "category": "Creativity", "capabilities": [], "defaultPrompt": ["Plan it."],
             "websiteURL": "https://example.com/", "brandColor": "#101217", "logo": "./docs/assets/icon.png",
             "composerIcon": "./docs/assets/icon.png"}}))
+        self.write(LISTING, json.dumps({"name": SANDBOX_NAME, "skill": {
+            "description": "Plans a video.", "display_name": "Video Planner", "short_description": "Plan a video",
+            "default_prompt": "Plan my video."}}))
         self.write("LICENSE", "MIT\n")
         self.write("README.md", "# Top\n")
         (self.repo / "docs/assets").mkdir(parents=True)
@@ -281,9 +307,19 @@ class Build(Sandbox):
         self.assertEqual(files, SANDBOX_CLAUDE)
         self.assertEqual((self.tmp / "out/README.md").read_text(encoding="utf-8"),
                          "# The skill\n\nSee the [top](https://github.com/example/hfd/blob/v9.9.9/README.md) and "
-                         f"[the data]({IN_PLUGIN}/data/x.json).\n")
-        self.assertTrue(os.access(self.tmp / "out" / IN_PLUGIN / "scripts/run.sh", os.X_OK), "a script stays executable")
-        self.assertFalse(os.access(self.tmp / "out" / IN_PLUGIN / "data/x.json", os.X_OK))
+                         f"[the data]({SANDBOX_IN}/data/x.json).\n")
+        self.assertTrue(os.access(self.tmp / "out" / SANDBOX_IN / "scripts/run.sh", os.X_OK), "a script stays executable")
+        self.assertFalse(os.access(self.tmp / "out" / SANDBOX_IN / "data/x.json", os.X_OK))
+        self.assertIn(f"[the data]({IN_PLUGIN}/data/x.json)", (self.tmp / "claude/README.md").read_text())
+
+    def test_a_name_or_description_naming_a_platform_stops_the_build_for_chatgpt_and_codex(self):
+        self.write(LISTING, json.dumps({"name": SANDBOX_NAME, "skill": {
+            "description": "Plans video on Higgsfield.", "display_name": "Video Planner",
+            "short_description": "Plan a video", "default_prompt": "Plan my video."}}))
+        with self.assertRaisesRegex(Error, "names another platform: SKILL.md name and description: 'higgsfield'"):
+            build(self.repo, self.tmp / "out", "openai")
+        self.assertFalse((self.tmp / "out").exists())
+        build(self.repo, self.tmp / "claude")  # Claude's plugin keeps the skill's own text
 
     def test_a_new_file_git_would_publish_goes_in_and_an_ignored_one_does_not(self):
         self.write(f"{SKILL}/references/new.md", "# New\n")

@@ -34,7 +34,9 @@ def _version():
     return "unknown"
 
 
-SERVER = {"name": "higgsfield-director", "version": _version()}
+# The skill folder's name: higgsfield-director here, the plugin's own name in the ZIP for ChatGPT and Codex.
+NAME = Path(__file__).resolve().parents[1].name
+SERVER = {"name": NAME, "version": _version()}
 TIMEOUT = 120
 
 CWD = {"type": "string", "description": "the operator's project folder (absolute); paths are relative to it"}
@@ -167,7 +169,7 @@ def handle(msg):
     if method == "initialize":
         version = (msg.get("params") or {}).get("protocolVersion") or PROTOCOL
         result = {"protocolVersion": version, "capabilities": {"tools": {"listChanged": False}}, "serverInfo": SERVER,
-                  "instructions": "The offline tools of the higgsfield-director skill. They never generate or spend "
+                  "instructions": f"The offline tools of the {NAME} skill. They never generate or spend "
                                   "credits; pass the operator's project folder as cwd."}
     elif method == "ping":
         result = {}

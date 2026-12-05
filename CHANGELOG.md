@@ -7,6 +7,20 @@ All notable changes to this project are listed here. The format follows
 
 Nothing yet.
 
+## [6.4.0] — 2026-12-05
+
+### Changed
+
+- **The plugin for ChatGPT and Codex names no other AI assistant, model or platform in any name or description**, the
+  maintainer's decision after the directory's finding on 6.2.0. `.codex-plugin/openai-listing.json` holds its own
+  name, `ai-video-director`, and the skill's neutral description and labels; `tools/build_plugin.py --for openai`
+  applies them: the package name, the skill's folder and frontmatter, `agents/openai.yaml`, the skill name in the
+  commands and the agent, and the MCP server's name (which `mcp_server.py` now takes from its folder). The build stops
+  if a name or description it writes still holds a word the directory flagged (a dated list, `NOT_IN_LISTING`). The
+  skill's own text, the Claude plugin and this repository keep the name `higgsfield-director`. In that directory this
+  is a new plugin, since its package name changed.
+- `agents/quote-runner.md`: its description no longer names the price table's path.
+
 ## [6.3.0] — 2026-12-05
 
 What the directory of ChatGPT and Codex reported on 6.2.0, answered where a package can answer it.
@@ -872,6 +886,7 @@ Generated in ChatGPT and kept out of this repository.
 | v4.0 | master modules and illustrated manual |
 | v4.1 RC1 – RC4 | packaging, hardening, public/private split, AAA illustrated README |
 
+[6.4.0]: https://github.com/rniedson/hfd/compare/v6.3.0...v6.4.0
 [6.3.0]: https://github.com/rniedson/hfd/compare/v6.2.0...v6.3.0
 [6.2.0]: https://github.com/rniedson/hfd/compare/v6.1.0...v6.2.0
 [6.1.0]: https://github.com/rniedson/hfd/compare/v6.0.0...v6.1.0
