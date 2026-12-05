@@ -25,6 +25,8 @@ GIT_ENV = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUT
 CLAUDE_ICON = ".claude-plugin/icon.png"
 SANDBOX_TREE = sorted([CLAUDE_ICON, ".claude-plugin/plugin.json", "LICENSE", "README.md", "assets/icon.png", "plugin.json",
                        f"{IN_PLUGIN}/SKILL.md", f"{IN_PLUGIN}/data/x.json", f"{IN_PLUGIN}/scripts/run.sh"])
+# Claude's: the skill's text, its manifest and icon, the license; no scripts, no Agent Plugins manifest, no assets/.
+SANDBOX_CLAUDE = sorted(f for f in SANDBOX_TREE if f not in ("plugin.json", "assets/icon.png", f"{IN_PLUGIN}/scripts/run.sh"))
 
 
 def files_of(folder):
@@ -42,7 +44,7 @@ class Repository(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.out = self.tmp / "plugin"
-        self.manifest, self.files = build(ROOT, self.out)
+        self.manifest, self.files = build(ROOT, self.out, "openai")
         self.root_claude = json.loads((ROOT / CLAUDE).read_text(encoding="utf-8"))
         self.root_codex = json.loads((ROOT / CODEX).read_text(encoding="utf-8"))
 
@@ -112,8 +114,19 @@ class Repository(unittest.TestCase):
         readme = (self.out / "README.md").read_text(encoding="utf-8")
         self.assertIn(f"{self.manifest['repository']}/blob/v{self.manifest['version']}/{SKILL}/tests/README.md", readme)
 
+    def test_claude_s_plugin_is_the_text_its_manifest_its_icon_and_the_license(self):
+        _, files = build(ROOT, self.tmp / "claude")
+        self.assertEqual(set(files), {f for f in self.files if not f.startswith(f"{IN_PLUGIN}/scripts/")
+                                      and f not in (PORTABLE, f"{ASSETS}/icon.png")})
+        self.assertTrue(any(f.startswith(f"{IN_PLUGIN}/scripts/") for f in self.files), "the ZIP keeps the scripts")
+        for f in files:
+            self.assertFalse(f.endswith((".py", ".sh")), f)
+        readme = (self.tmp / "claude/README.md").read_text(encoding="utf-8")
+        self.assertIn(f"/blob/v{self.manifest['version']}/{SKILL}/scripts/README.md", readme)
+        self.assertIn("No\n`scripts/` beside this file", (self.tmp / "claude" / IN_PLUGIN / "SKILL.md").read_text())
+
     def test_two_builds_are_the_same(self):
-        build(ROOT, self.tmp / "again")
+        build(ROOT, self.tmp / "again", "openai")
         self.assertEqual(files_of(self.out), files_of(self.tmp / "again"))
 
     def test_the_zip_is_the_plugin_without_claude_s_manifest(self):
@@ -249,8 +262,10 @@ class Sandbox(unittest.TestCase):
 
 class Build(Sandbox):
     def test_the_tree(self):
-        _, files = build(self.repo, self.tmp / "out")
+        _, files = build(self.repo, self.tmp / "out", "openai")
         self.assertEqual(files, SANDBOX_TREE)
+        _, files = build(self.repo, self.tmp / "claude")
+        self.assertEqual(files, SANDBOX_CLAUDE)
         self.assertEqual((self.tmp / "out/README.md").read_text(encoding="utf-8"),
                          "# The skill\n\nSee the [top](https://github.com/example/hfd/blob/v9.9.9/README.md) and "
                          f"[the data]({IN_PLUGIN}/data/x.json).\n")
@@ -330,7 +345,7 @@ class Build(Sandbox):
     def test_a_dark_logo_goes_in_beside_the_icon(self):
         (self.repo / "docs/assets/dark.png").write_bytes(png(256, 256))
         self.interface(logoDark="./docs/assets/dark.png")
-        _, files = build(self.repo, self.tmp / "out")
+        _, files = build(self.repo, self.tmp / "out", "openai")
         self.assertIn("assets/dark.png", files)
         built = json.loads((self.tmp / "out/plugin.json").read_text())
         self.assertEqual(built["extensions"]["com.openai"]["interface"]["logoDark"], "./assets/dark.png")
@@ -356,11 +371,10 @@ class Commit(Sandbox):
         result = commit(self.repo)
         self.assertEqual((result["changed"], result["version"], result["built_from"]), (True, "9.9.9", head))
         self.assertEqual(result["commit"], self.git("rev-parse", BRANCH))
-        self.assertEqual(self.tree(), SANDBOX_TREE)
+        self.assertEqual(self.tree(), SANDBOX_CLAUDE)
         self.assertEqual(self.git("log", "-1", "--format=%B", BRANCH),
                          f"higgsfield-director 9.9.9\n\nBuilt by tools/build_plugin.py from {head}.")
         self.assertEqual(self.git("rev-list", "--count", BRANCH), "1")
-        self.assertIn("100755", self.git("ls-tree", BRANCH, f"{IN_PLUGIN}/scripts/run.sh"))
         self.assertIn("blob/v9.9.9/README.md", self.git("show", f"{BRANCH}:README.md"))
 
     def test_it_leaves_the_checkout_alone(self):
@@ -404,7 +418,7 @@ class Commit(Sandbox):
 
     def test_another_branch_name(self):
         commit(self.repo, "plugin-preview")
-        self.assertEqual(self.tree("plugin-preview"), SANDBOX_TREE)
+        self.assertEqual(self.tree("plugin-preview"), SANDBOX_CLAUDE)
         self.assertEqual(self.git("branch", "--list", BRANCH), "")
 
 
