@@ -73,7 +73,16 @@ ABSOLUTE = re.compile(r"^[a-z][a-z0-9+.-]*:", re.I)
 INLINE_LINK = re.compile(r"\[([^\]\n]*)\]\(\s*<?([^)\s<>]+)>?\s*\)")
 # Listing fields Claude's directory reads but Claude Code does not: its check warns on each, so its plugin leaves them
 # out (the submission form asks for them) and keeps its icon where the directory looks by default.
-CLAUDE_LISTING_ONLY = ("documentationUrl", "supportUrl", "privacyPolicyUrl", "termsOfServiceUrl", "icon")
+# The plugin's own components at the repository's root, copied to the plugin's root as they are: slash commands and
+# agents, Markdown only (no tool grant, no shell line), which both directories accept from anyone.
+COMPONENTS = ("commands", "agents")
+# The local MCP server of the repository's plugin (mcp_server.py). Claude's directory takes a local server only from a
+# Verified organization and the directory of ChatGPT and Codex only from approved partners (2026-12-05), so Claude's
+# plugin leaves it out; the ZIP declares it in the root mcp.json of the Agent Plugins format, as a stdio server with
+# ${PLUGIN_ROOT} paths (developers.openai.com/plugins/build/plugins and deploy/desktop-only, read on 2026-12-05).
+MCP_FILE = "mcp.json"
+MCP_SERVER = "${PLUGIN_ROOT}/skills/" + SKILL + "/scripts/mcp_server.py"
+CLAUDE_LISTING_ONLY = ("documentationUrl", "supportUrl", "privacyPolicyUrl", "termsOfServiceUrl", "icon", "mcpServers")
 PICTURES = {".gif", ".jpeg", ".jpg", ".png", ".svg", ".webp"}
 
 # What the directory of ChatGPT and Codex asked of a manifest on 2026-12-05 (the Agent Plugins schema 1.0.0 and
@@ -299,12 +308,17 @@ def link_problems(out):
     return problems
 
 
+def component_files(root):
+    """The plugin's commands and agents the repository publishes, as paths from its root."""
+    return sorted(p for p in published_files(root) if p.split("/", 1)[0] in COMPONENTS and p.endswith(".md"))
+
+
 def sources(root):
     """The paths of the repository the plugin is made of."""
     _, a = claude_manifest(root)
     _, b = portable_manifest(root)
     pictures = sorted({f.relative_to(Path(root).resolve()).as_posix() for f in list(a.values()) + list(b.values())})
-    return [SKILL, CLAUDE, CODEX, LICENSE] + pictures
+    return [SKILL, CLAUDE, CODEX, LICENSE, *COMPONENTS] + pictures
 
 
 def build(root, out, target="claude"):
@@ -354,13 +368,23 @@ def build(root, out, target="claude"):
     for name, f in pictures.items():
         shutil.copyfile(f, out / ASSETS / name)
     shutil.copyfile(root / LICENSE, out / LICENSE)
+    components = component_files(root)
+    for rel in components:
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / rel, out / rel)
+    extra = list(components)
+    if target == "openai":
+        mcp = {"mcpServers": {SKILL: {"type": "stdio", "command": "python3", "args": [MCP_SERVER],
+                                      "cwd": "${PLUGIN_ROOT}"}}}
+        (out / MCP_FILE).write_bytes((json.dumps(mcp, indent=2) + "\n").encode("utf-8"))
+        extra.append(MCP_FILE)
     problems = link_problems(out)
     if problems:
         for child in out.iterdir():  # the folder was new or empty: what is in it is this build's
             shutil.rmtree(child) if child.is_dir() else child.unlink()
         raise Error("the plugin's links: " + "; ".join(problems))
     written = ([place(rel) for rel in files] + [rel for rel, _ in manifests] + [claude_icon, LICENSE]
-               + [f"{ASSETS}/{name}" for name in pictures])
+               + [f"{ASSETS}/{name}" for name in pictures] + extra)
     return claude, sorted(written)
 
 

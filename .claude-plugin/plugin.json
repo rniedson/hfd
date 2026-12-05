@@ -1,7 +1,7 @@
 {
   "name": "higgsfield-director",
   "displayName": "Higgsfield Director",
-  "version": "6.1.0",
+  "version": "6.2.0",
   "description": "Plan, preview and price AI-generated video on Higgsfield, one step at a time, with every credit in view and generation only after your ok. Unofficial: not affiliated with Higgsfield.",
   "author": {
     "name": "rniedson",
@@ -16,5 +16,6 @@
   "supportUrl": "https://github.com/rniedson/hfd/issues",
   "privacyPolicyUrl": "https://github.com/rniedson/hfd/blob/main/PRIVACY.md",
   "termsOfServiceUrl": "https://github.com/rniedson/hfd/blob/main/TERMS.md",
-  "skills": ["./higgsfield-director"]
+  "skills": ["./higgsfield-director"],
+  "mcpServers": {"higgsfield-director": {"command": "python3", "args": ["${CLAUDE_PLUGIN_ROOT}/higgsfield-director/scripts/mcp_server.py"]}}
 }

@@ -62,6 +62,15 @@ parameters: {"model": "cinematic_studio_video_4_0", "duration": 5, "aspect_ratio
 
 `validate` on the same file: zero errors, zero warnings.
 
+## The MCP server
+
+[`mcp_server.py`](mcp_server.py) gives the agent the offline commands of `hfd.py` as MCP tools, over stdio:
+`validate`, `compile`, `budget`, `prices` (read the table or plan its quotes), `models`, `optics`, `score` and
+`export`. The agent calls a tool instead of writing a shell command; each call runs `hfd.py` with the arguments as a
+list, never a shell line, and refuses an unknown tool or argument and a value that starts with `-`. Pass the project
+folder as `cwd`. It never touches the network, generates or spends; `connector.py` and `hfd.py upscale` stay commands.
+The plugin from this repository's marketplace starts it by itself, in Claude Code and in Codex.
+
 ## The connector script
 
 [`connector.py`](connector.py) is the one script here that uses the network. It makes the day's free quotes by
