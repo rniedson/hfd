@@ -15,20 +15,28 @@ the manifests, the folder Claude's plugin directory takes, its icon and a privac
 
 ### Added
 
-- **The plugin for Claude's plugin directory.** `tools/build_plugin.py` builds the plugin the directory takes: the
-  skill's folder at the plugin's root, with `.claude-plugin/plugin.json` (the root manifest without `skills`, and with
-  the icon's path in the plugin), the icon and `LICENSE`. A link that leaves the skill's folder becomes the address of
-  the same file on GitHub at the version's tag, and the build stops on a link that would leave the plugin or point at
-  nothing. `--out DIR` writes it to read or validate; `--commit` makes it the next commit of the local branch
-  `plugin`, which the directory follows, and pushes nothing. Built from this version, the plugin passes
-  `claude plugin validate --profile directory --strict` (Claude Code 2.1.336) with nothing to report. A manifest inside
-  `higgsfield-director/` would have needed no build, but it makes every linked install load as
-  `higgsfield-director@skills-dir` instead of a skill, so the build refuses one there. 25 tests
-  (`tools/tests/test_build_plugin.py`); how it works is in `tools/README.md`, and when it runs in *Cut a release* of
-  `CONTRIBUTING.md`.
+- **The plugin for the two plugin directories.** `tools/build_plugin.py` builds the plugin that Claude's plugin
+  directory and the directory ChatGPT and Codex share take: the skill alone, in `skills/higgsfield-director/`, with its
+  README at the plugin's root, a manifest for each directory, the icon and `LICENSE`. Claude's manifest is the root
+  one without `skills`. The other is `plugin.json`, the Agent Plugins manifest ChatGPT and Codex read, made from
+  `.codex-plugin/plugin.json` with its `interface` under `extensions["com.openai"]`. `--out DIR` writes the plugin to
+  read or validate; `--commit` makes it the next commit of the local branch `plugin`, which Claude's directory follows,
+  and pushes nothing; `--zip FILE` writes the ZIP the other directory takes (the same plugin without
+  `.claude-plugin/`; the same checkout gives the same bytes), and uploads nothing. A link follows a file of the skill
+  to its place in the plugin, one that leaves the skill's folder becomes the address of the same file on GitHub at the
+  version's tag, and the build stops on a link that would leave the plugin or point at nothing. It also stops when the
+  two manifests disagree on the name or the version, or when the listing breaks what the directory of ChatGPT and
+  Codex asked of a manifest on 2026-12-05 (a dated record; that directory has no validation command). Built from this
+  version, the plugin passes `claude plugin validate --profile directory --strict` (Claude Code 2.1.336) with nothing
+  to report, and its ZIP installs in Codex 0.172.0 from a local marketplace. A manifest inside `higgsfield-director/`
+  would have needed no build, but it makes every linked install load as `higgsfield-director@skills-dir` instead of a
+  skill, so the build refuses one there. 36 tests (`tools/tests/test_build_plugin.py`); how it works is in
+  `tools/README.md`, and when it runs in *Cut a release* of `CONTRIBUTING.md`.
 - **The plugin's listing.** `.claude-plugin/plugin.json` names the label people see (`displayName`), the icon, and the
-  documentation, support and privacy addresses. The icon is `docs/assets/icon.png`, a 1024 px square rendered from
-  `icon.svg`: the mark of the emblem alone, without the name.
+  documentation, support and privacy addresses. In `.codex-plugin/plugin.json` the `interface` gains the logo and the
+  composer icon, the brand colour and the support and privacy addresses, and its `shortDescription` is now
+  "AI video director (unofficial)", inside the 30 characters that directory takes. The icon is
+  `docs/assets/icon.png`, a 1024 px square rendered from `icon.svg`: the mark of the emblem alone, without the name.
 - **`PRIVACY.md`:** what the skill does with data. The project receives nothing (no telemetry, no server of its own);
   requests go to the agent's provider and, on the operator's account, to Higgsfield; the page says what
   `connector.py` connects to, sends and stores, and what the skill writes on the computer. Both READMEs link it.

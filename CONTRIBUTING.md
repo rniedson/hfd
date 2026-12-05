@@ -150,24 +150,27 @@ spending ([`AGENTS.md`](AGENTS.md#no-data-that-goes-stale)).
 
 ## Cut a release
 
-A release is a pull request, then a tag, then the plugin's branch.
+A release is a pull request, then a tag, then the plugin for the two directories.
 
 1. **The pull request.** In `CHANGELOG.md` the *Unreleased* entries become `## [X.Y.Z] — YYYY-MM-DD`, with a new,
    empty *Unreleased* above them and the compare link at the end. The plugin manifests (`.claude-plugin/plugin.json`
    and `.codex-plugin/plugin.json`) take the same version; `check_repo.py` fails while they differ, because an agent
    keeps a copy of an installed plugin per version.
 2. **The tag.** After the merge, the maintainer tags the merge commit `vX.Y.Z` and publishes the GitHub release.
-3. **The plugin's branch.** From a checkout of that tag, build the plugin that Claude's plugin directory takes, validate
-   it with the Claude Code you have, and commit it to the branch the directory follows:
+3. **The plugin.** From a checkout of that tag, build the plugin the two directories take, validate it with the Claude
+   Code you have, commit it to the branch Claude's directory follows, and write the ZIP the directory of ChatGPT and
+   Codex takes:
 
    ```bash
    python3 tools/build_plugin.py --out /tmp/hfd-plugin
    claude plugin validate --profile directory --strict /tmp/hfd-plugin
    python3 tools/build_plugin.py --commit      # the next commit of the local branch `plugin`; pushes nothing
+   python3 tools/build_plugin.py --zip /tmp/higgsfield-director.zip
    ```
 
-   The maintainer pushes it (`git push origin plugin`). The branch holds only what the build writes; nobody commits to
-   it by hand ([tools/README.md](tools/README.md#the-plugin-for-claudes-plugin-directory)).
+   The maintainer pushes the branch (`git push origin plugin`) and uploads the ZIP. The branch holds only what the
+   build writes; nobody commits to it by hand
+   ([tools/README.md](tools/README.md#the-plugin-for-the-plugin-directories)).
 
 ## License
 

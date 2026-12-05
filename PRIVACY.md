@@ -2,8 +2,8 @@
 
 Higgsfield Director is a skill: text your agent reads and a few scripts it runs on your own computer. This page says
 what it does with data. It covers the skill as this repository distributes it: the linked folder, the plugin from the
-marketplace here, and the plugin made for Claude's plugin directory. It is an independent, unofficial project, not
-affiliated with Higgsfield.
+marketplace here, and the plugin made for the plugin directories (Claude's, and the one ChatGPT and Codex share). It
+is an independent, unofficial project, not affiliated with Higgsfield.
 
 **The project receives nothing.** The skill has no telemetry, no analytics and no server of its own. Nothing you
 write, plan or generate is sent to the maintainer, or to anyone the maintainer chose.
@@ -54,7 +54,7 @@ without the model. It runs only when you or your agent start it.
 
 ## Other parts of this repository
 
-- **The blocking studio** (`blocking-studio/`, not in the plugin made for the directory) plays and renders a scene on
+- **The blocking studio** (`blocking-studio/`, not in the plugin made for the directories) plays and renders a scene on
   your machine. Its pages load the Three.js library from a public CDN (`cdn.jsdelivr.net`) when they open; your scene
   is not sent anywhere.
 - **A calibration record** is public only if you choose to send one. `hfd.py result` writes the allowlisted fields
