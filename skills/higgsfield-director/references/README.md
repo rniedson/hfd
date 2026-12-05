@@ -28,11 +28,11 @@ flowchart LR
 | [modes.md](modes.md) | first use; the `follow`, `price` and `ceiling` modes; the running total | first use |
 | [calibration.md](calibration.md) | a blind test with and without the skill, and its record | only when the operator asks |
 
-The words of `vocabulary.md` are drawn in the [illustrated manual](https://github.com/rniedson/hfd/blob/v6.2.0/docs/manual/README.md):
+The words of `vocabulary.md` are drawn in the [illustrated manual](https://github.com/rniedson/hfd/blob/v6.3.0/docs/manual/README.md):
 
 | | | | |
 |:---:|:---:|:---:|:---:|
-| <img src="https://github.com/rniedson/hfd/raw/v6.2.0/docs/manual/visual/assets/GIF001.gif" width="170" alt="Dolly in"><br>**Dolly in** | <img src="https://github.com/rniedson/hfd/raw/v6.2.0/docs/manual/visual/assets/GIF005.gif" width="170" alt="Orbit clockwise"><br>**Orbit** | <img src="https://github.com/rniedson/hfd/raw/v6.2.0/docs/manual/visual/assets/LGT002.png" width="170" alt="Side light"><br>**Side light** | <img src="https://github.com/rniedson/hfd/raw/v6.2.0/docs/manual/visual/assets/LGT006.png" width="170" alt="Back light"><br>**Back light** |
+| <img src="https://github.com/rniedson/hfd/raw/v6.3.0/docs/manual/visual/assets/GIF001.gif" width="170" alt="Dolly in"><br>**Dolly in** | <img src="https://github.com/rniedson/hfd/raw/v6.3.0/docs/manual/visual/assets/GIF005.gif" width="170" alt="Orbit clockwise"><br>**Orbit** | <img src="https://github.com/rniedson/hfd/raw/v6.3.0/docs/manual/visual/assets/LGT002.png" width="170" alt="Side light"><br>**Side light** | <img src="https://github.com/rniedson/hfd/raw/v6.3.0/docs/manual/visual/assets/LGT006.png" width="170" alt="Back light"><br>**Back light** |
 
 A plain request needs none of these words: the skill writes the prompt from the request as it was said, and the
 vocabulary comes in when the operator asks for a look.
