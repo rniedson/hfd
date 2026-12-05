@@ -13,9 +13,11 @@ publishes:
     python3 tools/build_plugin.py --zip FILE    # the ZIP the directory of ChatGPT and Codex takes
 
 What goes in:
-  - `skills/higgsfield-director/`: every published file of `higgsfield-director/` but its README;
+  - `skills/higgsfield-director/`: every published file of `higgsfield-director/` but its README, its tests and the
+    blind-test runner (LEFT_OUT);
   - `README.md`: that README, at the plugin's root;
-  - `.claude-plugin/plugin.json`: the root manifest without `skills`, for Claude;
+  - `.claude-plugin/plugin.json` and `.claude-plugin/icon.png`: the root manifest without `skills`, and its icon, for
+    Claude;
   - `plugin.json`: the Agent Plugins manifest ChatGPT and Codex read, made from `.codex-plugin/plugin.json`, with its
     `interface` under `extensions["com.openai"]`;
   - `assets/`: the pictures the manifests name;
@@ -51,6 +53,10 @@ LICENSE = "LICENSE"
 README = "README.md"
 BRANCH = "plugin"
 ONLY_CLAUDE = ".claude-plugin/"         # left out of the ZIP
+# Files of the skill's folder that stay out of the plugin. Claude's plugin directory accepts a script only from a
+# Verified organization, and on 2026-12-05 its check refused the blind-test runner and would have refused the tests
+# (read as reading a credential from the machine). Neither is needed to use the skill; links to them go to GitHub.
+LEFT_OUT = ("scripts/calibrate_claude_code.sh", "tests/")
 
 CODE = re.compile(r"(```.*?```|`[^`\n]*`)", re.S)
 # Where a link's target is written, as tools/check_repo.py reads them: an inline link or image, a reference
@@ -86,10 +92,15 @@ def place(rel):
     return README if rel == README else f"skills/{SKILL}/{rel}"
 
 
+def left_out(rel):
+    """Whether a file of the skill's folder stays out of the plugin."""
+    return any(rel == x or (x.endswith("/") and rel.startswith(x)) for x in LEFT_OUT)
+
+
 def skill_files(root):
     """The skill's files the repository publishes, as paths inside the skill's folder."""
     prefix = SKILL + "/"
-    files = [p[len(prefix):] for p in published_files(root) if p.startswith(prefix)]
+    files = [p[len(prefix):] for p in published_files(root) if p.startswith(prefix) and not left_out(p[len(prefix):])]
     for rel in files:
         if (Path(root) / SKILL / rel).is_symlink():
             raise Error(f"{prefix}{rel}: a symbolic link cannot go into the plugin; commit the file itself")
@@ -133,7 +144,7 @@ def claude_manifest(root):
         raise Error(f"{CLAUDE}: repository is not a GitHub address, and the plugin's links go there")
     icon = _picture(root, data["icon"], f"{CLAUDE}: icon")
     manifest = {k: v for k, v in data.items() if k != "skills"}
-    manifest["icon"] = f"./{ASSETS}/{icon.name}"
+    manifest["icon"] = f"./.claude-plugin/icon{icon.suffix.lower()}"
     return manifest, {icon.name: icon}
 
 
@@ -222,8 +233,9 @@ def rewrite_links(text, rel, root, base):
         dest = posixpath.normpath(posixpath.join(here, path))
         if dest == ".." or dest.startswith("../") or dest.startswith("/"):
             raise Error(f"{SKILL}/{rel}: link leaves the repository {target}")
-        if dest == SKILL or dest.startswith(SKILL + "/"):
-            inside = dest[len(SKILL) + 1:]
+        inside = dest[len(SKILL) + 1:] if dest.startswith(SKILL + "/") else None
+        if dest == SKILL or (inside is not None and not left_out(inside) and not left_out(inside + "/")):
+            inside = inside or ""
             new = posixpath.relpath(place(inside) if inside else f"skills/{SKILL}", there)
             # Two files that keep their places relative to each other keep the link as it was written.
             return m.group(0) if new == posixpath.normpath(path) else m.group(1) + new + sep + frag
@@ -275,12 +287,11 @@ def build(root, out):
     root, out = Path(root), Path(out)
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
         raise Error(f"{out}: not a new or empty folder")
-    claude, pictures = claude_manifest(root)
-    portable, more = portable_manifest(root)
-    for name, f in more.items():
-        if pictures.setdefault(name, f) != f:
-            raise Error(f"{name}: two different pictures of the manifests have this name")
-    problems = manifest_problems(claude, portable, pictures)
+    claude, claude_pictures = claude_manifest(root)
+    (icon,) = claude_pictures.values()
+    claude_icon = claude["icon"][2:]
+    portable, pictures = portable_manifest(root)
+    problems = manifest_problems(claude, portable, {**pictures, "Claude's " + icon.name: icon})
     if problems:
         raise Error("the manifests: " + "; ".join(problems))
     if not (root / LICENSE).is_file():
@@ -302,6 +313,7 @@ def build(root, out):
     for rel, manifest in ((CLAUDE, claude), (PORTABLE, portable)):
         (out / rel).parent.mkdir(parents=True, exist_ok=True)
         (out / rel).write_bytes((json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+    shutil.copyfile(icon, out / claude_icon)
     (out / ASSETS).mkdir()
     for name, f in pictures.items():
         shutil.copyfile(f, out / ASSETS / name)
@@ -311,7 +323,7 @@ def build(root, out):
         for child in out.iterdir():  # the folder was new or empty: what is in it is this build's
             shutil.rmtree(child) if child.is_dir() else child.unlink()
         raise Error("the plugin's links: " + "; ".join(problems))
-    written = [place(rel) for rel in files] + [CLAUDE, PORTABLE, LICENSE] + [f"{ASSETS}/{name}" for name in pictures]
+    written = [place(rel) for rel in files] + [CLAUDE, claude_icon, PORTABLE, LICENSE] + [f"{ASSETS}/{name}" for name in pictures]
     return claude, sorted(written)
 
 

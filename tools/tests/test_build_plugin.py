@@ -13,7 +13,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 from build_plugin import (ASSETS, BRANCH, CLAUDE, CODEX, PORTABLE, PORTABLE_KEYS, SCHEMA, SKILL, Error, build,  # noqa: E402
-                          commit, rewrite_links, zip_plugin)
+                          commit, left_out, rewrite_links, zip_plugin)
 from public_boundary import published_files  # noqa: E402
 
 BASE = ("https://github.com/example/hfd", "v9.9.9")
@@ -22,7 +22,8 @@ IN_PLUGIN = f"skills/{SKILL}"
 GIT_ENV = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "Test",
            "GIT_AUTHOR_EMAIL": "test@example.com", "GIT_COMMITTER_NAME": "Test",
            "GIT_COMMITTER_EMAIL": "test@example.com"}
-SANDBOX_TREE = sorted([".claude-plugin/plugin.json", "LICENSE", "README.md", "assets/icon.png", "plugin.json",
+CLAUDE_ICON = ".claude-plugin/icon.png"
+SANDBOX_TREE = sorted([CLAUDE_ICON, ".claude-plugin/plugin.json", "LICENSE", "README.md", "assets/icon.png", "plugin.json",
                        f"{IN_PLUGIN}/SKILL.md", f"{IN_PLUGIN}/data/x.json", f"{IN_PLUGIN}/scripts/run.sh"])
 
 
@@ -50,8 +51,8 @@ class Repository(unittest.TestCase):
 
     def test_it_is_the_skill_its_readme_two_manifests_the_icon_and_the_license(self):
         skill = {p[len(SKILL) + 1:] for p in published_files(ROOT) if p.startswith(SKILL + "/")}
-        expected = {f"{IN_PLUGIN}/{rel}" for rel in skill - {"README.md"}} | {
-            "README.md", CLAUDE, PORTABLE, "LICENSE", f"{ASSETS}/icon.png"}
+        expected = {f"{IN_PLUGIN}/{rel}" for rel in skill - {"README.md"} if not left_out(rel)} | {
+            "README.md", CLAUDE, CLAUDE_ICON, PORTABLE, "LICENSE", f"{ASSETS}/icon.png"}
         self.assertEqual(set(files_of(self.out)), expected)
         self.assertEqual(set(self.files), expected)
         self.assertTrue((self.out / IN_PLUGIN / "SKILL.md").is_file())
@@ -60,7 +61,7 @@ class Repository(unittest.TestCase):
         built = json.loads((self.out / CLAUDE).read_text(encoding="utf-8"))
         self.assertEqual(built, self.manifest)
         self.assertNotIn("skills", built, "the skills/ folder is found by itself")
-        self.assertEqual(built["icon"], f"./{ASSETS}/icon.png")
+        self.assertEqual(built["icon"], "./" + CLAUDE_ICON)
         self.assertEqual({k: v for k, v in built.items() if k != "icon"},
                          {k: v for k, v in self.root_claude.items() if k not in ("icon", "skills")})
 
@@ -83,6 +84,7 @@ class Repository(unittest.TestCase):
 
     def test_the_icon_and_the_license_are_the_repository_s(self):
         self.assertEqual((self.out / ASSETS / "icon.png").read_bytes(), (ROOT / self.root_claude["icon"]).read_bytes())
+        self.assertEqual((self.out / CLAUDE_ICON).read_bytes(), (ROOT / self.root_claude["icon"]).read_bytes())
         self.assertEqual((self.out / "LICENSE").read_bytes(), (ROOT / "LICENSE").read_bytes())
 
     def test_the_icon_is_a_square_png(self):
@@ -103,6 +105,13 @@ class Repository(unittest.TestCase):
         self.assertIn(f"{self.manifest['repository']}/blob/v{self.manifest['version']}/README.md#quick-start", readme)
         self.assertFalse((self.out / IN_PLUGIN / "README.md").exists(), "one README, at the root")
 
+    def test_the_tests_and_the_blind_test_runner_stay_out_and_their_links_go_to_github(self):
+        self.assertFalse((self.out / IN_PLUGIN / "tests").exists())
+        self.assertFalse((self.out / IN_PLUGIN / "scripts/calibrate_claude_code.sh").exists())
+        self.assertTrue((ROOT / SKILL / "scripts/calibrate_claude_code.sh").is_file(), "still in the repository")
+        readme = (self.out / "README.md").read_text(encoding="utf-8")
+        self.assertIn(f"{self.manifest['repository']}/blob/v{self.manifest['version']}/{SKILL}/tests/README.md", readme)
+
     def test_two_builds_are_the_same(self):
         build(ROOT, self.tmp / "again")
         self.assertEqual(files_of(self.out), files_of(self.tmp / "again"))
@@ -117,7 +126,7 @@ class Repository(unittest.TestCase):
             for name in names:
                 self.assertEqual(z.read(name), (self.out / name).read_bytes(), name)
             modes = {i.filename: (i.external_attr >> 16) & 0o777 for i in z.infolist()}
-        self.assertEqual(modes[f"{IN_PLUGIN}/scripts/calibrate_claude_code.sh"], 0o755)
+        self.assertEqual(modes[f"{IN_PLUGIN}/scripts/upscale_bench.py"], 0o755)
         self.assertEqual(modes[PORTABLE], 0o644)
         self.assertEqual((result["files"], result["version"]), (len(names), self.manifest["version"]))
 
