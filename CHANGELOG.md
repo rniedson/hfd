@@ -7,6 +7,24 @@ All notable changes to this project are listed here. The format follows
 
 Nothing yet.
 
+## [6.3.0] — 2026-12-05
+
+What the directory of ChatGPT and Codex reported on 6.2.0, answered where a package can answer it.
+
+### Changed
+
+- **The privacy policy is a full policy, and a page of the site.** `PRIVACY.md` now opens with the publisher, the
+  contact and the date, and has the five parts OpenAI's guideline 4.1 asks for under their own headings: personal data
+  collected (none), purposes, recipients, retention and the user's controls; it also says the publisher receives no
+  metadata. `tools/build_site.py` publishes it at <https://rniedson.github.io/hfd/privacy/>, and `TERMS.md` at
+  <https://rniedson.github.io/hfd/terms/>: plain HTML pages instead of GitHub's file view, which the directory's
+  automated assessment could not complete. Both plugin manifests point there.
+- **The listing in `.codex-plugin/plugin.json` names no other AI assistant, model or platform**, after the directory's
+  finding "The plugin's name or description references another AI assistant, model, or platform": the label is
+  "AI Video Director", and the descriptions, keywords and default prompt describe what the plugin does without naming
+  a service. The package name stays `higgsfield-director`, and the skill and the Claude listing are unchanged.
+
+
 ## [6.2.0] — 2026-12-05
 
 The plugin gets more than one skill: a local MCP server with the offline tools, four slash commands and an agent, and
@@ -854,6 +872,7 @@ Generated in ChatGPT and kept out of this repository.
 | v4.0 | master modules and illustrated manual |
 | v4.1 RC1 – RC4 | packaging, hardening, public/private split, AAA illustrated README |
 
+[6.3.0]: https://github.com/rniedson/hfd/compare/v6.2.0...v6.3.0
 [6.2.0]: https://github.com/rniedson/hfd/compare/v6.1.0...v6.2.0
 [6.1.0]: https://github.com/rniedson/hfd/compare/v6.0.0...v6.1.0
 [6.0.0]: https://github.com/rniedson/hfd/compare/v5.1.0...v6.0.0

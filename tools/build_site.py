@@ -347,6 +347,9 @@ class Builder:
         for p in self.showcases:
             self.pages[f"docs/showcases/{p.name}"] = f"showcases/{p.stem}/"
         self.pages["docs/demo/README.md"] = "demo/"
+        # The policies the plugin directories link to: a plain HTML page each, which their checks can read.
+        self.pages["PRIVACY.md"] = "privacy/"
+        self.pages["TERMS.md"] = "terms/"
 
     def build(self):
         if self.out.exists():
@@ -366,6 +369,8 @@ class Builder:
         for p in self.showcases:
             self.markdown_page(f"docs/showcases/{p.name}", f"showcases/{p.stem}/index.html")
         self.markdown_page("docs/demo/README.md", "demo/index.html")
+        self.markdown_page("PRIVACY.md", "privacy/index.html")
+        self.markdown_page("TERMS.md", "terms/index.html")
         (self.out / ".nojekyll").write_text("")
         return self
 

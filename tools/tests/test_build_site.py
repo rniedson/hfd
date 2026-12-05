@@ -92,7 +92,7 @@ class Site(unittest.TestCase):
         names = {p.relative_to(self.out).as_posix() for p in self.pages}
         for name in ("index.html", "install/index.html", "examples/index.html", "manual/index.html",
                      "showcases/index.html", "demo/index.html", "manual/optical-atlas/index.html",
-                     "manual/camera-diagrams/index.html"):
+                     "manual/camera-diagrams/index.html", "privacy/index.html", "terms/index.html"):
             self.assertIn(name, names)
         parts = [n for n in names if re.match(r"manual/\d\d-", n)]
         manual = (ROOT / "docs/manual/README.md").read_text(encoding="utf-8")
