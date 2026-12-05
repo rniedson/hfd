@@ -5,14 +5,14 @@ as you said it, a cheap preview before each expensive step, every credit in view
 **Unofficial:** an independent project, not made, endorsed or supported by Higgsfield.
 
 This folder **is** the skill, and the only folder you install: link it into a project's `.claude/skills/` or `.agents/skills/` (see the
-[Quick start](https://github.com/rniedson/hfd/blob/v6.4.0/README.md#quick-start)), or install it as a plugin in Claude Code (the plugin or the link, not both):
+[Quick start](https://github.com/rniedson/hfd/blob/v6.5.0/README.md#quick-start)), or install it as a plugin in Claude Code (the plugin or the link, not both):
 
 ```text
 /plugin install higgsfield-director --marketplace rniedson/hfd
 ```
 
 The plugin made for the plugin directories (Claude's, and the one ChatGPT and Codex share) is this folder too, with
-its manifests and an icon ([`tools/build_plugin.py`](https://github.com/rniedson/hfd/blob/v6.4.0/tools/README.md#the-plugin-for-the-plugin-directories)). The
+its manifests and an icon ([`tools/build_plugin.py`](https://github.com/rniedson/hfd/blob/v6.5.0/tools/README.md#the-plugin-for-the-plugin-directories)). The
 agent reads [`SKILL.md`](skills/higgsfield-director/SKILL.md) first, on every request, and opens the rest only when a step needs it, so a quick
 prompt costs little.
 
@@ -49,7 +49,7 @@ flowchart TD
 | "The feet slide in my video" | `quality.md`, then `prompt.md` for the fix | nothing until a new try is approved |
 
 Nothing of a production lives here: briefs, images, quotes and results stay in the operator's project folder. What a
-good reference looks like is beside this folder, in [`examples/`](https://github.com/rniedson/hfd/blob/v6.4.0/examples/README.md).
+good reference looks like is beside this folder, in [`examples/`](https://github.com/rniedson/hfd/blob/v6.5.0/examples/README.md).
 
 ## Scope and coexistence
 
@@ -62,7 +62,7 @@ The skill is built to live next to other video skills without stealing their req
 | training a Soul (a model of one person's face) on its own, outside a video plan | the official [`higgsfield-soul-id`](https://github.com/higgsfield-ai/skills) skill, when installed, or the connector's training form (`soul_train_wizard`) |
 | one generation right now, with no plan, prompt work, model choice or quote asked for | the official `higgsfield-generate` skill, when installed; without it, this skill, with its quote and "ok" |
 | UGC, character sheet, product photoshoot, thumbnail, static ad, micro-drama, faceless video, dubbing | the Higgsfield connector's own bundled workflow; this skill adds only the cost-and-ok rule |
-| an animated 3D storyboard (gray figures, camera, timing) to plan a video before spending credits | [`blocking-studio/`](https://github.com/rniedson/hfd/blob/v6.4.0/blocking-studio/README.md), in this repository; its frames come back to this skill as camera or position references |
+| an animated 3D storyboard (gray figures, camera, timing) to plan a video before spending credits | [`blocking-studio/`](https://github.com/rniedson/hfd/blob/v6.5.0/blocking-studio/README.md), in this repository; its frames come back to this skill as camera or position references |
 | editing recorded footage (cuts, subtitles, color, music) | a video-editing skill or the connector's `video-montage` workflow |
 | voice, narration, music, sound effects | an audio skill |
 | titles, descriptions, publishing | a publishing skill |
@@ -74,7 +74,7 @@ The official skills are Higgsfield's own, in [higgsfield-ai/skills](https://gith
 on 2026-11-28. The same repository has skills for formats the table gives to the connector's workflows (product
 photoshoot, YouTube thumbnail, faceless video, marketplace cards); when one of them is installed, that format goes to
 it. With all of them installed beside this one, 9 of 9 character and generation requests went to the skill this table
-names ([Quality and security](https://github.com/rniedson/hfd/blob/v6.4.0/docs/quality.md), 28/11/2026).
+names ([Quality and security](https://github.com/rniedson/hfd/blob/v6.5.0/docs/quality.md), 28/11/2026).
 
 ## What it runs, sends and fetches
 
@@ -105,11 +105,11 @@ into your project folder.
 
 ## Privacy, support and license
 
-- **Privacy:** [PRIVACY.md](https://github.com/rniedson/hfd/blob/v6.4.0/PRIVACY.md).
+- **Privacy:** [PRIVACY.md](https://github.com/rniedson/hfd/blob/v6.5.0/PRIVACY.md).
 - **Support:** [issues](https://github.com/rniedson/hfd/issues), for the skill and its documentation. Your account,
   credits, billing and the connector belong to Higgsfield. A vulnerability is reported in private
-  ([SECURITY.md](https://github.com/rniedson/hfd/blob/v6.4.0/SECURITY.md)).
-- **License:** the code and the skill's text are under [MIT](https://github.com/rniedson/hfd/blob/v6.4.0/LICENSE). The plugin's icon is made from the project's
-  emblem, under [CC BY-SA 4.0](https://github.com/rniedson/hfd/blob/v6.4.0/docs/manual/LICENSE-DOCS.md). Higgsfield and the model names are trademarks of their
+  ([SECURITY.md](https://github.com/rniedson/hfd/blob/v6.5.0/SECURITY.md)).
+- **License:** the code and the skill's text are under [MIT](https://github.com/rniedson/hfd/blob/v6.5.0/LICENSE). The plugin's icon is made from the project's
+  emblem, under [CC BY-SA 4.0](https://github.com/rniedson/hfd/blob/v6.5.0/docs/manual/LICENSE-DOCS.md). Higgsfield and the model names are trademarks of their
   owners. The programs `hfd.py upscale` runs are installed by you, none bundled here
-  ([THIRD_PARTY_NOTICES.md](https://github.com/rniedson/hfd/blob/v6.4.0/THIRD_PARTY_NOTICES.md)).
+  ([THIRD_PARTY_NOTICES.md](https://github.com/rniedson/hfd/blob/v6.5.0/THIRD_PARTY_NOTICES.md)).
