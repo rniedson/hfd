@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path, PurePosixPath
 
 ROOT_FILES = {
-    ".gitignore", "AGENTS.md", "CHANGELOG.md", "CLAUDE.md", "CONTRIBUTING.md", "LICENSE",
+    ".gitignore", "AGENTS.md", "CHANGELOG.md", "CLAUDE.md", "CONTRIBUTING.md", "LICENSE", "PRIVACY.md",
     "README.md", "README.pt-BR.md", "SECURITY.md", "THIRD_PARTY_NOTICES.md", "install.sh",
 }
 TOP_LEVEL = {".claude-plugin", ".codex-plugin", ".github", "blocking-studio", "calibration", "docs", "examples",

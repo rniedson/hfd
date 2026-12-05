@@ -1,0 +1,16 @@
+<!-- The plugin's listing icon: the mark of emblem.svg alone, on a full square. The plugin directory takes a square PNG,
+     so icon.png is this file rendered: rsvg-convert -w 1024 -h 1024 docs/assets/icon.svg -o docs/assets/icon.png -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect width="1024" height="1024" fill="#101217"/>
+  <g transform="translate(512 512) scale(11.5)" fill="none" stroke="#bca271" stroke-linejoin="round">
+    <circle r="32" stroke-width="2.4"/>
+    <circle r="25" stroke-width="1.6" opacity=".4"/>
+    <path d="M0 -25 L18 4 L0 11" stroke-width="2.4"/>
+    <path d="M0 -25 L18 4 L0 11" transform="rotate(60)" stroke-width="2.4"/>
+    <path d="M0 -25 L18 4 L0 11" transform="rotate(120)" stroke-width="2.4"/>
+    <path d="M0 -25 L18 4 L0 11" transform="rotate(180)" stroke-width="2.4"/>
+    <path d="M0 -25 L18 4 L0 11" transform="rotate(240)" stroke-width="2.4"/>
+    <path d="M0 -25 L18 4 L0 11" transform="rotate(300)" stroke-width="2.4"/>
+    <circle r="9" stroke-width="1.6"/>
+  </g>
+</svg>

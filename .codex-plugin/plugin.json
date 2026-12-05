@@ -1,6 +1,6 @@
 {
   "name": "higgsfield-director",
-  "version": "6.0.0",
+  "version": "6.1.0",
   "description": "Plan, preview and price AI-generated video on Higgsfield, one step at a time, with every credit in view and generation only after your ok. Unofficial: not affiliated with Higgsfield.",
   "author": {
     "name": "rniedson",
@@ -13,14 +13,19 @@
   "skills": "./higgsfield-director",
   "interface": {
     "displayName": "Higgsfield Director",
-    "shortDescription": "Direct AI video and images on Higgsfield (unofficial)",
+    "shortDescription": "AI video director (unofficial)",
     "longDescription": "Plan, preview and price AI-generated video on Higgsfield, one step at a time: the request as you said it, cheap previews before video, every credit in view, and generation only after your ok. Unofficial: not affiliated with Higgsfield.",
     "developerName": "rniedson",
     "category": "Creativity",
     "capabilities": ["Read", "Write"],
     "websiteURL": "https://rniedson.github.io/hfd/",
+    "supportURL": "https://github.com/rniedson/hfd/issues",
+    "privacyPolicyURL": "https://github.com/rniedson/hfd/blob/main/PRIVACY.md",
     "defaultPrompt": [
       "Use $higgsfield-director to plan the shots, write the prompts, estimate the credit cost and wait for my ok before generating."
-    ]
+    ],
+    "brandColor": "#101217",
+    "composerIcon": "./docs/assets/icon.png",
+    "logo": "./docs/assets/icon.png"
   }
 }

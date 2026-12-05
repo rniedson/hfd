@@ -1,8 +1,20 @@
 # The skill: `higgsfield-director/`
 
+Higgsfield Director runs the production of AI-generated video and images on Higgsfield, one step at a time: the request
+as you said it, a cheap preview before each expensive step, every credit in view, and generation only after your "ok".
+**Unofficial:** an independent project, not made, endorsed or supported by Higgsfield.
+
 This folder **is** the skill, and the only folder you install: link it into a project's `.claude/skills/` or `.agents/skills/` (see the
-[Quick start](../README.md#quick-start)). The agent reads [`SKILL.md`](SKILL.md) first, on every request, and opens
-the rest only when a step needs it, so a quick prompt costs little.
+[Quick start](../README.md#quick-start)), or install it as a plugin in Claude Code (the plugin or the link, not both):
+
+```text
+/plugin install higgsfield-director --marketplace rniedson/hfd
+```
+
+The plugin made for the plugin directories (Claude's, and the one ChatGPT and Codex share) is this folder too, with
+its manifests and an icon ([`tools/build_plugin.py`](../tools/README.md#the-plugin-for-the-plugin-directories)). The
+agent reads [`SKILL.md`](SKILL.md) first, on every request, and opens the rest only when a step needs it, so a quick
+prompt costs little.
 
 ```mermaid
 flowchart TD
@@ -24,7 +36,7 @@ flowchart TD
 | [`scripts/`](scripts/README.md) | `hfd.py`, the offline helper; `connector.py`, the day's quotes without the model; the blind-test runner | the agent, in studio mode |
 | [`data/`](data/README.md) | the dated model snapshot and the scoring weights | `hfd.py` |
 | [`templates/`](templates/README.md) | projects to copy and fill in | the agent, at the start of a studio job |
-| [`tests/`](tests/README.md) | 162 unit tests, standard library only | CI and contributors |
+| [`tests/`](tests/README.md) | the unit tests, standard library only | CI and contributors |
 | [`agents/openai.yaml`](agents/openai.yaml) | the name and default prompt Codex shows | Codex only |
 
 ## What happens on a request, for example
@@ -63,3 +75,41 @@ on 2026-11-28. The same repository has skills for formats the table gives to the
 photoshoot, YouTube thumbnail, faceless video, marketplace cards); when one of them is installed, that format goes to
 it. With all of them installed beside this one, 9 of 9 character and generation requests went to the skill this table
 names ([Quality and security](../docs/quality.md), 28/11/2026).
+
+## What it runs, sends and fetches
+
+The skill is text the agent reads, and a few scripts the agent runs on your computer when a step needs one. It
+installs nothing and downloads no code.
+
+| What | It runs | Network | It writes |
+|---|---|---|---|
+| [`scripts/hfd.py`](scripts/README.md) | Python, standard library only | none | only the paths it is given; by default `.higgsfield-director/preferences.json` and `.higgsfield-director/prices.json` in the current folder |
+| `hfd.py upscale` and `compare` | FFmpeg and, when you installed one, an AI upscaler, on the takes you name | none | the files and folders you name |
+| `scripts/upscale_bench.py` | FFmpeg and `hfd.py upscale`, on clips it draws itself | none | only under `--out` |
+| [`scripts/connector.py`](scripts/README.md#the-connector-script) | Python, standard library only; your browser, once, for your own sign-in | the Higgsfield connector's server and the sign-in server it names, nothing else | the sign-in, in `~/.config/higgsfield-director/connector.json`, which only you can read; the day's price table in the current folder |
+| [`scripts/calibrate_claude_code.sh`](scripts/README.md#the-blind-test-runner) | two Claude Code sessions that cannot generate, for a blind test you ask for | what those sessions send to your agent's provider and to the connector's free tools | the new folder you name |
+| looking at a result | FFmpeg, on a take you generated, to see its first, middle and last frames; Whisper, when you installed it, to check a generated line of dialogue | none | the frames, beside the take |
+| the review page | your system's default application, on `review.html`, a file in your project | none | nothing |
+
+**What leaves your computer, and to whom.** Through your agent's Higgsfield connector, on your own account: free
+quotes and catalog reads, and, only after you say "ok" to a cost you were shown, the prompts, parameters and reference
+media of that generation. `connector.py` sends less: for each quote the model's id, a fixed placeholder prompt
+("price check") and the parameters that set the price, never your prompt, a file or anything else of your project. It
+calls only the free tools in its `ALLOWED` list and refuses any other in code; `connector.py logout` revokes the
+sign-in and deletes it.
+
+**What it fetches.** Only what you generated: to look at a result, the agent saves the take or the image from Higgsfield
+into your project folder.
+
+**What comes to this project: nothing.** The skill has no telemetry, no analytics and no server of its own.
+
+## Privacy, support and license
+
+- **Privacy:** [PRIVACY.md](../PRIVACY.md).
+- **Support:** [issues](https://github.com/rniedson/hfd/issues), for the skill and its documentation. Your account,
+  credits, billing and the connector belong to Higgsfield. A vulnerability is reported in private
+  ([SECURITY.md](../SECURITY.md)).
+- **License:** the code and the skill's text are under [MIT](../LICENSE). The plugin's icon is made from the project's
+  emblem, under [CC BY-SA 4.0](../docs/manual/LICENSE-DOCS.md). Higgsfield and the model names are trademarks of their
+  owners. The programs `hfd.py upscale` runs are installed by you, none bundled here
+  ([THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)).

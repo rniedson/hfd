@@ -1,0 +1,407 @@
+#!/usr/bin/env python3
+"""build_plugin — the plugin as the plugin directories take it: the skill alone, with a manifest for each directory.
+
+The repository's root is already a plugin (`.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`), and it carries
+everything that sits beside the skill: the manual, the demo, the blocking studio. Claude's plugin directory reads and
+scans one folder of one branch, and the directory that ChatGPT and Codex share takes a ZIP. A manifest inside
+`higgsfield-director/` would give them that folder, but it would also make every linked install load as a plugin
+(`higgsfield-director@skills-dir`) instead of a skill. So the plugin is built here, from the files the repository
+publishes:
+
+    python3 tools/build_plugin.py --out DIR     # write the plugin to a new or empty folder, to read or to validate
+    python3 tools/build_plugin.py --commit      # commit it to the local branch `plugin`, which Claude's directory follows
+    python3 tools/build_plugin.py --zip FILE    # the ZIP the directory of ChatGPT and Codex takes
+
+What goes in:
+  - `skills/higgsfield-director/`: every published file of `higgsfield-director/` but its README;
+  - `README.md`: that README, at the plugin's root;
+  - `.claude-plugin/plugin.json`: the root manifest without `skills`, for Claude;
+  - `plugin.json`: the Agent Plugins manifest ChatGPT and Codex read, made from `.codex-plugin/plugin.json`, with its
+    `interface` under `extensions["com.openai"]`;
+  - `assets/`: the pictures the manifests name;
+  - `LICENSE`.
+The ZIP is the same plugin without `.claude-plugin/`. A link in the skill's Markdown that leaves the skill's folder
+becomes the address of the same file on GitHub, at the version's tag (`v<version>`), so build from the tagged checkout.
+Standard library only. It never touches the network, `--commit` never pushes and `--zip` never uploads.
+"""
+import argparse
+import json
+import os
+import posixpath
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from public_boundary import published_files  # noqa: E402
+
+SKILL = "higgsfield-director"
+CLAUDE = ".claude-plugin/plugin.json"   # Claude's manifest: the same path at the root and in the plugin
+CODEX = ".codex-plugin/plugin.json"     # at the root: Codex's manifest, with the interface ChatGPT and Codex show
+PORTABLE = "plugin.json"                # in the plugin: the Agent Plugins manifest made from it
+SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+ASSETS = "assets"
+LICENSE = "LICENSE"
+README = "README.md"
+BRANCH = "plugin"
+ONLY_CLAUDE = ".claude-plugin/"         # left out of the ZIP
+
+CODE = re.compile(r"(```.*?```|`[^`\n]*`)", re.S)
+# Where a link's target is written, as tools/check_repo.py reads them: an inline link or image, a reference
+# definition, and the src, href and poster attributes of HTML. Group 1 is what comes before the target, group 2 the
+# target.
+TARGETS = (re.compile(r"(\]\(\s*<?)([^)\s<>]+)"),
+           re.compile(r"(^\s{0,3}\[[^\]]+\]:\s*<?)([^\s>]+)", re.M),
+           re.compile(r"""((?:src|href|poster)\s*=\s*["'])([^"']+)"""))
+ABSOLUTE = re.compile(r"^[a-z][a-z0-9+.-]*:", re.I)
+PICTURES = {".gif", ".jpeg", ".jpg", ".png", ".svg", ".webp"}
+
+# What the directory of ChatGPT and Codex asked of a manifest on 2026-12-05 (the Agent Plugins schema 1.0.0 and
+# https://developers.openai.com/plugins/deploy/submission.md). A dated record, not a current fact: the directory's own
+# check on upload is the authority, and this one only saves a round trip. Change it when that check says otherwise.
+PORTABLE_KEYS = ("name", "version", "description", "author", "homepage", "repository", "license", "keywords")
+NAME = re.compile(r"^(?!.*(?:--|\.\.))[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$")
+INTERFACE_REQUIRED = ("displayName", "shortDescription", "longDescription", "developerName", "category", "logo",
+                      "composerIcon")
+INTERFACE_LENGTHS = {"displayName": 30, "shortDescription": 30, "longDescription": 4000, "developerName": 80}
+INTERFACE_URLS = ("websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL")
+INTERFACE_PICTURES = ("composerIcon", "logo", "composerIconDark", "logoDark")
+LISTING_PICTURES = {".jpeg", ".jpg", ".png", ".svg", ".webp"}
+PROMPTS, PROMPT_LENGTH, CAPABILITIES, CAPABILITY_LENGTH, KEYWORDS, URL_LENGTH = 3, 128, 20, 120, 25, 1024
+PICTURE_SIDE, PICTURE_BYTES = (48, 4096), 5 * 1024 * 1024
+
+
+class Error(Exception):
+    pass
+
+
+def place(rel):
+    """Where a file of the skill's folder goes in the plugin."""
+    return README if rel == README else f"skills/{SKILL}/{rel}"
+
+
+def skill_files(root):
+    """The skill's files the repository publishes, as paths inside the skill's folder."""
+    prefix = SKILL + "/"
+    files = [p[len(prefix):] for p in published_files(root) if p.startswith(prefix)]
+    for rel in files:
+        if (Path(root) / SKILL / rel).is_symlink():
+            raise Error(f"{prefix}{rel}: a symbolic link cannot go into the plugin; commit the file itself")
+        if rel.startswith(ONLY_CLAUDE):
+            raise Error(f"{prefix}{rel}: a manifest inside the skill's folder makes a linked install load as a plugin; "
+                        "the plugin's manifests are written by this build")
+    for needed in ("SKILL.md", README):
+        if needed not in files:
+            raise Error(f"{prefix}{needed}: missing")
+    return sorted(files)
+
+
+def _read(root, rel):
+    try:
+        data = json.loads((Path(root) / rel).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise Error(f"{rel}: unreadable ({e})")
+    if not isinstance(data, dict):
+        raise Error(f"{rel}: not an object")
+    return data
+
+
+def _picture(root, value, where):
+    """The file of the repository a manifest names as a picture."""
+    root = Path(root).resolve()
+    if not isinstance(value, str) or not value:
+        raise Error(f"{where}: no path")
+    f = (root / value).resolve()
+    if root not in f.parents or not f.is_file():
+        raise Error(f"{where}: {value!r} is not a file of this repository")
+    return f
+
+
+def claude_manifest(root):
+    """Claude's manifest for the plugin, and the pictures it names (file name in the plugin: file in the repository)."""
+    data = _read(root, CLAUDE)
+    for key in ("name", "version", "repository", "icon"):
+        if not isinstance(data.get(key), str) or not data[key]:
+            raise Error(f"{CLAUDE}: no {key}")
+    if not data["repository"].startswith("https://github.com/"):
+        raise Error(f"{CLAUDE}: repository is not a GitHub address, and the plugin's links go there")
+    icon = _picture(root, data["icon"], f"{CLAUDE}: icon")
+    manifest = {k: v for k, v in data.items() if k != "skills"}
+    manifest["icon"] = f"./{ASSETS}/{icon.name}"
+    return manifest, {icon.name: icon}
+
+
+def portable_manifest(root):
+    """The Agent Plugins manifest ChatGPT and Codex read, from Codex's manifest at the root, and its pictures."""
+    data = _read(root, CODEX)
+    interface = dict(data.get("interface") or {})
+    pictures = {}
+    for key in INTERFACE_PICTURES:
+        if key in interface:
+            f = _picture(root, interface[key], f"{CODEX}: interface.{key}")
+            pictures[f.name] = f
+            interface[key] = f"./{ASSETS}/{f.name}"
+    manifest = {"$schema": SCHEMA}
+    manifest.update({k: data[k] for k in PORTABLE_KEYS if k in data})
+    manifest["extensions"] = {"com.openai": {"interface": interface}}
+    return manifest, pictures
+
+
+def _side(f):
+    """The width and height of a PNG, or None for another format."""
+    head = f.read_bytes()[:24]
+    return struct.unpack(">II", head[16:24]) if head[:8] == b"\x89PNG\r\n\x1a\n" else None
+
+
+def manifest_problems(claude, portable, pictures):
+    """What the two manifests must agree on, and what the directory of ChatGPT and Codex asked on the date above."""
+    problems = []
+    for key in ("name", "version"):
+        if claude.get(key) != portable.get(key):
+            problems.append(f"{key} is {claude.get(key)!r} in {CLAUDE} and {portable.get(key)!r} in {CODEX}")
+    name = portable.get("name")
+    if not isinstance(name, str) or not 1 <= len(name) <= 64 or not NAME.match(name):
+        problems.append(f"{CODEX}: name {name!r} is not lowercase letters, digits, dots and single hyphens (64 at most)")
+    if len(portable.get("keywords") or []) > KEYWORDS:
+        problems.append(f"{CODEX}: more than {KEYWORDS} keywords")
+    author = portable.get("author")
+    if author is not None and (not isinstance(author, dict) or set(author) - {"name", "email", "url"}):
+        problems.append(f"{CODEX}: author takes name, email and url only")
+    interface = portable["extensions"]["com.openai"]["interface"]
+    for key in INTERFACE_REQUIRED:
+        if not interface.get(key):
+            problems.append(f"{CODEX}: interface.{key} is missing")
+    for key, most in INTERFACE_LENGTHS.items():
+        if isinstance(interface.get(key), str) and len(interface[key]) > most:
+            problems.append(f"{CODEX}: interface.{key} has {len(interface[key])} characters, {most} at most")
+    prompts = interface.get("defaultPrompt", [])
+    prompts = [prompts] if isinstance(prompts, str) else prompts
+    if len(prompts) > PROMPTS or any(not isinstance(p, str) or len(p) > PROMPT_LENGTH for p in prompts):
+        problems.append(f"{CODEX}: interface.defaultPrompt takes {PROMPTS} prompts of {PROMPT_LENGTH} characters at most")
+    capabilities = interface.get("capabilities")
+    if not isinstance(capabilities, list) or len(capabilities) > CAPABILITIES or any(
+            not isinstance(c, str) or len(c) > CAPABILITY_LENGTH for c in capabilities):
+        problems.append(f"{CODEX}: interface.capabilities is a list ([] for none) of {CAPABILITIES} entries at most")
+    for key in INTERFACE_URLS:
+        url = interface.get(key)
+        if url is not None and (not isinstance(url, str) or not url.startswith("https://") or len(url) > URL_LENGTH):
+            problems.append(f"{CODEX}: interface.{key} is not an https address of {URL_LENGTH} characters at most")
+    for key in ("brandColor", "brandColorDark"):
+        if key in interface and not re.match(r"^#[0-9A-Fa-f]{6}$", str(interface[key])):
+            problems.append(f"{CODEX}: interface.{key} is not #RRGGBB")
+    for name, f in sorted(pictures.items()):
+        if f.suffix.lower() not in LISTING_PICTURES:
+            problems.append(f"{name}: a picture of the listing is PNG, JPEG, WebP or SVG")
+        if f.stat().st_size > PICTURE_BYTES:
+            problems.append(f"{name}: larger than {PICTURE_BYTES // (1024 * 1024)} MiB")
+        side = _side(f)
+        if side and (side[0] != side[1] or not PICTURE_SIDE[0] <= side[0] <= PICTURE_SIDE[1]):
+            problems.append(f"{name}: {side[0]} x {side[1]} px is not a square of {PICTURE_SIDE[0]} to {PICTURE_SIDE[1]} px")
+    return problems
+
+
+def rewrite_links(text, rel, root, base):
+    """The text of the skill's file `rel` as it reads from its place in the plugin. A link to a file of the skill
+    follows that file to its own place; a link that leaves the skill's folder becomes the address of the same file on
+    GitHub (`base` is the repository's address and the ref), and a picture gets the address that serves the file
+    itself, so it still shows. Links in code are left as they are."""
+    here = posixpath.dirname(f"{SKILL}/{rel}")
+    there = posixpath.dirname(place(rel)) or "."
+
+    def one(m):
+        target = m.group(2)
+        if ABSOLUTE.match(target) or target.startswith("#"):
+            return m.group(0)
+        path, sep, frag = target.partition("#")
+        dest = posixpath.normpath(posixpath.join(here, path))
+        if dest == ".." or dest.startswith("../") or dest.startswith("/"):
+            raise Error(f"{SKILL}/{rel}: link leaves the repository {target}")
+        if dest == SKILL or dest.startswith(SKILL + "/"):
+            inside = dest[len(SKILL) + 1:]
+            new = posixpath.relpath(place(inside) if inside else f"skills/{SKILL}", there)
+            # Two files that keep their places relative to each other keep the link as it was written.
+            return m.group(0) if new == posixpath.normpath(path) else m.group(1) + new + sep + frag
+        if not (Path(root) / dest).exists():
+            raise Error(f"{SKILL}/{rel}: broken link {target}")
+        kind = ("tree" if (Path(root) / dest).is_dir() else
+                "raw" if posixpath.splitext(dest)[1].lower() in PICTURES else "blob")
+        where = f"{base[0]}/{kind}/{base[1]}" + ("" if dest == "." else f"/{dest}")
+        return m.group(1) + where + sep + frag
+
+    def outside_code(part):
+        for pattern in TARGETS:
+            part = pattern.sub(one, part)
+        return part
+
+    parts = CODE.split(text)
+    return "".join(part if i % 2 else outside_code(part) for i, part in enumerate(parts))
+
+
+def link_problems(out):
+    """Relative links of the built plugin's Markdown that leave it or point at nothing."""
+    from check_repo import link_targets
+    out, problems = Path(out).resolve(), []
+    for f in sorted(out.rglob("*.md")):
+        name = f.relative_to(out).as_posix()
+        text = re.sub(r"`[^`\n]*`", "", re.sub(r"```.*?```", "", f.read_text(encoding="utf-8"), flags=re.S))
+        for target in link_targets(text):
+            if ABSOLUTE.match(target):
+                continue
+            path = target.partition("#")[0]
+            dest = (f.parent / path).resolve() if path else f
+            if out not in dest.parents and dest != out:
+                problems.append(f"{name}: link leaves the plugin {target}")
+            elif not dest.exists():
+                problems.append(f"{name}: broken link {target}")
+    return problems
+
+
+def sources(root):
+    """The paths of the repository the plugin is made of."""
+    _, a = claude_manifest(root)
+    _, b = portable_manifest(root)
+    pictures = sorted({f.relative_to(Path(root).resolve()).as_posix() for f in list(a.values()) + list(b.values())})
+    return [SKILL, CLAUDE, CODEX, LICENSE] + pictures
+
+
+def build(root, out):
+    """Write the plugin to `out`, a new or empty folder. Returns Claude's manifest and the paths written."""
+    root, out = Path(root), Path(out)
+    if out.exists() and (not out.is_dir() or any(out.iterdir())):
+        raise Error(f"{out}: not a new or empty folder")
+    claude, pictures = claude_manifest(root)
+    portable, more = portable_manifest(root)
+    for name, f in more.items():
+        if pictures.setdefault(name, f) != f:
+            raise Error(f"{name}: two different pictures of the manifests have this name")
+    problems = manifest_problems(claude, portable, pictures)
+    if problems:
+        raise Error("the manifests: " + "; ".join(problems))
+    if not (root / LICENSE).is_file():
+        raise Error(f"{LICENSE}: missing")
+    base = (claude["repository"].rstrip("/"), "v" + claude["version"])
+    files = skill_files(root)
+    # Every text is ready before a file is written, so a link the build refuses leaves nothing behind.
+    texts = {rel: rewrite_links((root / SKILL / rel).read_bytes().decode("utf-8"), rel, root, base).encode("utf-8")
+             for rel in files if rel.lower().endswith(".md")}
+    out.mkdir(parents=True, exist_ok=True)
+    for rel in files:
+        src, dst = root / SKILL / rel, out / place(rel)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if rel in texts:
+            dst.write_bytes(texts[rel])
+        else:
+            shutil.copyfile(src, dst)
+        shutil.copymode(src, dst)
+    for rel, manifest in ((CLAUDE, claude), (PORTABLE, portable)):
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        (out / rel).write_bytes((json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+    (out / ASSETS).mkdir()
+    for name, f in pictures.items():
+        shutil.copyfile(f, out / ASSETS / name)
+    shutil.copyfile(root / LICENSE, out / LICENSE)
+    problems = link_problems(out)
+    if problems:
+        for child in out.iterdir():  # the folder was new or empty: what is in it is this build's
+            shutil.rmtree(child) if child.is_dir() else child.unlink()
+        raise Error("the plugin's links: " + "; ".join(problems))
+    written = [place(rel) for rel in files] + [CLAUDE, PORTABLE, LICENSE] + [f"{ASSETS}/{name}" for name in pictures]
+    return claude, sorted(written)
+
+
+def zip_plugin(root, file):
+    """Write the ZIP the directory of ChatGPT and Codex takes: the plugin without Claude's manifest, with the Agent
+    Plugins manifest at the ZIP's root. The same checkout gives the same bytes."""
+    file = Path(file)
+    if file.exists():
+        raise Error(f"{file}: exists already")
+    with tempfile.TemporaryDirectory() as tmp:
+        manifest, files = build(root, Path(tmp) / "plugin")
+        names = [name for name in files if not name.startswith(ONLY_CLAUDE)]
+        try:
+            with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+                for name in names:
+                    src = Path(tmp) / "plugin" / name
+                    info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+                    info.compress_type = zipfile.ZIP_DEFLATED
+                    info.external_attr = (0o100755 if os.access(src, os.X_OK) else 0o100644) << 16
+                    z.writestr(info, src.read_bytes())
+        except OSError as e:
+            if file.exists():
+                file.unlink()
+            raise Error(f"{file}: {e}")
+    return {"zip": str(file.resolve()), "version": manifest["version"], "files": len(names),
+            "bytes": file.stat().st_size}
+
+
+def _git(root, *args, env=None, cwd=None):
+    p = subprocess.run(["git", *(() if cwd else ("-C", str(root))), *args], capture_output=True, text=True,
+                       env=env, cwd=cwd)
+    if p.returncode:
+        raise Error(f"git {args[0]}: {(p.stderr or p.stdout).strip()[:300]}")
+    return p.stdout.strip()
+
+
+def _ref(root, name):
+    p = subprocess.run(["git", "-C", str(root), "rev-parse", "--verify", "--quiet", name + "^{commit}"],
+                       capture_output=True, text=True)
+    return p.stdout.strip() if p.returncode == 0 else None
+
+
+def commit(root, branch=BRANCH):
+    """Build the plugin from the checkout and make it the next commit of the local `branch`. Nothing is pushed."""
+    root = Path(root)
+    dirty = _git(root, "status", "--porcelain", "--", *sources(root))
+    if dirty:
+        raise Error("the plugin's files differ from the commit checked out; commit or stash them first: "
+                    + ", ".join(line[3:] for line in dirty.splitlines()))
+    head, gitdir = _git(root, "rev-parse", "HEAD"), _git(root, "rev-parse", "--absolute-git-dir")
+    with tempfile.TemporaryDirectory() as tmp:
+        tree_dir = Path(tmp) / "plugin"
+        manifest, files = build(root, tree_dir)
+        env = {**os.environ, "GIT_DIR": gitdir, "GIT_WORK_TREE": str(tree_dir),
+               "GIT_INDEX_FILE": str(Path(tmp) / "index")}
+        _git(root, "add", "--all", "--force", ".", env=env, cwd=str(tree_dir))
+        tree = _git(root, "write-tree", env=env, cwd=str(tree_dir))
+    parent = _ref(root, f"refs/heads/{branch}") or _ref(root, f"refs/remotes/origin/{branch}")
+    if parent and _git(root, "rev-parse", parent + "^{tree}") == tree:
+        return {"branch": branch, "commit": parent, "changed": False, "version": manifest["version"],
+                "files": len(files)}
+    message = f"{manifest['name']} {manifest['version']}\n\nBuilt by tools/build_plugin.py from {head}."
+    new = _git(root, "commit-tree", tree, *(("-p", parent) if parent else ()), "-m", message)
+    _git(root, "update-ref", f"refs/heads/{branch}", new)
+    return {"branch": branch, "commit": new, "changed": True, "version": manifest["version"], "files": len(files),
+            "built_from": head, "push": f"git push origin {branch}"}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="build_plugin.py", description=__doc__.split("\n\n")[0])
+    how = ap.add_mutually_exclusive_group(required=True)
+    how.add_argument("--out", metavar="DIR", help="write the plugin to this new or empty folder")
+    how.add_argument("--commit", action="store_true", help="commit the plugin to the local branch; pushes nothing")
+    how.add_argument("--zip", metavar="FILE", help="write the ZIP the directory of ChatGPT and Codex takes")
+    ap.add_argument("--branch", default=BRANCH, help=f"the branch --commit writes (default: {BRANCH})")
+    a = ap.parse_args(argv)
+    try:
+        if a.commit:
+            result = commit(ROOT, a.branch)
+        elif a.zip:
+            result = zip_plugin(ROOT, a.zip)
+        else:
+            manifest, files = build(ROOT, a.out)
+            result = {"out": str(Path(a.out).resolve()), "version": manifest["version"], "files": len(files)}
+    except Error as e:
+        print(json.dumps({"error": str(e)}, ensure_ascii=False), file=sys.stderr)
+        return 1
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

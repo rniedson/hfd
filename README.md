@@ -109,7 +109,7 @@ I made a woman walking in Kling and her feet slide on the floor. How do I fix th
 | [Showcases](docs/showcases/README.md) | what the skill did on real requests, with the credits spent |
 | [`blocking-studio/`](blocking-studio/README.md) | animated 3D storyboards with gray mannequins, with posable procedural hands, to plan a shot before spending credits |
 | [Quality](docs/quality.md) | tests, routing checks and security properties, with their results |
-| [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md) · [SECURITY](SECURITY.md) | changes, how to contribute, how to report a problem |
+| [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md) · [SECURITY](SECURITY.md) · [PRIVACY](PRIVACY.md) | changes, how to contribute, how to report a problem, what the skill does with data |
 
 ## Local upscaling
 
@@ -147,10 +147,10 @@ cd higgsfield-director && python3 -m unittest discover -s tests -v
 cd .. && python3 tools/check_repo.py
 ```
 
-`hfd.py` has no network access and no dependencies; only `hfd.py upscale` runs other programs (FFmpeg, and an AI
-upscaler when installed) on the operator's machine. Nothing is generated without a quoted total and an explicit "ok",
-and an "ok" never carries over to the next request. Real people's faces or voices only with consent declared by the
-operator. Results and the full list: [docs/quality.md](docs/quality.md).
+`hfd.py` has no network access and no dependencies; only `hfd.py upscale` and `compare` run other programs (FFmpeg,
+and for `upscale` an AI upscaler when installed) on the operator's machine. Nothing is generated without a quoted total
+and an explicit "ok", and an "ok" never carries over to the next request. Real people's faces or voices only with
+consent declared by the operator. Results and the full list: [docs/quality.md](docs/quality.md).
 
 ## Disclaimer
 
@@ -159,13 +159,15 @@ operator. Results and the full list: [docs/quality.md](docs/quality.md).
 - **Credits are yours.** Every generation runs on your own Higgsfield account; you are responsible for what you approve.
 - **Support is split.** Account, credits, billing and the connector belong to Higgsfield; issues here are about the
   skill and this documentation only.
+- **Nothing comes to this project.** The skill has no telemetry and no server of its own. What leaves your computer
+  goes to your agent's provider and, on your account, to Higgsfield ([PRIVACY.md](PRIVACY.md)).
 - **No warranty**, as the [MIT License](LICENSE) says. Models and prices change: the live catalog and Higgsfield's own
   quotes always win.
 
 ## License
 
-Code and skill text: [MIT](LICENSE), © 2026 Robson Niedson. The illustrated manual and the emblem:
-[CC BY-SA 4.0](docs/manual/LICENSE-DOCS.md). The demo, the reference images and the mannequins have the license
-recorded in their own folders. Higgsfield, Kling, Seedance, Veo and other names are trademarks of their owners.
+Code and skill text: [MIT](LICENSE), © 2026 Robson Niedson. The illustrated manual, the emblem and the plugin's icon
+made from it: [CC BY-SA 4.0](docs/manual/LICENSE-DOCS.md). The demo, the reference images and the mannequins have the
+license recorded in their own folders. Higgsfield, Kling, Seedance, Veo and other names are trademarks of their owners.
 The local upscaling under way uses programs the operator installs separately, none bundled here: their licences and
 how to install them are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

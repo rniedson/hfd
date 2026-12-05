@@ -1,0 +1,403 @@
+import json
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+from build_plugin import (ASSETS, BRANCH, CLAUDE, CODEX, PORTABLE, PORTABLE_KEYS, SCHEMA, SKILL, Error, build,  # noqa: E402
+                          commit, rewrite_links, zip_plugin)
+from public_boundary import published_files  # noqa: E402
+
+BASE = ("https://github.com/example/hfd", "v9.9.9")
+IN_PLUGIN = f"skills/{SKILL}"
+# A git that reads nobody's settings: a signing rule or a hook of the machine must not decide these tests.
+GIT_ENV = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "Test",
+           "GIT_AUTHOR_EMAIL": "test@example.com", "GIT_COMMITTER_NAME": "Test",
+           "GIT_COMMITTER_EMAIL": "test@example.com"}
+SANDBOX_TREE = sorted([".claude-plugin/plugin.json", "LICENSE", "README.md", "assets/icon.png", "plugin.json",
+                       f"{IN_PLUGIN}/SKILL.md", f"{IN_PLUGIN}/data/x.json", f"{IN_PLUGIN}/scripts/run.sh"])
+
+
+def files_of(folder):
+    return {f.relative_to(folder).as_posix(): f.read_bytes() for f in Path(folder).rglob("*") if f.is_file()}
+
+
+def png(width, height):
+    """The first bytes of a PNG of this size: all the build reads of a picture."""
+    return b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", width, height) + b"\x08\x06\0\0\0"
+
+
+class Repository(unittest.TestCase):
+    """The plugin built from this repository: the skill, a manifest for each directory, the icon and the license."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.out = self.tmp / "plugin"
+        self.manifest, self.files = build(ROOT, self.out)
+        self.root_claude = json.loads((ROOT / CLAUDE).read_text(encoding="utf-8"))
+        self.root_codex = json.loads((ROOT / CODEX).read_text(encoding="utf-8"))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_it_is_the_skill_its_readme_two_manifests_the_icon_and_the_license(self):
+        skill = {p[len(SKILL) + 1:] for p in published_files(ROOT) if p.startswith(SKILL + "/")}
+        expected = {f"{IN_PLUGIN}/{rel}" for rel in skill - {"README.md"}} | {
+            "README.md", CLAUDE, PORTABLE, "LICENSE", f"{ASSETS}/icon.png"}
+        self.assertEqual(set(files_of(self.out)), expected)
+        self.assertEqual(set(self.files), expected)
+        self.assertTrue((self.out / IN_PLUGIN / "SKILL.md").is_file())
+
+    def test_claude_s_manifest_is_the_root_one_without_skills(self):
+        built = json.loads((self.out / CLAUDE).read_text(encoding="utf-8"))
+        self.assertEqual(built, self.manifest)
+        self.assertNotIn("skills", built, "the skills/ folder is found by itself")
+        self.assertEqual(built["icon"], f"./{ASSETS}/icon.png")
+        self.assertEqual({k: v for k, v in built.items() if k != "icon"},
+                         {k: v for k, v in self.root_claude.items() if k not in ("icon", "skills")})
+
+    def test_the_agent_plugins_manifest_is_made_from_codex_s(self):
+        built = json.loads((self.out / PORTABLE).read_text(encoding="utf-8"))
+        self.assertEqual(built["$schema"], SCHEMA)
+        self.assertEqual(set(built) - {"$schema", "extensions"}, set(PORTABLE_KEYS) & set(self.root_codex))
+        for key in PORTABLE_KEYS:
+            if key in self.root_codex:
+                self.assertEqual(built[key], self.root_codex[key], key)
+        self.assertEqual(list(built["extensions"]), ["com.openai"])
+        interface = built["extensions"]["com.openai"]["interface"]
+        self.assertEqual({k: v for k, v in interface.items() if k not in ("logo", "composerIcon")},
+                         {k: v for k, v in self.root_codex["interface"].items() if k not in ("logo", "composerIcon")})
+        self.assertEqual((interface["logo"], interface["composerIcon"]), (f"./{ASSETS}/icon.png",) * 2)
+
+    def test_the_two_manifests_name_the_same_plugin_and_version(self):
+        built = json.loads((self.out / PORTABLE).read_text(encoding="utf-8"))
+        self.assertEqual((built["name"], built["version"]), (self.manifest["name"], self.manifest["version"]))
+
+    def test_the_icon_and_the_license_are_the_repository_s(self):
+        self.assertEqual((self.out / ASSETS / "icon.png").read_bytes(), (ROOT / self.root_claude["icon"]).read_bytes())
+        self.assertEqual((self.out / "LICENSE").read_bytes(), (ROOT / "LICENSE").read_bytes())
+
+    def test_the_icon_is_a_square_png(self):
+        head = (self.out / ASSETS / "icon.png").read_bytes()[:24]
+        self.assertEqual(head[:8], b"\x89PNG\r\n\x1a\n")
+        width, height = struct.unpack(">II", head[16:24])
+        self.assertEqual(width, height)
+
+    def test_what_is_not_markdown_keeps_its_bytes(self):
+        for rel, data in files_of(self.out / IN_PLUGIN).items():
+            if not rel.lower().endswith(".md"):
+                self.assertEqual(data, (ROOT / SKILL / rel).read_bytes(), rel)
+
+    def test_the_readme_reads_from_the_plugin_s_root(self):
+        readme = (self.out / "README.md").read_text(encoding="utf-8")
+        self.assertNotIn("](../", readme)
+        self.assertIn(f"]({IN_PLUGIN}/SKILL.md)", readme)
+        self.assertIn(f"{self.manifest['repository']}/blob/v{self.manifest['version']}/README.md#quick-start", readme)
+        self.assertFalse((self.out / IN_PLUGIN / "README.md").exists(), "one README, at the root")
+
+    def test_two_builds_are_the_same(self):
+        build(ROOT, self.tmp / "again")
+        self.assertEqual(files_of(self.out), files_of(self.tmp / "again"))
+
+    def test_the_zip_is_the_plugin_without_claude_s_manifest(self):
+        result = zip_plugin(ROOT, self.tmp / "plugin.zip")
+        with zipfile.ZipFile(self.tmp / "plugin.zip") as z:
+            names = z.namelist()
+            self.assertEqual(sorted(names), sorted(f for f in self.files if not f.startswith(".claude-plugin/")))
+            self.assertIn(PORTABLE, names, "the manifest is at the ZIP's root")
+            self.assertIsNone(z.testzip())
+            for name in names:
+                self.assertEqual(z.read(name), (self.out / name).read_bytes(), name)
+            modes = {i.filename: (i.external_attr >> 16) & 0o777 for i in z.infolist()}
+        self.assertEqual(modes[f"{IN_PLUGIN}/scripts/calibrate_claude_code.sh"], 0o755)
+        self.assertEqual(modes[PORTABLE], 0o644)
+        self.assertEqual((result["files"], result["version"]), (len(names), self.manifest["version"]))
+
+    def test_two_zips_are_the_same_bytes_and_a_file_is_never_overwritten(self):
+        zip_plugin(ROOT, self.tmp / "a.zip")
+        zip_plugin(ROOT, self.tmp / "b.zip")
+        self.assertEqual((self.tmp / "a.zip").read_bytes(), (self.tmp / "b.zip").read_bytes())
+        with self.assertRaisesRegex(Error, "exists already"):
+            zip_plugin(ROOT, self.tmp / "a.zip")
+
+
+class Links(unittest.TestCase):
+    """A link follows a file of the skill to its place in the plugin, and one that leaves the skill goes to GitHub."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        for rel in ("README.md", "docs/guide.md", "docs/shot.PNG", f"{SKILL}/references/a.md"):
+            (self.tmp / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.tmp / rel).write_text("x", encoding="utf-8")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def rewrite(self, text, rel="references/a.md"):
+        return rewrite_links(text, rel, self.tmp, BASE)
+
+    def test_a_file_a_folder_and_a_picture_outside_the_skill(self):
+        self.assertEqual(self.rewrite("[g](../../docs/guide.md#part)"),
+                         "[g](https://github.com/example/hfd/blob/v9.9.9/docs/guide.md#part)")
+        self.assertEqual(self.rewrite("[d](../../docs)"), "[d](https://github.com/example/hfd/tree/v9.9.9/docs)")
+        self.assertEqual(self.rewrite("![s](../../docs/shot.PNG)"),
+                         "![s](https://github.com/example/hfd/raw/v9.9.9/docs/shot.PNG)")
+        self.assertEqual(self.rewrite("[top](../README.md)", rel="README.md"),
+                         "[top](https://github.com/example/hfd/blob/v9.9.9/README.md)")
+
+    def test_html_and_reference_definitions(self):
+        self.assertEqual(self.rewrite('<img src="../../docs/shot.PNG" width="170">'),
+                         '<img src="https://github.com/example/hfd/raw/v9.9.9/docs/shot.PNG" width="170">')
+        self.assertEqual(self.rewrite("<a href='../../docs/guide.md'>g</a>"),
+                         "<a href='https://github.com/example/hfd/blob/v9.9.9/docs/guide.md'>g</a>")
+        self.assertEqual(self.rewrite("[g]: ../../docs/guide.md"),
+                         "[g]: https://github.com/example/hfd/blob/v9.9.9/docs/guide.md")
+
+    def test_the_readme_moves_to_the_root_and_its_links_follow(self):
+        self.assertEqual(self.rewrite("[s](SKILL.md) and [a](references/a.md#part)", rel="README.md"),
+                         f"[s]({IN_PLUGIN}/SKILL.md) and [a]({IN_PLUGIN}/references/a.md#part)")
+        self.assertEqual(self.rewrite("[the folder](.)", rel="README.md"), f"[the folder]({IN_PLUGIN})")
+        self.assertEqual(self.rewrite("[the guide](../README.md)"), "[the guide](../../../README.md)")
+
+    def test_what_stays_as_written(self):
+        for text in ("[skill](../SKILL.md)", "[a](a.md#part)", "[b](./a.md)", "[site](https://example.com/x)",
+                     "[here](#part)", "`[g](../../docs/guide.md)`", "```\n[g](../../docs/guide.md)\n```",
+                     "[m](mailto:a@b.c)"):
+            self.assertEqual(self.rewrite(text), text)
+
+    def test_a_link_to_nothing_or_out_of_the_repository_is_refused(self):
+        with self.assertRaisesRegex(Error, "broken link"):
+            self.rewrite("[g](../../docs/missing.md)")
+        with self.assertRaisesRegex(Error, "leaves the repository"):
+            self.rewrite("[g](../../../elsewhere.md)")
+
+
+class Sandbox(unittest.TestCase):
+    """A small repository of the same shape, in a git of its own."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.repo = self.tmp / "repo"
+        self.env = mock.patch.dict(os.environ, GIT_ENV)
+        self.env.start()
+        common = {"name": "higgsfield-director", "version": "9.9.9", "description": "A test.", "license": "MIT",
+                  "repository": "https://github.com/example/hfd"}
+        self.write(CLAUDE, json.dumps({**common, "icon": "./docs/assets/icon.png", "skills": ["./higgsfield-director"]}))
+        self.write(CODEX, json.dumps({**common, "skills": "./higgsfield-director", "interface": {
+            "displayName": "Director", "shortDescription": "A test", "longDescription": "A longer test.",
+            "developerName": "Test", "category": "Creativity", "capabilities": [], "defaultPrompt": ["Plan it."],
+            "websiteURL": "https://example.com/", "brandColor": "#101217", "logo": "./docs/assets/icon.png",
+            "composerIcon": "./docs/assets/icon.png"}}))
+        self.write("LICENSE", "MIT\n")
+        self.write("README.md", "# Top\n")
+        (self.repo / "docs/assets").mkdir(parents=True)
+        (self.repo / "docs/assets/icon.png").write_bytes(png(512, 512))
+        self.write(f"{SKILL}/SKILL.md", "---\nname: higgsfield-director\ndescription: \"A test.\"\n---\n")
+        self.write(f"{SKILL}/README.md", "# The skill\n\nSee the [top](../README.md) and [the data](data/x.json).\n")
+        self.write(f"{SKILL}/data/x.json", "{}\n")
+        self.write(f"{SKILL}/scripts/run.sh", "#!/bin/sh\n")
+        os.chmod(self.repo / SKILL / "scripts/run.sh", 0o755)
+        self.git("init", "--quiet", "--initial-branch=main")
+        self.save("first")
+
+    def tearDown(self):
+        self.env.stop()
+        shutil.rmtree(self.tmp)
+
+    def write(self, rel, text):
+        f = self.repo / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text, encoding="utf-8")
+
+    def edit(self, rel, **fields):
+        data = json.loads((self.repo / rel).read_text())
+        for key, value in fields.items():
+            data.pop(key, None) if value is None else data.update({key: value})
+        (self.repo / rel).write_text(json.dumps(data))
+
+    def interface(self, **fields):
+        data = json.loads((self.repo / CODEX).read_text())
+        for key, value in fields.items():
+            data["interface"].pop(key, None) if value is None else data["interface"].update({key: value})
+        (self.repo / CODEX).write_text(json.dumps(data))
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.repo), *args], capture_output=True, text=True,
+                              check=True).stdout.strip()
+
+    def save(self, message):
+        self.git("add", "--all")
+        self.git("commit", "--quiet", "-m", message)
+
+
+class Build(Sandbox):
+    def test_the_tree(self):
+        _, files = build(self.repo, self.tmp / "out")
+        self.assertEqual(files, SANDBOX_TREE)
+        self.assertEqual((self.tmp / "out/README.md").read_text(encoding="utf-8"),
+                         "# The skill\n\nSee the [top](https://github.com/example/hfd/blob/v9.9.9/README.md) and "
+                         f"[the data]({IN_PLUGIN}/data/x.json).\n")
+        self.assertTrue(os.access(self.tmp / "out" / IN_PLUGIN / "scripts/run.sh", os.X_OK), "a script stays executable")
+        self.assertFalse(os.access(self.tmp / "out" / IN_PLUGIN / "data/x.json", os.X_OK))
+
+    def test_a_new_file_git_would_publish_goes_in_and_an_ignored_one_does_not(self):
+        self.write(f"{SKILL}/references/new.md", "# New\n")
+        self.write(".gitignore", "__pycache__/\n")
+        self.write(f"{SKILL}/scripts/__pycache__/run.pyc", "x")
+        _, files = build(self.repo, self.tmp / "out")
+        self.assertIn(f"{IN_PLUGIN}/references/new.md", files)
+        self.assertFalse(any("__pycache__" in f for f in files), files)
+
+    def test_a_folder_with_files_is_refused(self):
+        (self.tmp / "out").mkdir()
+        (self.tmp / "out/keep.txt").write_text("mine")
+        with self.assertRaisesRegex(Error, "not a new or empty folder"):
+            build(self.repo, self.tmp / "out")
+        self.assertEqual((self.tmp / "out/keep.txt").read_text(), "mine")
+
+    def test_a_manifest_inside_the_skill_is_refused(self):
+        # It would give Claude's directory the folder, and turn every linked install into higgsfield-director@skills-dir.
+        self.write(f"{SKILL}/.claude-plugin/plugin.json", "{}")
+        with self.assertRaisesRegex(Error, "linked install"):
+            build(self.repo, self.tmp / "out")
+        self.assertFalse((self.tmp / "out").exists())
+
+    def test_a_link_inside_the_skill_to_nothing_leaves_no_folder_half_written(self):
+        self.write(f"{SKILL}/README.md", "[gone](references/gone.md)\n")
+        (self.tmp / "out").mkdir()
+        with self.assertRaisesRegex(Error, f"broken link {IN_PLUGIN}/references/gone.md"):
+            build(self.repo, self.tmp / "out")
+        self.assertEqual(list((self.tmp / "out").iterdir()), [])
+
+    def test_a_skill_without_its_readme_is_refused(self):
+        (self.repo / SKILL / "README.md").unlink()
+        with self.assertRaisesRegex(Error, "README.md: missing"):
+            build(self.repo, self.tmp / "out")
+
+    def test_claude_s_manifest_must_say_where_the_icon_and_the_repository_are(self):
+        for field, value, said in (("icon", None, "no icon"), ("icon", "./docs/assets/none.png", "not a file"),
+                                   ("icon", "../outside.png", "not a file"), ("version", "", "no version"),
+                                   ("repository", "https://example.com/hfd", "not a GitHub address")):
+            self.edit(CLAUDE, **{field: value})
+            with self.assertRaisesRegex(Error, said):
+                build(self.repo, self.tmp / "out")
+            self.git("checkout", "--", CLAUDE)
+
+    def test_the_two_manifests_must_agree(self):
+        self.edit(CODEX, version="9.9.8")
+        with self.assertRaisesRegex(Error, "version is '9.9.9' in .claude-plugin/plugin.json and '9.9.8'"):
+            build(self.repo, self.tmp / "out")
+
+    def test_what_the_directory_of_chatgpt_and_codex_asked_of_the_listing(self):
+        for fields, said in (({"shortDescription": "x" * 31}, "shortDescription has 31 characters, 30 at most"),
+                             ({"displayName": "x" * 31}, "displayName has 31 characters"),
+                             ({"logo": None}, "interface.logo is missing"),
+                             ({"category": None}, "interface.category is missing"),
+                             ({"defaultPrompt": ["a", "b", "c", "d"]}, "defaultPrompt takes 3 prompts"),
+                             ({"defaultPrompt": ["x" * 129]}, "defaultPrompt takes 3 prompts"),
+                             ({"capabilities": None}, "capabilities is a list"),
+                             ({"websiteURL": "http://example.com/"}, "websiteURL is not an https address"),
+                             ({"brandColor": "black"}, "brandColor is not #RRGGBB")):
+            self.interface(**fields)
+            with self.assertRaisesRegex(Error, said):
+                build(self.repo, self.tmp / "out")
+            self.assertFalse((self.tmp / "out").exists(), "refused before a file is written")
+            self.git("checkout", "--", CODEX)
+
+    def test_a_picture_of_the_listing_is_a_square_of_a_size_the_directory_takes(self):
+        for width, height in ((512, 256), (32, 32), (5000, 5000)):
+            (self.repo / "docs/assets/icon.png").write_bytes(png(width, height))
+            with self.assertRaisesRegex(Error, f"{width} x {height} px is not a square"):
+                build(self.repo, self.tmp / "out")
+
+    def test_a_dark_logo_goes_in_beside_the_icon(self):
+        (self.repo / "docs/assets/dark.png").write_bytes(png(256, 256))
+        self.interface(logoDark="./docs/assets/dark.png")
+        _, files = build(self.repo, self.tmp / "out")
+        self.assertIn("assets/dark.png", files)
+        built = json.loads((self.tmp / "out/plugin.json").read_text())
+        self.assertEqual(built["extensions"]["com.openai"]["interface"]["logoDark"], "./assets/dark.png")
+
+    def test_a_symbolic_link_is_refused(self):
+        os.symlink("x.json", self.repo / SKILL / "data/link.json")
+        with self.assertRaisesRegex(Error, "symbolic link"):
+            build(self.repo, self.tmp / "out")
+
+    def test_the_zip(self):
+        zip_plugin(self.repo, self.tmp / "p.zip")
+        with zipfile.ZipFile(self.tmp / "p.zip") as z:
+            self.assertEqual(sorted(z.namelist()), [f for f in SANDBOX_TREE if not f.startswith(".claude-plugin/")])
+            self.assertEqual(json.loads(z.read("plugin.json"))["$schema"], SCHEMA)
+
+
+class Commit(Sandbox):
+    def tree(self, ref=BRANCH):
+        return sorted(self.git("ls-tree", "-r", "--name-only", ref).splitlines())
+
+    def test_the_first_commit_makes_the_branch(self):
+        head = self.git("rev-parse", "HEAD")
+        result = commit(self.repo)
+        self.assertEqual((result["changed"], result["version"], result["built_from"]), (True, "9.9.9", head))
+        self.assertEqual(result["commit"], self.git("rev-parse", BRANCH))
+        self.assertEqual(self.tree(), SANDBOX_TREE)
+        self.assertEqual(self.git("log", "-1", "--format=%B", BRANCH),
+                         f"higgsfield-director 9.9.9\n\nBuilt by tools/build_plugin.py from {head}.")
+        self.assertEqual(self.git("rev-list", "--count", BRANCH), "1")
+        self.assertIn("100755", self.git("ls-tree", BRANCH, f"{IN_PLUGIN}/scripts/run.sh"))
+        self.assertIn("blob/v9.9.9/README.md", self.git("show", f"{BRANCH}:README.md"))
+
+    def test_it_leaves_the_checkout_alone(self):
+        commit(self.repo)
+        self.assertEqual(self.git("rev-parse", "--abbrev-ref", "HEAD"), "main")
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.assertFalse((self.repo / "plugin.json").exists())
+
+    def test_nothing_new_makes_no_commit(self):
+        first = commit(self.repo)
+        again = commit(self.repo)
+        self.assertEqual((again["changed"], again["commit"]), (False, first["commit"]))
+        self.assertEqual(self.git("rev-list", "--count", BRANCH), "1")
+
+    def test_a_change_is_the_next_commit(self):
+        first = commit(self.repo)
+        self.write(f"{SKILL}/data/x.json", '{"a": 1}\n')
+        self.save("second")
+        second = commit(self.repo)
+        self.assertTrue(second["changed"])
+        self.assertEqual(self.git("rev-parse", f"{BRANCH}^"), first["commit"])
+        self.assertEqual(self.git("show", f"{BRANCH}:{IN_PLUGIN}/data/x.json"), '{"a": 1}')
+
+    def test_a_change_outside_the_plugin_makes_no_commit(self):
+        first = commit(self.repo)
+        self.write("README.md", "# Top, edited\n")
+        self.save("only the top")
+        self.assertEqual(commit(self.repo)["commit"], first["commit"])
+
+    def test_uncommitted_changes_are_refused(self):
+        for rel, text in ((f"{SKILL}/data/x.json", '{"a": 2}\n'), (CODEX, None), ("docs/assets/icon.png", None)):
+            if text is None:
+                with open(self.repo / rel, "ab") as f:
+                    f.write(b"\n")
+            else:
+                self.write(rel, text)
+            with self.assertRaisesRegex(Error, "commit or stash"):
+                commit(self.repo)
+            self.git("checkout", "--", rel)
+        self.assertEqual(self.git("branch", "--list", BRANCH), "")
+
+    def test_another_branch_name(self):
+        commit(self.repo, "plugin-preview")
+        self.assertEqual(self.tree("plugin-preview"), SANDBOX_TREE)
+        self.assertEqual(self.git("branch", "--list", BRANCH), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

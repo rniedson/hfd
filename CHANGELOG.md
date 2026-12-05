@@ -5,8 +5,43 @@ All notable changes to this project are listed here. The format follows
 
 ## Unreleased
 
+Nothing yet.
+
+## [6.1.0] — 2026-12-05
+
+The first version since 6.0.0. Local upscaling of an approved take, the blocking studio's stage, mannequins with
+posable procedural hands, characters that carry their Element or Soul, the one-command install, and the plugin:
+the manifests, the folder Claude's plugin directory takes, its icon and a privacy page.
+
 ### Added
 
+- **The plugin for the two plugin directories.** `tools/build_plugin.py` builds the plugin that Claude's plugin
+  directory and the directory ChatGPT and Codex share take: the skill alone, in `skills/higgsfield-director/`, with its
+  README at the plugin's root, a manifest for each directory, the icon and `LICENSE`. Claude's manifest is the root
+  one without `skills`. The other is `plugin.json`, the Agent Plugins manifest ChatGPT and Codex read, made from
+  `.codex-plugin/plugin.json` with its `interface` under `extensions["com.openai"]`. `--out DIR` writes the plugin to
+  read or validate; `--commit` makes it the next commit of the local branch `plugin`, which Claude's directory follows,
+  and pushes nothing; `--zip FILE` writes the ZIP the other directory takes (the same plugin without
+  `.claude-plugin/`; the same checkout gives the same bytes), and uploads nothing. A link follows a file of the skill
+  to its place in the plugin, one that leaves the skill's folder becomes the address of the same file on GitHub at the
+  version's tag, and the build stops on a link that would leave the plugin or point at nothing. It also stops when the
+  two manifests disagree on the name or the version, or when the listing breaks what the directory of ChatGPT and
+  Codex asked of a manifest on 2026-12-05 (a dated record; that directory has no validation command). Built from this
+  version, the plugin passes `claude plugin validate --profile directory --strict` (Claude Code 2.1.336) with nothing
+  to report, and its ZIP installs in Codex 0.172.0 from a local marketplace. A manifest inside `higgsfield-director/`
+  would have needed no build, but it makes every linked install load as `higgsfield-director@skills-dir` instead of a
+  skill, so the build refuses one there. 36 tests (`tools/tests/test_build_plugin.py`); how it works is in
+  `tools/README.md`, and when it runs in *Cut a release* of `CONTRIBUTING.md`.
+- **The plugin's listing.** `.claude-plugin/plugin.json` names the label people see (`displayName`), the icon, and the
+  documentation, support and privacy addresses. In `.codex-plugin/plugin.json` the `interface` gains the logo and the
+  composer icon, the brand colour and the support and privacy addresses, and its `shortDescription` is now
+  "AI video director (unofficial)", inside the 30 characters that directory takes. The icon is
+  `docs/assets/icon.png`, a 1024 px square rendered from `icon.svg`: the mark of the emblem alone, without the name.
+- **`PRIVACY.md`:** what the skill does with data. The project receives nothing (no telemetry, no server of its own);
+  requests go to the agent's provider and, on the operator's account, to Higgsfield; the page says what
+  `connector.py` connects to, sends and stores, and what the skill writes on the computer. Both READMEs link it.
+- **`higgsfield-director/README.md` says what the skill runs, sends and fetches**, script by script, and gives the
+  one-line plugin install, the support channels and the licenses. It is the README the plugin directory reads.
 - Local upscaling, the last task (#65, closing #58):
   - **`scripts/upscale_bench.py`:** a reproducible benchmark of `hfd.py upscale` on clips drawn by ffmpeg. Each clip
     is made at the delivery size as the truth, then shrunk and compressed like a generated take. The script reports
@@ -164,9 +199,48 @@ All notable changes to this project are listed here. The format follows
   uses), and that a bound that is not a whole number of 1 or more is refused. The cache test before
   it read sizes only, so a cache that let the oldest entry go first passed it; this one fails on such a cache.
   `hands/rig.js` makes such a cache with `boundedCache(max)`, which `lruCache(name, max)` now registers.
+- `blocking-studio/human-generator/`: a procedural generator of ultra low-poly, articulated mannequins of any age,
+  from a newborn to an adult of 100, built from the maintainer's Human DNA v1.0 contract (schema, 52 cases, an adult
+  grid of 200 and 14 invalid DNAs, now its test fixtures). One topology at level of detail 1 (412 triangles: 392 for
+  the body and 20 for placeholder hands, against a proposed 400) on the mannequins' 23 bones. Age is an axis of its
+  own: growing is not scaling (WHO stature medians, a curve per segment and per region), children have a neutral
+  figure, adult channels never reach a minor (no bust under 18, figure and fat channels held to part of their range,
+  each limit measured on the mesh in the tests), and age is not frailty. The DNA is untrusted input: what is checked
+  is what is built, nothing is repaired, and whatever the generator could not use as given comes back in
+  `corrections`. Plain JavaScript with no dependency, an editor in one page, and 41 tests in Node (`node --test`).
+- `blocking-studio/assets/characters/mannequin-female/`: a female mannequin on the same 23 bones, with the same names,
+  as the male one, so a pose or clip made for one fits the other. It is 1.68 m tall and has 6,283 triangles, made from
+  four views of the author's turnaround sheet sent to Meshy for 25 credits. `convert_meshy_mannequin.py` now reads
+  each character's cut heights from its `cuts.json` (`--cuts`), takes seams that rise toward the back, and can keep
+  the side of the chest off the upper arm (`arm_radius`). The new `measure_meshy_model.py` prints what a `cuts.json`
+  needs. Both mannequins rebuild byte for byte from their sources.
+- `blocking-studio/`: the engine for animated 3D storyboards in Three.js, to plan a video before generating it on
+  Higgsfield, so no credits go to a shot that was not thought through. It belongs to the first step of the pipeline,
+  pre-production and storyboard. It starts with an articulated male mannequin
+  built from four design sheets: a GLB with 23 bones, rigid pieces bound one to a bone, ball joints and 5,630
+  triangles, made from a Meshy model with a Blender script that rebuilds it, a second script that renders it piece by
+  piece, and a one-page Three.js viewer to pose it. The engine that animates the storyboard comes next.
+  `tools/public_boundary.py` accepts the folder and allows still images only in each character's `sheets/` and in
+  `blocking-studio/docs/`. The skill still renders no 3D: `SKILL.md` sends a 3D storyboard there, and its frames come
+  back as camera or position references.
+- `price-history/README.md`, "Before the first record": the prices Higgsfield's blog published on 2026-08-03,
+  2026-10-24 and 2026-10-30, next to the same requests quoted through the connector on 2026-11-27. They stay out of
+  the chart (10-second website prices, not the weekly 5-second table). Only Kling 4.0 differs, 2.5 credits lower.
+- `price-history/`: the connector's quotes, one record a week, so a chart shows how prices move. Each record is the
+  day's table from `connector.py prices`, added with `tools/aggregate_prices.py --add`, which refuses a second record
+  in the same week and redraws the folder's page: a price index (100 = the first week) and a table of every row by
+  week. `check_repo.py` fails when the page is out of date. The record is history: the skill never reads it, and a
+  test keeps it that way. The first record is 2026-11-27 (29 video quotes).
+
+- Lessons from batch 4 of Higgsfield's channel (`lessons-learned/2026-11-higgsfield-channel-4.md`): four videos in
+  which an AI agent drives the connector. In three of them, the agent asks before spending, but the question carries
+  no price; the cheap check is offered but is not the default; and the agent adds camera, light and style the request
+  did not have. Three lessons go to the test list.
 
 ### Fixed
 
+- `hfd.py`'s header and both READMEs said only `hfd.py upscale` runs other programs; `compare` runs FFmpeg too, since
+  it draws its sheets from the videos.
 - Blocking studio, browser tests (#223): `stage/browser.mjs` gave Chrome 10 s to open its debugging port, and a busy
   CI runner went past that now and then (four runs on 2026-11-29, each passing on the next run). It now waits up to
   30 s (`CHROME_START_MS`), prints a start slower than 2 s so the margin is measured, and fails at once, naming the
@@ -423,49 +497,6 @@ All notable changes to this project are listed here. The format follows
   `R="$PWD/hfd/higgsfield-director"`.
 - Blocking studio, hands (#77, the maintainer's decision): the same limits say the check does not report a digit's
   base vertex left outside the palm, which no hand of 468 measured has.
-
-### Added
-
-- `blocking-studio/human-generator/`: a procedural generator of ultra low-poly, articulated mannequins of any age,
-  from a newborn to an adult of 100, built from the maintainer's Human DNA v1.0 contract (schema, 52 cases, an adult
-  grid of 200 and 14 invalid DNAs, now its test fixtures). One topology at level of detail 1 (412 triangles: 392 for
-  the body and 20 for placeholder hands, against a proposed 400) on the mannequins' 23 bones. Age is an axis of its
-  own: growing is not scaling (WHO stature medians, a curve per segment and per region), children have a neutral
-  figure, adult channels never reach a minor (no bust under 18, figure and fat channels held to part of their range,
-  each limit measured on the mesh in the tests), and age is not frailty. The DNA is untrusted input: what is checked
-  is what is built, nothing is repaired, and whatever the generator could not use as given comes back in
-  `corrections`. Plain JavaScript with no dependency, an editor in one page, and 41 tests in Node (`node --test`).
-- `blocking-studio/assets/characters/mannequin-female/`: a female mannequin on the same 23 bones, with the same names,
-  as the male one, so a pose or clip made for one fits the other. It is 1.68 m tall and has 6,283 triangles, made from
-  four views of the author's turnaround sheet sent to Meshy for 25 credits. `convert_meshy_mannequin.py` now reads
-  each character's cut heights from its `cuts.json` (`--cuts`), takes seams that rise toward the back, and can keep
-  the side of the chest off the upper arm (`arm_radius`). The new `measure_meshy_model.py` prints what a `cuts.json`
-  needs. Both mannequins rebuild byte for byte from their sources.
-- `blocking-studio/`: the engine for animated 3D storyboards in Three.js, to plan a video before generating it on
-  Higgsfield, so no credits go to a shot that was not thought through. It belongs to the first step of the pipeline,
-  pre-production and storyboard. It starts with an articulated male mannequin
-  built from four design sheets: a GLB with 23 bones, rigid pieces bound one to a bone, ball joints and 5,630
-  triangles, made from a Meshy model with a Blender script that rebuilds it, a second script that renders it piece by
-  piece, and a one-page Three.js viewer to pose it. The engine that animates the storyboard comes next.
-  `tools/public_boundary.py` accepts the folder and allows still images only in each character's `sheets/` and in
-  `blocking-studio/docs/`. The skill still renders no 3D: `SKILL.md` sends a 3D storyboard there, and its frames come
-  back as camera or position references.
-- `price-history/README.md`, "Before the first record": the prices Higgsfield's blog published on 2026-08-03,
-  2026-10-24 and 2026-10-30, next to the same requests quoted through the connector on 2026-11-27. They stay out of
-  the chart (10-second website prices, not the weekly 5-second table). Only Kling 4.0 differs, 2.5 credits lower.
-- `price-history/`: the connector's quotes, one record a week, so a chart shows how prices move. Each record is the
-  day's table from `connector.py prices`, added with `tools/aggregate_prices.py --add`, which refuses a second record
-  in the same week and redraws the folder's page: a price index (100 = the first week) and a table of every row by
-  week. `check_repo.py` fails when the page is out of date. The record is history: the skill never reads it, and a
-  test keeps it that way. The first record is 2026-11-27 (29 video quotes).
-
-- Lessons from batch 4 of Higgsfield's channel (`lessons-learned/2026-11-higgsfield-channel-4.md`): four videos in
-  which an AI agent drives the connector. In three of them, the agent asks before spending, but the question carries
-  no price; the cheap check is offered but is not the default; and the agent adds camera, light and style the request
-  did not have. Three lessons go to the test list.
-
-### Changed
-
 - `references/connector.md`: checking the balance is not quoting; the question that asks for the "ok" states the
   quoted credits.
 - `references/quality.md`: for a batch of many similar generations, a few of them come first; the first speaking clip
@@ -784,6 +815,7 @@ Generated in ChatGPT and kept out of this repository.
 | v4.0 | master modules and illustrated manual |
 | v4.1 RC1 – RC4 | packaging, hardening, public/private split, AAA illustrated README |
 
+[6.1.0]: https://github.com/rniedson/hfd/compare/v6.0.0...v6.1.0
 [6.0.0]: https://github.com/rniedson/hfd/compare/v5.1.0...v6.0.0
 [5.1.0]: https://github.com/rniedson/hfd/compare/v5.0.0...v5.1.0
 [5.0.0]: https://github.com/rniedson/hfd/tree/v5.0.0
