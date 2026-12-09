@@ -13,7 +13,8 @@ ROOT_FILES = {
     ".gitignore", "AGENTS.md", "CHANGELOG.md", "CLAUDE.md", "CONTRIBUTING.md", "LICENSE", "PRIVACY.md", "TERMS.md",
     "README.md", "README.pt-BR.md", "SECURITY.md", "THIRD_PARTY_NOTICES.md", "install.sh",
 }
-TOP_LEVEL = {".claude-plugin", ".codex-plugin", ".github", "agents", "blocking-studio", "commands", "calibration", "docs", "examples",
+TOP_LEVEL = {".claude-plugin", ".codex-plugin", ".github", "agents", "blocking-studio", "commands", "calibration",
+             "directory-edition", "docs", "examples",
              "higgsfield-director", "lessons-learned", "price-history", "remote-mcp", "tools", "website"}
 SKILL_AREAS = {"agents", "data", "references", "scripts", "templates", "tests"}
 PERSONAL_AREAS = {

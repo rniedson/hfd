@@ -12,9 +12,9 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-from build_plugin import (ASSETS, BRANCH, CLAUDE, CODEX, LISTING, MCP_FILE, MCP_SCHEMA, PORTABLE,  # noqa: E402
-                          PORTABLE_KEYS, SCHEMA, SKILL, Error, build, commit, component_files, left_out,
-                          listing_problems, rewrite_links, zip_plugin)
+from build_plugin import (ASSETS, BRANCH, CLAUDE, CODEX, EDITION, EDITION_LISTING, LISTING, MCP_FILE,  # noqa: E402
+                          MCP_SCHEMA, NOT_IN_LISTING, PORTABLE, PORTABLE_KEYS, SCHEMA, SKILL, Error, build, commit,
+                          component_files, left_out, listing_problems, rewrite_links, zip_plugin)
 from public_boundary import published_files  # noqa: E402
 
 BASE = ("https://github.com/example/hfd", "v9.9.9")
@@ -36,9 +36,13 @@ CLAUDE_ICON = ".claude-plugin/icon.png"
 SANDBOX_IN = f"skills/{SANDBOX_NAME}"
 SANDBOX_TREE = sorted([CLAUDE_ICON, ".claude-plugin/plugin.json", "LICENSE", "README.md", "assets/icon.png", "plugin.json",
                        f"{SANDBOX_IN}/SKILL.md", f"{SANDBOX_IN}/data/x.json", f"{SANDBOX_IN}/scripts/run.sh", MCP_FILE])
-# Claude's: the skill's text, its manifest and icon, the license; no scripts, no Agent Plugins manifest, no assets/.
-SANDBOX_CLAUDE = sorted([CLAUDE_ICON, ".claude-plugin/plugin.json", "LICENSE", "README.md", f"{IN_PLUGIN}/SKILL.md",
-                         f"{IN_PLUGIN}/data/x.json"])
+# Claude's: the pre-production edition, its manifest and icon, the license; not the skill, no scripts, no components.
+EDITION_NAME = json.loads((ROOT / EDITION_LISTING).read_text(encoding="utf-8"))["name"]
+SANDBOX_EDITION = "shot-planner"
+SANDBOX_EDITION_LISTING = {"name": SANDBOX_EDITION, "displayName": "Shot Planner", "description": "Plans shots.",
+                           "keywords": ["planning"], "homepage": "https://example.com/edition"}
+SANDBOX_CLAUDE = sorted([CLAUDE_ICON, ".claude-plugin/plugin.json", "LICENSE", "README.md",
+                         f"skills/{SANDBOX_EDITION}/SKILL.md"])
 
 
 def files_of(folder):
@@ -143,22 +147,27 @@ class Repository(unittest.TestCase):
         readme = (self.out / "README.md").read_text(encoding="utf-8")
         self.assertIn(f"{self.manifest['repository']}/blob/v{self.manifest['version']}/{SKILL}/tests/README.md", readme)
 
-    def test_claude_s_plugin_is_the_text_its_manifest_its_icon_and_the_license(self):
-        _, files = build(ROOT, self.tmp / "claude")
-        openai_as_claude = {f.replace(OPENAI_IN + "/", IN_PLUGIN + "/", 1) for f in self.files}
-        self.assertEqual(set(files), {f for f in openai_as_claude if not f.startswith(f"{IN_PLUGIN}/scripts/")
-                                      and f not in (PORTABLE, f"{ASSETS}/icon.png", MCP_FILE)})
-        self.assertTrue(any(f.startswith("commands/") for f in files) and any(f.startswith("agents/") for f in files))
-        self.assertTrue(any(f.startswith(f"{OPENAI_IN}/scripts/") for f in self.files), "the ZIP keeps the scripts")
-        for f in files:
-            self.assertFalse(f.endswith((".py", ".sh")), f)
-        readme = (self.tmp / "claude/README.md").read_text(encoding="utf-8")
-        self.assertNotIn(f"{SKILL}/scripts/", readme, "a link to what Claude's plugin leaves out becomes its text")
-        self.assertIn("`scripts/connector.py`", readme)
+    def test_claude_s_plugin_is_the_pre_production_edition(self):
+        manifest, files = build(ROOT, self.tmp / "claude")
+        here = f"skills/{EDITION_NAME}"
+        self.assertEqual(set(files), {CLAUDE, CLAUDE_ICON, "LICENSE", "README.md", f"{here}/SKILL.md"})
+        listing = json.loads((ROOT / EDITION_LISTING).read_text(encoding="utf-8"))
         built = json.loads((self.tmp / "claude" / CLAUDE).read_text(encoding="utf-8"))
-        for key in ("documentationUrl", "supportUrl", "privacyPolicyUrl", "icon", "mcpServers"):
+        self.assertEqual(built, manifest)
+        for key, value in listing.items():
+            self.assertEqual(built[key], value, key)
+        self.assertEqual(built["version"], self.root_claude["version"])
+        for key in ("documentationUrl", "supportUrl", "privacyPolicyUrl", "icon", "mcpServers", "skills"):
             self.assertNotIn(key, built, "a listing field the directory warns about; the form asks for it")
-        self.assertIn("No\n`scripts/` beside this file", (self.tmp / "claude" / IN_PLUGIN / "SKILL.md").read_text())
+        self.assertEqual((self.tmp / "claude" / CLAUDE_ICON).read_bytes(), (ROOT / self.root_claude["icon"]).read_bytes())
+        self.assertEqual((self.tmp / "claude/README.md").read_text(encoding="utf-8"),
+                         (ROOT / EDITION / "README.md").read_text(encoding="utf-8"))
+        for f in files:
+            self.assertFalse(f.endswith((".py", ".sh", ".json")) and f != CLAUDE, f)
+        text = " ".join((self.tmp / "claude" / f).read_text(encoding="utf-8").lower()
+                        for f in files if f.endswith((".md", ".json")))
+        for word in NOT_IN_LISTING:
+            self.assertNotRegex(text, r"(?<![a-z])" + word + r"(?![a-z])")
 
     def test_the_zip_names_the_remote_mcp_server_only(self):
         mcp = json.loads((self.out / MCP_FILE).read_text(encoding="utf-8"))
@@ -283,6 +292,9 @@ class Sandbox(unittest.TestCase):
         self.write(f"{SKILL}/data/x.json", "{}\n")
         self.write(f"{SKILL}/scripts/run.sh", "#!/bin/sh\n")
         os.chmod(self.repo / SKILL / "scripts/run.sh", 0o755)
+        self.write(EDITION_LISTING, json.dumps(SANDBOX_EDITION_LISTING))
+        self.write(f"{EDITION}/SKILL.md", f"---\nname: {SANDBOX_EDITION}\ndescription: \"Plans shots.\"\n---\n")
+        self.write(f"{EDITION}/README.md", "# Shot Planner\n")
         self.git("init", "--quiet", "--initial-branch=main")
         self.save("first")
 
@@ -320,14 +332,15 @@ class Build(Sandbox):
     def test_the_tree(self):
         _, files = build(self.repo, self.tmp / "out", "openai")
         self.assertEqual(files, SANDBOX_TREE)
-        _, files = build(self.repo, self.tmp / "claude")
+        manifest, files = build(self.repo, self.tmp / "claude")
         self.assertEqual(files, SANDBOX_CLAUDE)
+        self.assertEqual((manifest["name"], manifest["displayName"]), (SANDBOX_EDITION, "Shot Planner"))
         self.assertEqual((self.tmp / "out/README.md").read_text(encoding="utf-8"),
                          "# The skill\n\nSee the [top](https://github.com/example/hfd/blob/v9.9.9/README.md) and "
                          f"[the data]({SANDBOX_IN}/data/x.json).\n")
         self.assertTrue(os.access(self.tmp / "out" / SANDBOX_IN / "scripts/run.sh", os.X_OK), "a script stays executable")
         self.assertFalse(os.access(self.tmp / "out" / SANDBOX_IN / "data/x.json", os.X_OK))
-        self.assertIn(f"[the data]({IN_PLUGIN}/data/x.json)", (self.tmp / "claude/README.md").read_text())
+        self.assertEqual((self.tmp / "claude/README.md").read_text(), "# Shot Planner\n")
 
     def test_a_name_or_description_naming_a_platform_stops_the_build_for_chatgpt_and_codex(self):
         self.write(LISTING, json.dumps({"name": SANDBOX_NAME, "skill": {
@@ -337,7 +350,7 @@ class Build(Sandbox):
         with self.assertRaisesRegex(Error, "names another platform: SKILL.md name and description: 'higgsfield'"):
             build(self.repo, self.tmp / "out", "openai")
         self.assertFalse((self.tmp / "out").exists())
-        build(self.repo, self.tmp / "claude")  # Claude's plugin keeps the skill's own text
+        build(self.repo, self.tmp / "claude")  # Claude's plugin is the edition, which does not read that listing
 
     def test_the_review_cases_are_five_and_three_complete_and_neutral(self):
         def review(change):
@@ -364,8 +377,8 @@ class Build(Sandbox):
         self.write(f"{SKILL}/references/new.md", "# New\n")
         self.write(".gitignore", "__pycache__/\n")
         self.write(f"{SKILL}/scripts/__pycache__/run.pyc", "x")
-        _, files = build(self.repo, self.tmp / "out")
-        self.assertIn(f"{IN_PLUGIN}/references/new.md", files)
+        _, files = build(self.repo, self.tmp / "out", "openai")
+        self.assertIn(f"{SANDBOX_IN}/references/new.md", files)
         self.assertFalse(any("__pycache__" in f for f in files), files)
 
     def test_a_folder_with_files_is_refused(self):
@@ -379,20 +392,20 @@ class Build(Sandbox):
         # It would give Claude's directory the folder, and turn every linked install into higgsfield-director@skills-dir.
         self.write(f"{SKILL}/.claude-plugin/plugin.json", "{}")
         with self.assertRaisesRegex(Error, "linked install"):
-            build(self.repo, self.tmp / "out")
+            build(self.repo, self.tmp / "out", "openai")
         self.assertFalse((self.tmp / "out").exists())
 
     def test_a_link_inside_the_skill_to_nothing_leaves_no_folder_half_written(self):
         self.write(f"{SKILL}/README.md", "[gone](references/gone.md)\n")
         (self.tmp / "out").mkdir()
-        with self.assertRaisesRegex(Error, f"broken link {IN_PLUGIN}/references/gone.md"):
-            build(self.repo, self.tmp / "out")
+        with self.assertRaisesRegex(Error, f"broken link {SANDBOX_IN}/references/gone.md"):
+            build(self.repo, self.tmp / "out", "openai")
         self.assertEqual(list((self.tmp / "out").iterdir()), [])
 
     def test_a_skill_without_its_readme_is_refused(self):
         (self.repo / SKILL / "README.md").unlink()
         with self.assertRaisesRegex(Error, "README.md: missing"):
-            build(self.repo, self.tmp / "out")
+            build(self.repo, self.tmp / "out", "openai")
 
     def test_claude_s_manifest_must_say_where_the_icon_and_the_repository_are(self):
         for field, value, said in (("icon", None, "no icon"), ("icon", "./docs/assets/none.png", "not a file"),
@@ -441,7 +454,27 @@ class Build(Sandbox):
     def test_a_symbolic_link_is_refused(self):
         os.symlink("x.json", self.repo / SKILL / "data/link.json")
         with self.assertRaisesRegex(Error, "symbolic link"):
-            build(self.repo, self.tmp / "out")
+            build(self.repo, self.tmp / "out", "openai")
+
+    def test_the_edition_is_text_named_by_its_listing_and_names_no_platform(self):
+        def refused(said):
+            with self.assertRaisesRegex(Error, said):
+                build(self.repo, self.tmp / "claude")
+            self.assertFalse((self.tmp / "claude").exists() and any((self.tmp / "claude").iterdir()))
+
+        self.write(f"{EDITION}/references/plan.md", "Writes prompts for Higgsfield.\n")
+        refused("names another platform: directory-edition/references/plan.md: 'higgsfield'")
+        (self.repo / EDITION / "references/plan.md").unlink()
+        self.write(f"{EDITION}/run.sh", "#!/bin/sh\n")
+        refused("text only")
+        (self.repo / EDITION / "run.sh").unlink()
+        self.write(EDITION_LISTING, json.dumps({**SANDBOX_EDITION_LISTING, "name": "other-name"}))
+        refused("its name is not 'other-name'")
+        self.write(EDITION_LISTING, json.dumps({**SANDBOX_EDITION_LISTING, "extra": 1}))
+        refused("takes exactly")
+        self.write(EDITION_LISTING, json.dumps(SANDBOX_EDITION_LISTING))
+        (self.repo / EDITION / "README.md").unlink()
+        refused("README.md: missing")
 
     def test_the_zip(self):
         zip_plugin(self.repo, self.tmp / "p.zip")
@@ -461,9 +494,9 @@ class Commit(Sandbox):
         self.assertEqual(result["commit"], self.git("rev-parse", BRANCH))
         self.assertEqual(self.tree(), SANDBOX_CLAUDE)
         self.assertEqual(self.git("log", "-1", "--format=%B", BRANCH),
-                         f"higgsfield-director 9.9.9\n\nBuilt by tools/build_plugin.py from {head}.")
+                         f"{SANDBOX_EDITION} 9.9.9\n\nBuilt by tools/build_plugin.py from {head}.")
         self.assertEqual(self.git("rev-list", "--count", BRANCH), "1")
-        self.assertIn("blob/v9.9.9/README.md", self.git("show", f"{BRANCH}:README.md"))
+        self.assertEqual(self.git("show", f"{BRANCH}:README.md"), "# Shot Planner")
 
     def test_it_leaves_the_checkout_alone(self):
         commit(self.repo)
@@ -479,12 +512,12 @@ class Commit(Sandbox):
 
     def test_a_change_is_the_next_commit(self):
         first = commit(self.repo)
-        self.write(f"{SKILL}/data/x.json", '{"a": 1}\n')
+        self.write(f"{EDITION}/SKILL.md", f"---\nname: {SANDBOX_EDITION}\ndescription: \"Plans.\"\n---\nBody.\n")
         self.save("second")
         second = commit(self.repo)
         self.assertTrue(second["changed"])
         self.assertEqual(self.git("rev-parse", f"{BRANCH}^"), first["commit"])
-        self.assertEqual(self.git("show", f"{BRANCH}:{IN_PLUGIN}/data/x.json"), '{"a": 1}')
+        self.assertIn("Body.", self.git("show", f"{BRANCH}:skills/{SANDBOX_EDITION}/SKILL.md"))
 
     def test_a_change_outside_the_plugin_makes_no_commit(self):
         first = commit(self.repo)

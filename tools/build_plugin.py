@@ -12,15 +12,24 @@ publishes:
     python3 tools/build_plugin.py --commit      # commit it to the local branch `plugin`, which Claude's directory follows
     python3 tools/build_plugin.py --zip FILE    # the ZIP the directory of ChatGPT and Codex takes
 
-What goes in (`--for claude`, the default, and the branch; `--for openai` and the ZIP):
-  - `skills/higgsfield-director/`: every published file of `higgsfield-director/` but its README, its tests and the
-    blind-test runner (LEFT_OUT); for Claude, without `scripts/` either (FOR);
+What goes in for Claude's directory (`--for claude`, the default, and the branch): the pre-production edition of
+`directory-edition/` (EDITION), not the skill. Claude's directory refused 6.5.1 on 2026-12-05 by its policy on
+plugins whose main purpose is generating media or drafting generation jobs, so its plugin plans, budgets and hands
+off, and stops before any prompt or generation:
+  - `skills/<the edition's name>/`: every published Markdown file of `directory-edition/` but its README;
+  - `README.md`: the edition's README, at the plugin's root;
+  - `.claude-plugin/plugin.json` and `.claude-plugin/icon.png`: the root manifest without `skills` and the listing
+    fields, with the name, display name, description and keywords of `directory-edition/listing.json`, and its icon;
+  - `LICENSE`.
+
+What goes in for ChatGPT and Codex (`--for openai` and the ZIP):
+  - `skills/<the neutral name>/`: every published file of `higgsfield-director/` but its README, its tests and the
+    blind-test runner (LEFT_OUT);
   - `README.md`: that README, at the plugin's root;
-  - `.claude-plugin/plugin.json` and `.claude-plugin/icon.png`: the root manifest without `skills`, and its icon, for
-    Claude;
-  - for ChatGPT and Codex only, `plugin.json`: the Agent Plugins manifest ChatGPT and Codex read, made from `.codex-plugin/plugin.json`, with its
+  - `.claude-plugin/plugin.json` and `.claude-plugin/icon.png`: the root manifest without `skills`, and its icon;
+  - `plugin.json`: the Agent Plugins manifest ChatGPT and Codex read, made from `.codex-plugin/plugin.json`, with its
     `interface` under `extensions["com.openai"]`;
-  - for ChatGPT and Codex only, `assets/`: the pictures its manifest names;
+  - `assets/`: the pictures its manifest names;
   - `LICENSE`.
 The ZIP is the plugin for ChatGPT and Codex without `.claude-plugin/`. A link in the skill's Markdown that leaves the skill's folder
 becomes the address of the same file on GitHub, at the version's tag (`v<version>`), so build from the tagged checkout.
@@ -61,6 +70,13 @@ LEFT_OUT = ("scripts/calibrate_claude_code.sh", "tests/")
 # it blocked scripts/connector.py on 2026-12-05. So its plugin (FOR["claude"]) is the skill's text only, which
 # works without hfd.py (SKILL.md says how), and the ZIP for ChatGPT and Codex keeps the scripts.
 FOR = {"claude": LEFT_OUT + ("scripts/",), "openai": LEFT_OUT}
+# Claude's directory refused 6.5.1 on 2026-12-05 by its policy, with two findings: "AI media generation is the main
+# purpose" and "Drafts generation jobs your service renders" (a dated record of that check, which is the authority).
+# Its plugin is therefore an edition of its own, written in this folder: pre-production and budget only, text only,
+# named by its listing. The build stops if a text of the edition names a platform the listing words flag.
+EDITION = "directory-edition"
+EDITION_LISTING = f"{EDITION}/listing.json"
+EDITION_KEYS = ("name", "displayName", "description", "keywords", "homepage")
 
 CODE = re.compile(r"(```.*?```|`[^`\n]*`)", re.S)
 # Where a link's target is written, as tools/check_repo.py reads them: an inline link or image, a reference
@@ -225,6 +241,40 @@ def openai_listing(root):
     return data
 
 
+def edition(root):
+    """The listing of Claude's edition and its files, as paths inside `directory-edition/`."""
+    data = _read(root, EDITION_LISTING)
+    if set(data) != set(EDITION_KEYS):
+        raise Error(f"{EDITION_LISTING}: takes exactly {', '.join(EDITION_KEYS)}")
+    if not isinstance(data["name"], str) or not 1 <= len(data["name"]) <= 64 or not NAME.match(data["name"]):
+        raise Error(f"{EDITION_LISTING}: name is not lowercase letters, digits, dots and single hyphens (64 at most)")
+    for key in ("displayName", "description"):
+        if not isinstance(data[key], str) or not data[key].strip():
+            raise Error(f"{EDITION_LISTING}: no {key}")
+    if not isinstance(data["homepage"], str) or not data["homepage"].startswith("https://"):
+        raise Error(f"{EDITION_LISTING}: homepage is not an https address")
+    keywords = data["keywords"]
+    if not isinstance(keywords, list) or not keywords or len(keywords) > KEYWORDS or any(
+            not isinstance(k, str) or not k for k in keywords):
+        raise Error(f"{EDITION_LISTING}: keywords is a list of 1 to {KEYWORDS} words")
+    prefix = EDITION + "/"
+    files = sorted(p[len(prefix):] for p in published_files(root)
+                   if p.startswith(prefix) and p != EDITION_LISTING)
+    for rel in files:
+        if (Path(root) / EDITION / rel).is_symlink():
+            raise Error(f"{prefix}{rel}: a symbolic link cannot go into the plugin; commit the file itself")
+        if not rel.endswith(".md"):
+            raise Error(f"{prefix}{rel}: Claude's edition is text only (Markdown); the directory takes no script or "
+                        "program from an organization that is not Verified")
+    for needed in ("SKILL.md", README):
+        if needed not in files:
+            raise Error(f"{prefix}{needed}: missing")
+    head = (Path(root) / EDITION / "SKILL.md").read_text(encoding="utf-8").partition("\n---\n")[0]
+    if f"\nname: {data['name']}\n" not in head + "\n":
+        raise Error(f"{prefix}SKILL.md: its name is not {data['name']!r}, the name of {EDITION_LISTING}")
+    return data, files
+
+
 def frontmatter_set(text, key, value):
     """The Markdown text with `key:` of its YAML frontmatter set to `value`, a JSON-quoted string."""
     head, sep, body = text.partition("\n---\n")
@@ -386,12 +436,41 @@ def sources(root):
     _, a = claude_manifest(root)
     _, b = portable_manifest(root)
     pictures = sorted({f.relative_to(Path(root).resolve()).as_posix() for f in list(a.values()) + list(b.values())})
-    return [SKILL, CLAUDE, CODEX, LISTING, LICENSE, *COMPONENTS] + pictures
+    return [SKILL, EDITION, CLAUDE, CODEX, LISTING, LICENSE, *COMPONENTS] + pictures
+
+
+def build_edition(root, out, claude, icon, claude_icon):
+    """Write Claude's edition to `out`: its texts, Claude's manifest with the edition's listing, the icon, the license.
+    `claude` is the root manifest without the listing fields, `icon` its picture and `claude_icon` the icon's place."""
+    listing, files = edition(root)
+    texts = {rel: (root / EDITION / rel).read_text(encoding="utf-8") for rel in files}
+    problems = listing_problems({**{f"{EDITION}/{rel}": text for rel, text in texts.items()},
+                                 EDITION_LISTING: json.dumps(listing)})
+    if problems:
+        raise Error("a text of Claude's edition names another platform: " + "; ".join(problems))
+    manifest = {**claude, **{k: listing[k] for k in EDITION_KEYS}}
+    folder = listing["name"]
+    out.mkdir(parents=True, exist_ok=True)
+    for rel, text in texts.items():
+        dst = out / place(rel, folder)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(text.encode("utf-8"))
+    (out / CLAUDE).parent.mkdir(parents=True, exist_ok=True)
+    (out / CLAUDE).write_bytes((json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
+    shutil.copyfile(icon, out / claude_icon)
+    shutil.copyfile(root / LICENSE, out / LICENSE)
+    problems = link_problems(out)
+    if problems:
+        for child in out.iterdir():  # the folder was new or empty: what is in it is this build's
+            shutil.rmtree(child) if child.is_dir() else child.unlink()
+        raise Error("the plugin's links: " + "; ".join(problems))
+    return manifest, sorted([place(rel, folder) for rel in files] + [CLAUDE, claude_icon, LICENSE])
 
 
 def build(root, out, target="claude"):
     """Write the plugin for `target` to `out`, a new or empty folder. Returns Claude's manifest and the paths written.
-    claude: the skill's text, Claude's manifest and its icon, the license (the branch Claude's directory follows).
+    claude: the pre-production edition, Claude's manifest with its listing, the icon, the license (the branch Claude's
+    directory follows).
     openai: the skill with its scripts, both manifests, the pictures, the license (the ZIP, less .claude-plugin/)."""
     if target not in FOR:
         raise Error(f"target {target!r}: claude or openai")
@@ -407,12 +486,12 @@ def build(root, out, target="claude"):
     problems = manifest_problems(claude, portable, {**pictures, "Claude's " + icon.name: icon})
     if problems:
         raise Error("the manifests: " + "; ".join(problems))
-    folder, listing = SKILL, None
-    if target == "openai":
-        listing = openai_listing(root)
-        folder = portable["name"] = listing["name"]
     if not (root / LICENSE).is_file():
         raise Error(f"{LICENSE}: missing")
+    if target == "claude":
+        return build_edition(root, out, claude, icon, claude_icon)
+    listing = openai_listing(root)
+    folder = portable["name"] = listing["name"]
     base = (claude["repository"].rstrip("/"), "v" + claude["version"])
     files = skill_files(root, target)
     # Every text is ready before a file is written, so a link the build refuses leaves nothing behind.
@@ -454,15 +533,12 @@ def build(root, out, target="claude"):
         else:
             shutil.copyfile(src, dst)
         shutil.copymode(src, dst)
-    manifests = ((CLAUDE, claude),) if target == "claude" else ((CLAUDE, claude), (PORTABLE, portable))
+    manifests = ((CLAUDE, claude), (PORTABLE, portable))
     for rel, manifest in manifests:
         (out / rel).parent.mkdir(parents=True, exist_ok=True)
         (out / rel).write_bytes((json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8"))
     shutil.copyfile(icon, out / claude_icon)
-    if target == "claude":
-        pictures = {}
-    else:
-        (out / ASSETS).mkdir()
+    (out / ASSETS).mkdir()
     for name, f in pictures.items():
         shutil.copyfile(f, out / ASSETS / name)
     shutil.copyfile(root / LICENSE, out / LICENSE)
@@ -470,13 +546,12 @@ def build(root, out, target="claude"):
         (out / rel).parent.mkdir(parents=True, exist_ok=True)
         (out / rel).write_bytes(text.encode("utf-8"))
     extra = list(components)
-    if target == "openai":
-        # The directory counts only a remote server: it read the local one of 6.2.0 as "skills only". The plugin there
-        # names the remote server of remote-mcp/ (one server per plugin); the local one stays in the skill's scripts.
-        server = {"type": "streamable-http", "url": listing["mcp_url"], "extensions": {"com.openai": {"auth": MCP_AUTH}}}
-        mcp = {"$schema": MCP_SCHEMA, "mcpServers": {folder: server}}
-        (out / MCP_FILE).write_bytes((json.dumps(mcp, indent=2) + "\n").encode("utf-8"))
-        extra.append(MCP_FILE)
+    # The directory counts only a remote server: it read the local one of 6.2.0 as "skills only". The plugin there
+    # names the remote server of remote-mcp/ (one server per plugin); the local one stays in the skill's scripts.
+    server = {"type": "streamable-http", "url": listing["mcp_url"], "extensions": {"com.openai": {"auth": MCP_AUTH}}}
+    mcp = {"$schema": MCP_SCHEMA, "mcpServers": {folder: server}}
+    (out / MCP_FILE).write_bytes((json.dumps(mcp, indent=2) + "\n").encode("utf-8"))
+    extra.append(MCP_FILE)
     problems = link_problems(out)
     if problems:
         for child in out.iterdir():  # the folder was new or empty: what is in it is this build's

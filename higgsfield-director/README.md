@@ -11,8 +11,8 @@ This folder **is** the skill, and the only folder you install: link it into a pr
 /plugin install higgsfield-director --marketplace rniedson/hfd
 ```
 
-The plugin made for the plugin directories (Claude's, and the one ChatGPT and Codex share) is this folder too, with
-its manifests and an icon ([`tools/build_plugin.py`](../tools/README.md#the-plugin-for-the-plugin-directories)). The
+The plugin made for the directory that ChatGPT and Codex share is this folder too, with its manifests and an icon;
+Claude's directory gets a pre-production edition of its own (`directory-edition/` at the top of the repository) ([`tools/build_plugin.py`](../tools/README.md#the-plugin-for-the-plugin-directories)). The
 agent reads [`SKILL.md`](SKILL.md) first, on every request, and opens the rest only when a step needs it, so a quick
 prompt costs little.
 
