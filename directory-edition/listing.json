@@ -1,16 +1,16 @@
 {
-  "name": "video-preproduction",
-  "displayName": "Video Pre-production Director",
-  "description": "Directs the pre-production of a video project, stage by stage, from brief to locked script and shot list, with a budget per stage, a spending ceiling and a running total in view. Does not generate media.",
+  "name": "production-planner",
+  "displayName": "Production Planner",
+  "description": "Keep a video project on budget before anything is produced: stages from brief to locked script and shot list, a cost estimate per stage, a spending ceiling and a running total, approved one stage at a time.",
   "keywords": [
-    "pre-production",
-    "video-planning",
-    "script",
-    "shot-list",
-    "storyboard",
     "budget",
     "cost-control",
+    "spending-ceiling",
     "project-planning",
+    "pre-production",
+    "shot-list",
+    "script",
+    "schedule",
     "token-usage"
   ],
   "homepage": "https://github.com/rniedson/hfd/tree/main/directory-edition#readme"

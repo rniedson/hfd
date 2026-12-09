@@ -1,8 +1,8 @@
-# Video Pre-production Director
+# Production Planner
 
-A plugin that directs the pre-production of a video project and keeps its spending in view. It takes a project from
-the brief to a locked script and a production package, one stage at a time, and shows what each stage costs before
-it starts.
+A plugin that keeps a video project on budget before anything is produced, and plans its pre-production. It takes a
+project from the brief to a locked script and a production package, one stage at a time, and shows what each stage costs
+before it starts.
 
 ## What it does
 
