@@ -26,7 +26,7 @@ flowchart LR
 | [public_boundary.py](public_boundary.py) | the guard: decides by path, by content and by a file's first bytes which files may be in a public repository |
 | [aggregate_calibration.py](aggregate_calibration.py) | adds up the blind-round records of [`calibration/`](../calibration/README.md) into its scoreboard; `check_repo` fails if the scoreboard is out of date |
 | [aggregate_prices.py](aggregate_prices.py) | adds a week's price table to [`price-history/`](../price-history/README.md) and redraws its page (the index chart and the table); refuses a second record in the same week; `check_repo` fails if the page is out of date |
-| [build_plugin.py](build_plugin.py) | builds the plugin the two plugin directories take: the skill with a manifest for each, the icon and the license; `--out` writes it to a folder, `--commit` to the local branch `plugin` that Claude's directory follows, `--zip` to the ZIP the directory of ChatGPT and Codex takes ([below](#the-plugin-for-the-plugin-directories)) |
+| [build_plugin.py](build_plugin.py) | builds the plugin the two plugin directories take: for Claude's, the pre-production edition of [`directory-edition/`](../directory-edition/README.md); for ChatGPT and Codex, the skill with both manifests; each with the icon and the license; `--out` writes it to a folder, `--commit` to the local branch `plugin` that Claude's directory follows, `--zip` to the ZIP the directory of ChatGPT and Codex takes ([below](#the-plugin-for-the-plugin-directories)) |
 | [tests/](tests/) | 26 tests: 20 of the guard (what must pass and what must be refused, one test per hole a review found) and 6 of the price record |
 
 ```bash
@@ -71,8 +71,16 @@ folder ([AGENTS.md](../AGENTS.md)).
 
 The repository's root is a plugin already (`.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`), and
 installing it from the marketplace here brings everything beside the skill: the manual, the demo, the blocking studio.
-The two public directories get the skill alone, built by `build_plugin.py`: Claude's plugin directory reads and scans
-one folder of one branch, and the directory that ChatGPT and Codex share takes a ZIP.
+The two public directories get a plugin built by `build_plugin.py`: Claude's plugin directory reads and scans one
+folder of one branch, and the directory that ChatGPT and Codex share takes a ZIP.
+
+**Claude's directory gets an edition of its own.** Its policy refused 6.5.1 on 2026-12-05 ("AI media generation is the
+main purpose"; "Drafts generation jobs your service renders"), so `--for claude` and `--commit` build the
+pre-production edition written in [`directory-edition/`](../directory-edition/README.md): its `SKILL.md` as
+`skills/<name>/SKILL.md`, its README at the root, and Claude's root manifest with the name, display name,
+description, keywords and homepage of `directory-edition/listing.json`, plus the icon and the license. It is text
+only and names no platform; the build stops otherwise. The rest of this section is the plugin in the ZIP for ChatGPT
+and Codex.
 
 ```mermaid
 flowchart LR
