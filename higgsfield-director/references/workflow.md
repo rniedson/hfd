@@ -4,7 +4,8 @@
 
 Goal and audience · format and destination (aspect ratio) · total duration · subject and what must not change in it ·
 who appears (the operator, another person whose consent the operator declares, or a generated character; never
-chosen silently) · references the operator has (and the right to use them) · tone and intent · audio (generated, post or none) ·
+chosen silently) · for the people of a real organization, its appearance rules (uniform, headgear, insignia,
+grooming), which a client corrects first · references the operator has (and the right to use them) · tone and intent · audio (generated, post or none) ·
 budget in credits · preferred model (if any).
 
 ## 2. Mode
@@ -60,7 +61,10 @@ Each character, product, place or brand that repeats gets a bible in `bibles`:
   checked live before generating (`elements_search`: only `status: completed` is usable; `show_characters` for a
   Soul). Example: `templates/character.json`.
 - Each shot can record `start` and `end` per entity; `validate` compares the end of one with the start of the next.
-  A deliberate change goes in `approved_changes: ["P01.position"]`.
+  A deliberate change goes in `approved_changes: ["P01.position"]`. Record a person's posture there too
+  (`"posture": "seated"`): standing, seated, then standing again in consecutive shots was the first defect a client
+  saw in one production's cut. A change of posture the viewer must see (seated, then standing) goes in one
+  continuous shot; as two cuts it did not join in either order.
 - To chain shots, generate shot N, extract the last frame (or any good frame, cutting the clip there) and use it as
   the `start_image` of N+1.
 - **Examples** of a character sheet, a location in two views and a set detail, with the prompts that made them,

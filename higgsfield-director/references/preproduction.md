@@ -147,3 +147,10 @@ the voice decides the timing of the shots. Dialogue in the scene comes from the 
 lip-sync step, or from lines generated first and passed to the video model as audio references
 (`references/prompt.md` §3; to test): ask which is the case before generating. A character's voice with no lips in view can also be chosen
 after the performance, with `voice_change` over the clip (one tutorial; to test). Note the choice in the project's assumptions.
+
+**Animatic.** With the narration recorded and the stills approved, cut a free animatic before any video: each still
+held for its window of the narration, with a slow zoom that lasts the whole window, the cuts on whole frames and the
+total equal to the narration. Each clip's duration comes from its window; a window longer than one clip gets a
+second shot that serves the same words, not a slowed or frozen clip. Each cut lands just before the word that names
+what the shot shows; after a pause, take that word's start from the audio's level, since a transcript's word times
+ran early there (one production).
