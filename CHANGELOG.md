@@ -5,7 +5,25 @@ All notable changes to this project are listed here. The format follows
 
 ## Unreleased
 
-Nothing yet.
+### Added
+
+- Lessons from one production made with the skill (`lessons-learned/2026-12-institutional-video-run.md`): a
+  narrated vertical video, from character references and keyframes to a free animatic on the narration, Seedance 2.5
+  drafts at 480p and the edit. 29 generic lessons by stage (references, keyframes, animatic, clips, edit and sync,
+  audio), with nothing of the production itself; 12 changed the skill, the rest are recorded with the reason.
+
+### Changed
+
+- `references/quality.md`, Diagnosis: four new rows (the landmarks of another city when a place is given only by its
+  country; an image split into panels by two actions in one frame; a motion the start frame already finished, done
+  again in full; a screen showing its content to the camera while its user faces it too). The content-filter row:
+  a refused reference (a weapon in the foreground) is dropped and the scene described. The clones row: "no twins, no
+  look-alikes" once the defect is seen, and each face checked cropped at full size.
+- `references/workflow.md`: the brief asks for a real organization's appearance rules; a person's posture goes in a
+  shot's `start` and `end`, which `validate` already compares, and a change of posture the viewer must see goes in one
+  shot.
+- `references/preproduction.md`: a free animatic of the approved stills on the narration before any video; each
+  clip's duration comes from its window, and each cut lands just before the word that names the shot.
 
 ## [6.5.1] — 2026-12-05
 
