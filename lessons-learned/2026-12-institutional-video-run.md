@@ -82,6 +82,15 @@ skill names the file; the rest are recorded, with the reason.
 | 28 | A re-recorded file held one paragraph twice (two takes). Align a re-recording to the script before splicing it: what the alignment leaves over is the repeated take. | the alignment | low | nothing: audio goes to an audio skill or tool |
 | 29 | The music could be generated through the connector or on the audio service directly, and the two quotes differed widely on the day (one side was an estimate). Quote the track both ways before choosing; which one is cheaper can change. | the connector's quote and an estimate for the other service, 2026-12-09 | low (one quote) | nothing new: `references/preproduction.md`, "Audio: ask where", already lists both; the comparison is the choice it asks for |
 
+## Titles and wrap-up
+
+| # | Lesson | Evidence | Strength | Where it went |
+|---|---|---|---|---|
+| 30 | Two music variations asked in one request through the connector were both charged, but the answer gave the id of one; the other was in the generation history. After a batch, check the balance and look for the sibling job before saying a variation is missing. | the balance before and after, and the history | low (one request) | nothing: recorded |
+| 31 | Voice over the bed, measured instead of heard: in the windows with speech, the median of voice minus (music + effects) at 12 dB or more and the worst 5% at 0 dB or more. A synthetic narration with a wide gap between its average and its peaks needed light compression on the voice only, and the long effects under speech (sirens, rotor, crowd) went well below the short ones. Prove it by transcribing the mix and comparing it with the narration (every word was there). | the measure before (median 8.6 dB, worst 5% −6.8 dB) and after (13 dB, +1.5 dB); the transcript of the mix | low | nothing: audio goes to an audio skill or tool |
+| 32 | On-screen titles: the reviewer had the titles moved to the footer, then had every title whose footer was busy cancelled: "better no title than a dirty frame". Thirty titles became fifteen. Look at the footer band at the start, the middle and the end of each shot; with action, hands, an object of the story, a screen with text, a key vehicle or an emblem there, no title. Text the image already shows needs no title. A long name was cut at the frame's edge: fit the font to the width. A label that covers garbled generated text (a document held to the camera) is the one exception the reviewer kept. | the reviewer's notes on two rounds; a sheet of every titled shot with the footer band marked | low (one reviewer) | `references/workflow.md`, "After generation": on-screen titles |
+| 33 | When the final was approved, the reviewer asked to remove the residues to free disk space: about 1.8 GB of intermediate cuts, previews, superseded mixes and work folders went to the system trash, where they can be restored, and what was paid for (references, keyframes, clips, music, effects), the sources and the scripts that rebuild the cut stayed. Ask about it when a job is finished. | the folder before and after | low | `SKILL.md`, Delivery; `references/workflow.md`, "9. Wrap-up" |
+
 ## Decisions
 
 - **Changed the skill (lessons 1, 2, 4, 5, 8, 9, 12, 16, 17, 19, 20 and 21).** Each is a row or a line where the
@@ -95,6 +104,10 @@ skill names the file; the rest are recorded, with the reason.
   candidate for `hfd.py`, under [Scripts before the model](../AGENTS.md#scripts-before-the-model).
 - **Editing and audio (lessons 13, 18, 22 to 29)** stay here: the skill hands editing and audio to other tools
   (`SKILL.md`). They are recorded for whoever does that step.
+- **Titles and wrap-up (lessons 32 and 33) changed the skill.** Titles belong to the edit, which other tools do, but
+  the skill plans the shots they sit on, so the rule went next to the edit note in `references/workflow.md`. The
+  wrap-up is a question the skill asks when a job ends, so it is one line in `SKILL.md`'s Delivery and a section in
+  `references/workflow.md`; it changes no prompt. Lessons 30 and 31 are recorded only.
 - **No reproduction card.** The lessons that changed the skill are of low strength, seen once in one production,
   except lesson 21. That one measures a transcription tool on a narration, not a model's generation, so there is no
   generation to reproduce: its measure is in its row, and the next narrated production repeats it the same way. A

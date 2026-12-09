@@ -14,6 +14,14 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
+- `SKILL.md`, Delivery, and `references/workflow.md`, new "9. Wrap-up": when the operator approves the final, the
+  skill asks whether to clear the residues to free disk space; it lists them with sizes, keeps what was paid for, the
+  sources and the scripts, and moves the rest to the system trash, never deleting for good.
+- `references/workflow.md`, "After generation": a rule for on-screen titles: footer only, and none where the footer
+  carries action, hands, a story object, a screen with text, a key vehicle or an emblem ("better no title than a dirty
+  frame"); the font fits the frame's width.
+- `lessons-learned/2026-12-institutional-video-run.md`: lessons 30 to 33 (a music batch that returned one id of two,
+  voice over the bed measured, on-screen titles, the wrap-up).
 - `references/quality.md`, Diagnosis: four new rows (the landmarks of another city when a place is given only by its
   country; an image split into panels by two actions in one frame; a motion the start frame already finished, done
   again in full; a screen showing its content to the camera while its user faces it too). The content-filter row:
