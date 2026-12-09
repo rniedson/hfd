@@ -8,15 +8,15 @@ All notable changes to this project are listed here. The format follows
 ### Added
 
 - **Claude's directory gets its own edition: pre-production and budget only** (`directory-edition/`). Claude's plugin
-  directory refused 6.5.1 on 2026-12-05 by its policy, with two findings: "AI media generation is the main purpose"
-  and "Drafts generation jobs your service renders". The plugin that `tools/build_plugin.py --for claude` (and
-  `--commit`) builds is now this edition, named by `directory-edition/listing.json` (`video-preproduction`, "Video
-  Pre-production Director"): brief, stages, script table, shot list and coverage, layout and timing, continuity
-  sheet, a budget per stage in the operator's unit with a ceiling and a running total, the agent's own tokens, a
-  review page and the production package. It writes no prompt for a media generator, generates nothing, runs no job
-  and names no platform; the build stops if one of its texts names a platform the listing words flag, or holds
-  anything but Markdown. The skill, the marketplace here and the ZIP for ChatGPT and Codex are unchanged. A new name
-  in Claude's directory is a new submission there.
+  directory refused 6.5.1 on 2026-12-05 by its policy, with two findings: "AI media generation is the main purpose" and
+  "Drafts generation jobs your service renders". The plugin that `tools/build_plugin.py --for claude` (and `--commit`)
+  builds is now this edition, named by `directory-edition/listing.json` (`production-planner`, "Production Planner";
+  first named `video-preproduction`, "Video Pre-production Director"): brief, stages, script table, shot list and
+  coverage, layout and timing, continuity sheet, a budget per stage in the operator's unit with a ceiling and a running
+  total, the agent's own tokens, a review page and the production package. It writes no prompt for a media generator,
+  generates nothing, runs no job and names no platform; the build stops if one of its texts names a platform the listing
+  words flag, or holds anything but Markdown. The skill, the marketplace here and the ZIP for ChatGPT and Codex are
+  unchanged. A new name in Claude's directory is a new submission there.
 
 - Lessons from one production made with the skill (`lessons-learned/2026-12-institutional-video-run.md`): a
   narrated vertical video, from character references and keyframes to a free animatic on the narration, Seedance 2.5
