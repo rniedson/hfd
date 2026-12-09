@@ -169,6 +169,8 @@ video stays with the skill that owns it.
   `shots.csv` and, when a shot has dialogue, `subtitles.srt`.
 - After generating: what was generated (ids), where it is, what it cost, the running total, the score with evidence
   and what to change.
+- When the operator approves the final: ask whether to clear the residues to free disk space
+  (`references/workflow.md`, "9. Wrap-up").
 
 ## References (read only the one the step asks for)
 

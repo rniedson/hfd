@@ -204,5 +204,30 @@ and a quote prices one take.
 Editing, music, voice and subtitles belong to other tools: an audio skill or tool for voice and music, a local video
 editor, or the connector's `video-montage` workflow. Tell the operator where each generated file is.
 
+**On-screen titles,** when the edit adds them (names, systems, captions): better no title than a dirty frame.
+- A title sits in the footer (a lower third), never across the top of the shot, where it covers a face, an emblem or
+  the action at the top of the frame.
+- Before placing one, look at the footer band at the start, the middle and the end of its shot. With action, hands,
+  an object of the story, a screen with text, a key vehicle or an emblem there, leave the title out; in doubt, leave
+  it out.
+- Text the image already shows (a name on a screen) needs no title.
+- Fit the font to the frame's width; shorten a long name rather than let it run off the edge.
+- The exception: a small label that covers garbled generated text (a document held to the camera), moving with it.
+
 A shot found missing in the edit is generated later with the same bibles, references and light. Listing the
 cutaways and B-roll in the script draft (`references/preproduction.md`) avoids most of these.
+
+## 9. Wrap-up
+
+When the operator approves the final, ask whether to clear the residues to free disk space. Do it only after the
+answer, never on your own.
+- **List first, with sizes:** intermediate cuts and animatics, previews and comparisons, superseded mixes and takes,
+  work folders of frames and segments. Show what goes and what stays, and the total.
+- **What stays:** the approved final and its audio; everything that was paid for (references, keyframes, clips,
+  music, effects), even the takes not used; the sources (narration, script, references from the operator); the
+  scripts and files that rebuild the cut; the project file and the review pages.
+- **How:** move the residues to the system trash (on macOS, through the Finder, so "Put Back" restores them), never
+  delete them for good. Check that each one left the folder.
+- **Report:** the space freed, what stayed, and that the trash still holds the rest until it is emptied. Review pages
+  that pointed at a removed preview now point at nothing; say so.
+
