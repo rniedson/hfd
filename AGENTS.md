@@ -6,8 +6,11 @@ These rules apply to every coding agent, and to every person, working in this re
 
 - **Never push to `main`**, even with credentials that would allow it. Create a branch from an up-to-date `main`,
   commit there, push the branch and open a pull request.
-- **Never merge a pull request**, your own included, and never use `gh pr merge` or an admin override. The maintainer
-  merges.
+- **Merge a pull request only when the maintainer asks you to merge that specific pull request**, in the current
+  conversation and naming it (a general approval of the work is not a request to merge). Before merging, all required
+  checks must pass and the PR must be mergeable without conflicts; merge with `gh pr merge` using the repository's
+  normal merge method. Never use an admin override, never bypass a failing or pending check, and never merge a PR
+  nobody asked you to merge. Otherwise the maintainer merges.
 - Never force-push `main`, and never skip the hooks with `--no-verify`.
 - Before opening the pull request, run the checks in [CONTRIBUTING.md](CONTRIBUTING.md#run-the-checks): the tests
   and `python3 tools/check_repo.py`.

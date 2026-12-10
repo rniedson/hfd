@@ -32,6 +32,12 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
+- **Agents may merge a pull request when the maintainer asks for that specific PR** (`AGENTS.md`, `CONTRIBUTING.md`,
+  `CLAUDE.md`). Before, only the maintainer merged. Now the maintainer still merges, or names a PR and asks the agent
+  to merge it; the agent merges only that PR, only after every required check passes and the PR has no conflicts,
+  with the repository's normal merge method and never an admin override. Pushing to `main`, force-pushing `main` and
+  `--no-verify` stay forbidden.
+
 - `SKILL.md`, Delivery, and `references/workflow.md`, new "9. Wrap-up": when the operator approves the final, the
   skill asks whether to clear the residues to free disk space; it lists them with sizes, keeps what was paid for, the
   sources and the scripts, and moves the rest to the system trash, never deleting for good.
