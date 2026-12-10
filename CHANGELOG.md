@@ -23,6 +23,13 @@ All notable changes to this project are listed here. The format follows
   drafts at 480p and the edit. 29 generic lessons by stage (references, keyframes, animatic, clips, edit and sync,
   audio), with nothing of the production itself; 12 changed the skill, the rest are recorded with the reason.
 
+- Lessons from the keyframes of an animated short made with the skill
+  (`lessons-learned/2026-12-animated-short-keyframes-run.md`): model sheets, blocking renders, a blind test of four
+  image models on the riskiest shot, and keyframes made from a blocking frame and the approved sheets. 32 generic
+  lessons by stage, with nothing of the production itself; 11 changed the skill, the rest are recorded with the
+  reason. Which model the operator picked, what the models returned and how the connector behaved stay there as
+  records dated 2026-12-09.
+
 ### Changed
 
 - `SKILL.md`, Delivery, and `references/workflow.md`, new "9. Wrap-up": when the operator approves the final, the
@@ -43,6 +50,28 @@ All notable changes to this project are listed here. The format follows
   shot.
 - `references/preproduction.md`: a free animatic of the approved stills on the narration before any video; each
   clip's duration comes from its window, and each cut lands just before the word that names the shot.
+- `references/prompt.md` §2: a row "Still from a blocking frame", for a still that must keep a blocking's layout and
+  approved characters, a control the operator asks for: the blocking frame first, then each sheet or a crop of its
+  views, each with its role; one line per visible block from the legend; the request's style text unchanged; the
+  result checked against the frame.
+- `references/quality.md`: a check before spending (the blocking render matches the script at the instant each still
+  or clip starts) and one after ("Small details in a still", counted on full-resolution crops whose ffmpeg commands
+  `hfd.py crop` prints). Diagnosis: six new rows (a sheet's expression that travels with it; a creature without hands
+  given arms, or a person's run; a light's colour landing as a surface's own; an attached picture's framing returned
+  instead of a new place; invented characters in an empty place; a reference's own set or line-up repeated).
+- `references/workflow.md` §4: an Element brings its whole picture, so only a sheet on a plain background becomes
+  one; on an image model, an attached top-view map came back as its own framing in one production, and a blocking
+  frame from the shot's own camera worked instead.
+- `references/modes.md`: when a charge may differ from the quote, check the transaction list entry by entry; the
+  balance also moves when another session spends on the same account.
+- `references/connector.md`, "The order of calls": `jobs_wait` gives each finished job's `result_url`; the viewer
+  (`show_generation_by_ids`) is called where it displays the results, and skipped where it returns text and the
+  review page shows the images.
+- `blocking-studio/stage/README.md`, "Render it": the output folder must be new or empty, how `--still` names its
+  files, and that renders can run at the same time.
+- `lessons-learned/tests/to-test.md`: a card, "An attached picture on an image model", and a dated line on "A
+  blockout frame to a location still", which stays open. `lessons-learned/2026-11-blockout-to-video.md`, lesson 7:
+  seen again on an image model.
 
 ## [6.5.1] — 2026-12-05
 

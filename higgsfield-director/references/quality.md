@@ -15,6 +15,11 @@
 - [ ] The final state matches the action (does not undo it).
 - [ ] The framing where the camera movement ends contains the final state: a push-in to a close-up does not end with
       the whole product in frame.
+- [ ] The blocking render, at the instant each still or clip starts, matches the script there: each prop's state at
+      that point of the story, the screen direction and the place's geography, the relative sizes the bible sets as
+      the camera sees them (its place changes them), each prop's key detail inside the frame and readable from the
+      camera's angle, and the face visible at the decisive moment. A fix costs a render, not a credit (one
+      production: nine such errors in three blockings).
 - [ ] A product that appears in more than one shot has a reference image: the client's, or one generated and approved
       beforehand.
 - [ ] A character sheet has one face; a scene with several people, or a count that matters, has a layout map
@@ -31,12 +36,15 @@
 | Symptom | Likely hypothesis | Change (one thing) | Check |
 |---|---|---|---|
 | Face changes between frames | weak reference, large rotation, a reference sheet with several faces | lock the reference (one face per sheet, the other panels from the neck down; or edit the face panel with the approved face, `references/workflow.md` §4), reduce the orbit, shorten | compare the face at the start and at the end |
+| A character keeps its reference sheet's expression (a smile) where the shot needs another | the sheet's expression travels with the reference | write the mouth and the expression the frame needs; make two candidates and keep the one without it; or use a sheet with a neutral face (not tried) (one production: with the mouth written, 9 of 11 candidates held it; with only a mood, 3 of 4 smiled, on another character) | the mouth at full size |
 | Deformed hands/fingers | simultaneous gestures, hand in the foreground | a single gesture, hand smaller in frame | frame by frame on the hand |
+| A creature without hands gets arms with fingers, or runs like a person | the still names a manual action or a gait (draping, reaching, walking in) | describe the result and where things already are, keep the limbs as the sheet has them, and leave the motion to the video prompt (one production: four poses of two sheets) | the limbs at full size |
 | Sliding feet | walk with no contact described | "each planted foot stays fixed until lifted"; simple path | contact with the ground |
 | Erratic camera | two movements, or none defined | one movement, constant speed | path from start to end |
 | Deformed product / label melts | occlusion, fast orbit, small text | slower orbit, less occlusion, text in post | label readable in every frame |
 | Unreadable text | models render text poorly | text and logo in post; for images, `nano_banana_pro`/`ideogram` | human reading |
 | Light flicker | lighting not locked | "constant key light and exposure throughout" | luminance over time |
+| A light's colour lands on a surface as its own colour: a face asked to be lit by another character's glow came out painted that colour; a glowing body asked to glow less, or to look sad, came out dull | the light and the surface's colour read as one | write the surface's own colour (the face keeps its colours; the body stays saturated) and put the light only where it falls: a faint reflection, the ground under its source, a smaller halo (one production: one pose in both candidates; two panels of one sheet; the fix not compared) | the lit surface against its sheet |
 | Odd physics (liquid, fabric) | force and material not described | direction of the force, material, delay | motion consistent with the weight |
 | Poor lip sync | long line, face moving a lot | shorter line, less head movement | mouth on the stressed syllables |
 | Loop with a jump | different ends | align pose, camera, light and speed | first × last frame |
@@ -51,8 +59,11 @@ shots, both the first shot of the video, at about 2.1 and 3.6 s, once on each si
 | People or objects swap places, or their count changes | positions given only in the text | a top-view layout map as a reference, with the same colors named in the prompt (`references/workflow.md` §4) | count and positions in each frame |
 | Geometry changes between attempts (where something lands, its scale) | words do not fix the geometry | an annotated image as a reference: arrows, marks, positions | compare the attempts frame by frame |
 | A reference comes back as a still picture filling the screen | its role is not written, or nothing anchors it | write what it brings and that it is a reference, not the first frame (`references/prompt.md` §1); for a place, a layout map | the first second of each attempt |
+| An image model returns an attached picture's own framing, relit, instead of the new place asked | the image model took the attached picture as the one to edit; its role did not say what stays out | for a new place, drop the picture and describe the place in words (one production: with a top-view map attached, 6 of 6 came back as the map; without it, 6 of 6 were the places asked); attach a whole picture only when its framing is wanted, as with a blocking frame | the whole frame against the attached picture |
 | Something no reference shows is invented (a second window, hair under a helmet) | the camera turned to a side, or the shot revealed a part, that no reference covers | a reference for that side or part (`references/workflow.md` §4) | the frames after the turn or the reveal |
+| A picture of an empty place comes out with invented characters | the style text describes characters and nothing says the place is empty | say it as the request's limit: "an empty place: no people, no animals, no characters of any kind" (one production: invented characters in 2 of 2 without it; none in the 16 empty places made with it afterwards, not side by side) | the whole frame |
 | A changed state snaps back (torn clothes mend, wet hair dries) | the change is only in the text | a new approved reference in the new state | the state in every frame after the change |
+| A new image repeats a reference's own set (its sun, ground, props) or its arrangement (a line-up) | the reference was made on a set or as a line-up and went in whole, attached or as an Element | a sheet on a plain background, or a crop with only the character's views, and a role that takes only the character, never its layout, background, ground or light (one production: a group sheet made on a set gave its line-up to 4 of 4 scenes) | the background and the arrangement against the reference |
 | Background objects multiply (cars, booths, signs) | clutter in the location image | clean the location image before the video (`references/workflow.md` §4) | count the objects at the start and at the end |
 | Faces break in an image with many people | too many people in one generation | one person per generation, assembled in an image editor | each face against its sheet |
 | Music comes in although the prompt says "No music" | the text is only a request | `generate_audio` off when no sound is needed; otherwise listen and choose | listen |
@@ -118,6 +129,11 @@ Checks that spend no credits:
 - **Duplicated frames:** when the motion looks choppy, count them before editing:
   `ffmpeg -i video.mp4 -vf mpdecimate -loglevel debug -f null - 2>&1 | grep -c ' drop '`. In a synthetic test, a
   clean 96-frame clip gave 0 and a 12 fps clip doubled to 24 fps gave 48.
+- **Small details in a still:** count markings, holes, parts and letters on crops at full resolution, never on a
+  reduced copy: `hfd.py crop image.png crops/ q1:0,0,0.5,0.5 q2:0.5,0,1,0.5 q3:0,0.5,0.5,1 q4:0.5,0.5,1,1 --margin 0`
+  writes the commands for the four quarters. A detail the angle hides is not missing: say how many are visible and
+  whether that fits the view. In one production, counts made on reduced copies had to be corrected, and small marks
+  could not be counted at all.
 - **Model that ran:** check the `model` field of `jobs_wait`. In one test, a request for `nano_banana_pro` came back
   as `nano_banana_2`. In the connector these are two models (2026-11-25), even though a command-line catalog calls
   `nano_banana_2` an alias of the Pro.

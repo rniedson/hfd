@@ -102,6 +102,8 @@ Each character, product, place or brand that repeats gets a bible in `bibles`:
   the positions change from shot to shot, draw one map or rough sketch per shot and pass it as that shot's reference.
   Give the distances that matter and the orientation (a street's width and the gap between two marks in metres, a
   compass, where the camera starts): in one tutorial, without such an anchor, a goal moved at every generation.
+  On an image model, an attached map came back as the map's own framing, relit (one production; `references/quality.md`,
+  diagnosis); for a still that had to keep a layout, a blocking frame from the shot's own camera worked instead.
 - **The location is built for the action.** A three-quarter view of the place (a frontal view leaves the model
   guessing the rest of the room), free space where the action happens and the clutter at the sides, and a crowd that
   belongs in the scene already in the location image. Fix the place and the angle before adding the people. Before
@@ -115,8 +117,10 @@ Each character, product, place or brand that repeats gets a bible in `bibles`:
 - **One change per image edit**, everything else kept: the product's name, an object removed. Many people in one
   image break the faces: generate them one at a time and assemble the picture in an image editor.
 - **An approved sheet can become an Element.** The connector's `elements_create` saves it under a name; a prompt
-  calls it with `<<<element_id>>>` and the server inserts the image. Only completed Elements work, and only on the
-  models the connector's elements tools name: the snapshot keeps them as a dated record, read from that tool
+  calls it with `<<<element_id>>>` and the server inserts the image. An Element brings its whole picture: save only a
+  sheet that shows the character on a plain background (in one production, two sheets asked on neutral grey came
+  back on a set, and the scenes made with one of them copied its line-up). Only completed Elements work, and only on
+  the models the connector's elements tools name: the snapshot keeps them as a dated record, read from that tool
   description (`hfd.py models --id <model>` shows `elements` and where it comes from; the record of 2026-11-28 has
   Seedance 2.0, **not Seedance 2.5**). Check `elements_search` live. The tutorials save every sheet this way and call it by its `@` name on the website.
   Creating one writes to the operator's library: ask first.

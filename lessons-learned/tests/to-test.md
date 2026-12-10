@@ -295,6 +295,9 @@ video 14 and the [faithful card](2026-11-25-timed-beats-faithful.md).
   paragraph, without the fixed/free split. The same image model, two attempts per version. Measure the layout
   against the blockout (each named piece in place, at its size, the camera height and lens kept) and count the
   blocks left as blocks.
+- **2026-12-09:** one production used version A's form on image models, with approved references added; no version B
+  was made, so this card stays open
+  ([animated short, lesson 16](../2026-12-animated-short-keyframes-run.md#keyframes)).
 
 ## A blockout with a legend as the video reference
 
@@ -312,3 +315,17 @@ video 14 and the [faithful card](2026-11-25-timed-beats-faithful.md).
   the same text without the render. A 480p draft each, two attempts per version. Measure the camera path against
   the render at its start, middle and end; whether the person stands where the mannequin stands; whether her pose
   follows the mannequin's (a capsule gives no pose; a mannequin does); and any block copied as a block.
+
+## An attached picture on an image model
+
+[Animated short, lesson 5](../2026-12-animated-short-keyframes-run.md#model-sheets-and-references). The skill's own
+run, 2026-12-09.
+
+- **Shown:** in the run's images, on one image model, requests for three places with a top-view layout map attached
+  and a sentence on what the map brings: 6 of 6 came back as the map's own framing, relit. The same requests without
+  the map: 6 of 6 were the places asked. Most other images made with the map attached kept its framing too.
+- **Unknown:** whether a role that says what stays out (the map's framing) would have been enough, and whether other
+  image models do the same.
+- **Reproduction:** the same generic place asked in words in three versions: no picture; an unrelated top-view
+  picture attached; that picture with a role that excludes its framing. Four attempts per version, on one image
+  model. Count the results that keep the picture's framing.
