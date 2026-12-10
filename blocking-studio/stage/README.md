@@ -50,6 +50,10 @@ ffmpeg for the MP4; Three.js comes from the jsDelivr CDN, as in the viewer. `--s
 same pixels on any machine. On an Apple M3 Pro, the 144 frames of the example took 2.6 s. `--mode` picks the
 [view mode](#view-modes) and `--markers` shows the [markers](#cues-on-the-body); `report.json` records both.
 
+The output folder must be new or empty, or the render stops. Each `--still T` writes `still_<T>s.png` with the point
+as an underscore (`--still 3.8` gives `still_3_8s.png`) and no MP4. Renders can run at the same time: each one opens
+its own server port and browser profile.
+
 ## The shot file
 
 ```json

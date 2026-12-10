@@ -35,7 +35,8 @@ suspect among others; and a blind round later found that timed beats up to the e
 | [2026-11-higgsfield-skills-repo.md](2026-11-higgsfield-skills-repo.md) | Higgsfield's official skills repository (version 0.14.0), checked against the connector's live catalog | 2026-11-25 | 11 |
 | [2026-11-own-runs.md](2026-11-own-runs.md) | the skill's own generations: the generic lesson only, with frames of its blind rounds | from 2026-11-25 | 17 (8 with a picture) |
 | [2026-12-institutional-video-run.md](2026-12-institutional-video-run.md) | one production made with the skill, a narrated vertical video from references to the edit: the generic lesson only, by stage | 2026-12-09 | 33 (14 changed the skill) |
-| [tests/](tests/README.md) | reproduction cards: the original conditions of each testable lesson, and the tests run here | from 2026-11-25 | 2 cards run; 23 lessons waiting for a test |
+| [2026-12-animated-short-keyframes-run.md](2026-12-animated-short-keyframes-run.md) | one production made with the skill, the keyframes of an animated short from blocking renders and approved model sheets: the generic lesson only, by stage | 2026-12-09 | 32 (11 changed the skill) |
+| [tests/](tests/README.md) | reproduction cards: the original conditions of each testable lesson, and the tests run here | from 2026-11-25 | 2 cards run; 24 lessons waiting for a test |
 
 ## Lessons that changed the skill most
 
