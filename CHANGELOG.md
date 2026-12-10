@@ -55,10 +55,10 @@ All notable changes to this project are listed here. The format follows
   views, each with its role; one line per visible block from the legend; the request's style text unchanged; the
   result checked against the frame.
 - `references/quality.md`: a check before spending (the blocking render matches the script at the instant each still
-  or clip starts) and one after ("Small details in a still", counted on full-resolution crops that `hfd.py crop`
-  cuts). Diagnosis: six new rows (a sheet's expression that travels with it; a creature without hands given arms, or
-  a person's run; a light's colour landing as a surface's own; an attached picture's framing returned instead of a
-  new place; invented characters in an empty place; a reference's own set or line-up repeated).
+  or clip starts) and one after ("Small details in a still", counted on full-resolution crops whose ffmpeg commands
+  `hfd.py crop` prints). Diagnosis: six new rows (a sheet's expression that travels with it; a creature without hands
+  given arms, or a person's run; a light's colour landing as a surface's own; an attached picture's framing returned
+  instead of a new place; invented characters in an empty place; a reference's own set or line-up repeated).
 - `references/workflow.md` §4: an Element brings its whole picture, so only a sheet on a plain background becomes
   one; the top-view layout map is for a video model, and on an image model a still's layout is a blocking frame.
 - `references/modes.md`: when a charge may differ from the quote, check the transaction list entry by entry; the
