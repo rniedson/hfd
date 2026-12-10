@@ -30,8 +30,17 @@ All notable changes to this project are listed here. The format follows
   reason. Which model the operator picked, what the models returned and how the connector behaved stay there as
   records dated 2026-12-09.
 
+- Lessons from cutting close-ups out of wide masters (`lessons-learned/2026-12-wide-masters-run.md`): in one
+  production, shots generated as wide or medium masters gave the edit its reaction close-ups and follow shots by crop
+  and scale, with no new generation. 7 generic lessons, with nothing of the production itself; 4 changed the skill.
+  The crop ceiling seen there stays as a record dated 2026-12-10.
+
 ### Changed
 
+- `references/workflow.md`, "After generation", and `references/preproduction.md`, step 2: coverage from a wide
+  master. When the plan chooses it, a shot is generated wide or medium with room around the action and the faces,
+  the shot list names the punch-ins each master is framed for, and the tightest planned crop is checked at full size
+  on the approved take.
 - `SKILL.md`, Delivery, and `references/workflow.md`, new "9. Wrap-up": when the operator approves the final, the
   skill asks whether to clear the residues to free disk space; it lists them with sizes, keeps what was paid for, the
   sources and the scripts, and moves the rest to the system trash, never deleting for good.

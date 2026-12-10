@@ -221,6 +221,15 @@ editor, or the connector's `video-montage` workflow. Tell the operator where eac
 A shot found missing in the edit is generated later with the same bibles, references and light. Listing the
 cutaways and B-roll in the script draft (`references/preproduction.md`) avoids most of these.
 
+**Coverage from a wide master.** A video model gives one camera per generation; another angle of the same moment is
+a new generation and a continuity risk. When the plan chooses it, generate the shot as a wide or medium master with
+room around the action and the faces, and let the edit cut the reaction close-ups and follow an action by cropping
+and scaling (one production). The shot list names, per master, the punch-ins it is framed for: who, which expression
+or action, when. The master's prompt asks for that framing like any other; keep the faces off the frame's edges for
+the whole take (a crop has nothing beyond the frame) and each expression held long enough to cut to. How tight a crop
+holds depends on the source, the upscale and the delivery: check the tightest planned crop at full size on the
+approved take.
+
 ## 9. Wrap-up
 
 When the operator approves the final, ask whether to clear the residues to free disk space. Do it only after the
