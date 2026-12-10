@@ -7,6 +7,11 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Lessons from the picture and sound edit of a short (`lessons-learned/2026-12-edit-and-sound-run.md`): one production
+  made with the skill, cut, scored and mixed after an AI upscale. 9 generic lessons (picture, sound, upscale), each
+  marked measured or said, with nothing of the production itself; 2 changed the skill. The levels and the upscaler's
+  hue shift seen there stay as records dated 2026-12-10.
+
 - **Claude's directory gets its own edition: pre-production and budget only** (`directory-edition/`). Claude's plugin
   directory refused 6.5.1 on 2026-12-05 by its policy, with two findings: "AI media generation is the main purpose" and
   "Drafts generation jobs your service renders". The plugin that `tools/build_plugin.py --for claude` (and `--commit`)
@@ -35,6 +40,9 @@ All notable changes to this project are listed here. The format follows
 - `SKILL.md`, Delivery, and `references/workflow.md`, new "9. Wrap-up": when the operator approves the final, the
   skill asks whether to clear the residues to free disk space; it lists them with sizes, keeps what was paid for, the
   sources and the scripts, and moves the rest to the system trash, never deleting for good.
+- `references/workflow.md`, "After generation": "What the edit cannot fix": a digital zoom enlarges only what the
+  take holds, so a distant subject that must be recognized gets its own close-up, and a shot that reads as something
+  else can be cut rather than generated again.
 - `references/workflow.md`, "After generation": a rule for on-screen titles: footer only, and none where the footer
   carries action, hands, a story object, a screen with text, a key vehicle or an emblem ("better no title than a dirty
   frame"); the font fits the frame's width.

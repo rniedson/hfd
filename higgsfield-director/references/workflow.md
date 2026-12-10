@@ -218,6 +218,12 @@ editor, or the connector's `video-montage` workflow. Tell the operator where eac
 - Fit the font to the frame's width; shorten a long name rather than let it run off the edge.
 - The exception: a small label that covers garbled generated text (a document held to the camera), moving with it.
 
+**What the edit cannot fix,** and what it can, before spending a new generation (one production):
+- A digital zoom enlarges only what the take holds. A distant subject the audience must recognize gets a close-up of
+  its own, cut in after the zoom; a still one can use the same keyframe as its start and end frame.
+- A shot that reads as something else (an action the scene does not mean) can be cut rather than generated again,
+  when the story and the runtime allow.
+
 A shot found missing in the edit is generated later with the same bibles, references and light. Listing the
 cutaways and B-roll in the script draft (`references/preproduction.md`) avoids most of these.
 
