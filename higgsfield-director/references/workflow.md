@@ -102,8 +102,8 @@ Each character, product, place or brand that repeats gets a bible in `bibles`:
   the positions change from shot to shot, draw one map or rough sketch per shot and pass it as that shot's reference.
   Give the distances that matter and the orientation (a street's width and the gap between two marks in metres, a
   compass, where the camera starts): in one tutorial, without such an anchor, a goal moved at every generation.
-  The map is for a video model; for a still on an image model, the layout is a frame from the shot's own camera (a
-  blocking frame), since an image model returned an attached map's own framing (one production).
+  On an image model, an attached map came back as the map's own framing, relit (one production; `references/quality.md`,
+  diagnosis); for a still that had to keep a layout, a blocking frame from the shot's own camera worked instead.
 - **The location is built for the action.** A three-quarter view of the place (a frontal view leaves the model
   guessing the rest of the room), free space where the action happens and the clutter at the sides, and a crowd that
   belongs in the scene already in the location image. Fix the place and the angle before adding the people. Before

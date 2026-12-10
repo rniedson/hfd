@@ -60,7 +60,8 @@ All notable changes to this project are listed here. The format follows
   given arms, or a person's run; a light's colour landing as a surface's own; an attached picture's framing returned
   instead of a new place; invented characters in an empty place; a reference's own set or line-up repeated).
 - `references/workflow.md` §4: an Element brings its whole picture, so only a sheet on a plain background becomes
-  one; the top-view layout map is for a video model, and on an image model a still's layout is a blocking frame.
+  one; on an image model, an attached top-view map came back as its own framing in one production, and a blocking
+  frame from the shot's own camera worked instead.
 - `references/modes.md`: when a charge may differ from the quote, check the transaction list entry by entry; the
   balance also moves when another session spends on the same account.
 - `references/connector.md`, "The order of calls": `jobs_wait` gives each finished job's `result_url`; the viewer
