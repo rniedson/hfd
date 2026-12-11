@@ -7,6 +7,12 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Lessons from the picture and sound edit of a short (`lessons-learned/2026-12-edit-and-sound-run.md`): one production
+  made with the skill, cut, scored and mixed after an AI upscale, and the reviewer's notes on the final cut. 17
+  generic lessons (picture, sound, upscale, the final cut's review), each marked measured or said, with nothing of the
+  production itself; 3 changed the skill. Lesson 1 (hard blacks at scene breaks) is revised by lesson 10 (a soft
+  separator). The levels and the upscaler's hue shift seen there stay as records dated 2026-12-10.
+
 - **Claude's directory gets its own edition: pre-production and budget only** (`directory-edition/`). Claude's plugin
   directory refused 6.5.1 on 2026-12-05 by its policy, with two findings: "AI media generation is the main purpose" and
   "Drafts generation jobs your service renders". The plugin that `tools/build_plugin.py --for claude` (and `--commit`)
@@ -30,6 +36,11 @@ All notable changes to this project are listed here. The format follows
   reason. Which model the operator picked, what the models returned and how the connector behaved stay there as
   records dated 2026-12-09.
 
+- Lessons from cutting close-ups out of wide masters (`lessons-learned/2026-12-wide-masters-run.md`): in one
+  production, shots generated as wide or medium masters gave the edit its reaction close-ups and follow shots by crop
+  and scale, with no new generation. 7 generic lessons, with nothing of the production itself; 4 changed the skill.
+  The crop ceiling seen there stays as a record dated 2026-12-10.
+
 ### Changed
 
 - **Agents may merge a pull request when the maintainer asks for that specific PR** (`AGENTS.md`, `CONTRIBUTING.md`,
@@ -38,9 +49,17 @@ All notable changes to this project are listed here. The format follows
   with the repository's normal merge method and never an admin override. Pushing to `main`, force-pushing `main` and
   `--no-verify` stay forbidden.
 
+- `references/workflow.md`, "After generation", and `references/preproduction.md`, step 2: coverage from a wide
+  master. When the plan chooses it, a shot is generated wide or medium with room around the action and the faces,
+  the shot list names the punch-ins each master is framed for, and the tightest planned crop is checked at full size
+  on the approved take.
 - `SKILL.md`, Delivery, and `references/workflow.md`, new "9. Wrap-up": when the operator approves the final, the
   skill asks whether to clear the residues to free disk space; it lists them with sizes, keeps what was paid for, the
   sources and the scripts, and moves the rest to the system trash, never deleting for good.
+- `references/workflow.md`, "After generation": "What the edit cannot fix": a digital zoom enlarges only what the
+  take holds, so a distant subject that must be recognized gets its own close-up, and a shot that reads as something
+  else can be cut rather than generated again. "When the plan uses it": a destination's rule that seems to rule out a
+  route is read at its source, not in a summary, before a paid redo.
 - `references/workflow.md`, "After generation": a rule for on-screen titles: footer only, and none where the footer
   carries action, hands, a story object, a screen with text, a key vehicle or an emblem ("better no title than a dirty
   frame"); the font fits the frame's width.

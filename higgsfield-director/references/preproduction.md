@@ -8,7 +8,8 @@ plus a fraction of a credit for the sketch.
 
 1. **Idea:** one sentence (who, what, the twist), plus format, duration and destination.
 2. **Script draft:** a short table with shot, duration, what is seen and what is heard. No prose. List the coverage
-   too: the cutaways and B-roll the edit will need, so a missing shot is not improvised later.
+   too: the cutaways and B-roll the edit will need, so a missing shot is not improvised later, and, for a wide master,
+   the punch-ins it is framed for (`references/workflow.md` §8).
 3. **Blocking:** the scene in the repository's `blocking-studio/`: a shot file with gray mannequins and blocks,
    the camera and the timing, rendered on the machine (no credit) and seen by the operator. Every generation after
    it, the sketch below included, takes the render as its reference (`SKILL.md`, "Block the scene before generating
