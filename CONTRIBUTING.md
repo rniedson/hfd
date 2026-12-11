@@ -28,9 +28,10 @@ accepted here, after the review described below.
 ## Concurrent work and pull requests
 
 Never push directly to `main`. Start a topic branch from an updated `origin/main`, and submit changes through a
-pull request. A passing CI run and a review of the PR diff are required before merging. **Only the maintainer
-merges, through the GitHub pull request page. Agents stop with the PR ready for review; they never merge their own
-or another PR, use an admin override, or skip hooks with `--no-verify`.**
+pull request. A passing CI run and a review of the PR diff are required before merging. **The maintainer
+merges, through the GitHub pull request page, or asks an agent to merge a specific PR. Agents stop with the PR ready
+for review; they merge only a PR the maintainer has asked them to merge by name, and only after all required checks
+pass, with no admin override. They never skip hooks with `--no-verify`.**
 
 Before pushing the branch, fetch again: `git fetch origin`. If `origin/main` moved, integrate it into your branch
 and resolve conflicts, then rerun the checks. Rebase a branch that only you own (`git rebase origin/main`); on a
@@ -80,7 +81,7 @@ optional there: without it the heap test of `test_generator.mjs` does not run an
 ## Rules for changes
 
 - **Every change goes through a pull request.** Nobody pushes to `main`, maintainers and coding agents included;
-  the maintainer merges. The rules for agents are in [AGENTS.md](AGENTS.md).
+  the maintainer merges, or asks an agent to merge a specific PR. The rules for agents are in [AGENTS.md](AGENTS.md).
 - **Credits are spent only after the cost is shown and the operator says "ok".** A change that weakens this
   rule, in `SKILL.md`, in the references or in the code, will not be merged.
 - **`hfd.py` stays offline and stdlib-only.** It reads and writes only the paths it is given, never inside the skill

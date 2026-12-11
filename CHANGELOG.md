@@ -43,6 +43,12 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
+- **Agents may merge a pull request when the maintainer asks for that specific PR** (`AGENTS.md`, `CONTRIBUTING.md`,
+  `CLAUDE.md`). Before, only the maintainer merged. Now the maintainer still merges, or names a PR and asks the agent
+  to merge it; the agent merges only that PR, only after every required check passes and the PR has no conflicts,
+  with the repository's normal merge method and never an admin override. Pushing to `main`, force-pushing `main` and
+  `--no-verify` stay forbidden.
+
 - `references/workflow.md`, "After generation", and `references/preproduction.md`, step 2: coverage from a wide
   master. When the plan chooses it, a shot is generated wide or medium with room around the action and the faces,
   the shot list names the punch-ins each master is framed for, and the tightest planned crop is checked at full size
