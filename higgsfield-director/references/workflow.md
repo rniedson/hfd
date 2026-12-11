@@ -195,6 +195,9 @@ and a quote prices one take.
   - low resolution plus Lanczos here;
   - low resolution plus Higgsfield's own paid upscaler (`bytedance_video_upscale` in the snapshot, quoted once per
     approved take).
+
+  When a destination's rule (a contest's, a platform's) seems to rule a route out, read the rule's own text, not a
+  summary of it, before choosing a paid redo (one production redid a paid step on a summary's word).
 - **What `budget --routes` asks and gives.** With a quote missing, it lists each distinct estimate to ask the connector
   for (free). With all of them, it gives each route's credits and what it saves against native, and the local time
   apart. The local time is priced only from a measurement on this machine: the `seconds_per_frame` of an

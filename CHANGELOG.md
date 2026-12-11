@@ -8,9 +8,10 @@ All notable changes to this project are listed here. The format follows
 ### Added
 
 - Lessons from the picture and sound edit of a short (`lessons-learned/2026-12-edit-and-sound-run.md`): one production
-  made with the skill, cut, scored and mixed after an AI upscale. 9 generic lessons (picture, sound, upscale), each
-  marked measured or said, with nothing of the production itself; 2 changed the skill. The levels and the upscaler's
-  hue shift seen there stay as records dated 2026-12-10.
+  made with the skill, cut, scored and mixed after an AI upscale, and the reviewer's notes on the final cut. 17
+  generic lessons (picture, sound, upscale, the final cut's review), each marked measured or said, with nothing of the
+  production itself; 3 changed the skill. Lesson 1 (hard blacks at scene breaks) is revised by lesson 10 (a soft
+  separator). The levels and the upscaler's hue shift seen there stay as records dated 2026-12-10.
 
 - **Claude's directory gets its own edition: pre-production and budget only** (`directory-edition/`). Claude's plugin
   directory refused 6.5.1 on 2026-12-05 by its policy, with two findings: "AI media generation is the main purpose" and
@@ -42,7 +43,8 @@ All notable changes to this project are listed here. The format follows
   sources and the scripts, and moves the rest to the system trash, never deleting for good.
 - `references/workflow.md`, "After generation": "What the edit cannot fix": a digital zoom enlarges only what the
   take holds, so a distant subject that must be recognized gets its own close-up, and a shot that reads as something
-  else can be cut rather than generated again.
+  else can be cut rather than generated again. "When the plan uses it": a destination's rule that seems to rule out a
+  route is read at its source, not in a summary, before a paid redo.
 - `references/workflow.md`, "After generation": a rule for on-screen titles: footer only, and none where the footer
   carries action, hands, a story object, a screen with text, a key vehicle or an emblem ("better no title than a dirty
   frame"); the font fits the frame's width.
