@@ -195,6 +195,9 @@ and a quote prices one take.
   - low resolution plus Lanczos here;
   - low resolution plus Higgsfield's own paid upscaler (`bytedance_video_upscale` in the snapshot, quoted once per
     approved take).
+
+  When a destination's rule (a contest's, a platform's) seems to rule a route out, read the rule's own text, not a
+  summary of it, before choosing a paid redo (one production redid a paid step on a summary's word).
 - **What `budget --routes` asks and gives.** With a quote missing, it lists each distinct estimate to ask the connector
   for (free). With all of them, it gives each route's credits and what it saves against native, and the local time
   apart. The local time is priced only from a measurement on this machine: the `seconds_per_frame` of an
@@ -217,6 +220,12 @@ editor, or the connector's `video-montage` workflow. Tell the operator where eac
 - Text the image already shows (a name on a screen) needs no title.
 - Fit the font to the frame's width; shorten a long name rather than let it run off the edge.
 - The exception: a small label that covers garbled generated text (a document held to the camera), moving with it.
+
+**What the edit cannot fix,** and what it can, before spending a new generation (one production):
+- A digital zoom enlarges only what the take holds. A distant subject the audience must recognize gets a close-up of
+  its own, cut in after the zoom; a still one can use the same keyframe as its start and end frame.
+- A shot that reads as something else (an action the scene does not mean) can be cut rather than generated again,
+  when the story and the runtime allow.
 
 A shot found missing in the edit is generated later with the same bibles, references and light. Listing the
 cutaways and B-roll in the script draft (`references/preproduction.md`) avoids most of these.
