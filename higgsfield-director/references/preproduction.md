@@ -19,8 +19,38 @@ plus a fraction of a credit for the sketch.
    that changed.
 6. **Official script:** the operator locks the version. From here on, changing costs credits.
 7. **Audio:** ask where to generate it (below) before any spending on voice.
-8. **Final storyboard** with bibles and references (`references/workflow.md` §4), then the video test and the final.
+8. **Final storyboard** with bibles and references (`references/workflow.md` §4), then the video test and the final,
+   in the order below.
 
+## Before the first credit
+
+Planning costs tokens and no credit; a generation costs credits every time, and a shot generated before it was thought
+through is often generated again. So the whole film is planned before production spends its first credit, in this
+order (the maintainer's rule, 2026-12-11):
+
+1. **Locked script:** the official version (step 6 above).
+2. **Reviews on paper, per script version:** independent, skeptical reviews by readers who did not write it, and a
+   context-free read: a viewer who knows nothing of the project reads only the shot descriptions and says what they
+   see. Stop revising on paper when two consecutive review rounds find no story problem.
+3. **Production pack:** the references, the masters and each shot's prompt.
+4. **Blocking of every shot** of the film, object inserts included: they are quick, and they fix the camera, the lens
+   and the screen direction (the axis) for all the shots around them.
+5. **Review page** (below) with every blocked shot in film order, shown to the operator before any quote.
+6. **Sketch storyboard** (below) with the shot's blocking frame as image 1, whose role line says it "takes only where
+   each piece sits, its size, the camera height and the lens; never its gray colors or shadows".
+7. **Execution plan in batches:** the order of the shots, each batch's credit estimate from the day's quotes, who
+   approves what and when, and the failure rules (how many retries a shot gets, what stops a batch).
+8. **Cheap proofs** of the riskiest shots at their real duration (`SKILL.md`, "Offer the cheaper way before
+   generating").
+9. **Production**, batch by batch, each one quoted and approved.
+
+**When the start frame cannot take references.** Some video models refuse reference media together with a
+`start_image`. It is a property of the model and it changes, so read it in the live catalog: the `medias` note of the
+chosen model's `models_explore get` says it for each role (the bundled snapshot keeps the role names, not the note);
+when the note is silent, it is unknown, and say so before the quote. On such a model the blocking reaches the video
+through the keyframe: the blocking frame is image 1 of the keyframe (`references/prompt.md` §2, "Still from a
+blocking frame"), the approved keyframe becomes the start frame, and the blocking's timing becomes the timed beats of
+the video prompt (`references/prompt.md` §1).
 
 ## Review page
 
@@ -111,7 +141,8 @@ Top left: <action>. Top right: <action>. Bottom left: <action>. Bottom right: <a
 2. **Upload** each crop to the connector (`media_upload`, PUT, `media_confirm`). Uploading costs no credits; a 5xx
    error on the PUT passed on the second attempt.
 3. **Generate one frame per shot** in a cheap image model that accepts a reference, at low quality, with that shot's
-   own crop as the reference and only what changes in the text.
+   own crop as the reference and only what changes in the text. When the shot is blocked, its blocking frame goes
+   first, as image 1, with the role line of "Before the first credit" (step 6), and the crop follows.
 
 In the test, the four frames came out with the same line work, the same object and the same character, the four
 right actions, and they fixed what the sheet had got wrong. Each frame is redone on its own, without redoing the
