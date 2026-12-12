@@ -69,9 +69,9 @@ video stays with the skill that owns it.
    (`references/workflow.md` §1).
 2. **Cheap pre-production** — in studio mode, or when the idea is not mature yet: idea → script draft as a table →
    blocking in `blocking-studio/` (rendered on the machine, no credit) → block sketch storyboard (single sheet, then
-   separate frames) → refinement → official script locked by the
-   operator → ask where to generate the audio (`references/preproduction.md`). It costs tokens and fractions of a
-   credit, not video.
+   separate frames) → refinement → official script locked by the operator → ask where to generate the audio →
+   the plan before the first credit: every shot blocked, reviewed in film order, batched and proved cheap
+   (`references/preproduction.md`). It costs tokens and fractions of a credit, not video.
 3. **Model** — choose by need (`references/models.md`) and confirm the limits in the live catalog
    (`models_explore get`); in studio mode, import that `get` into the project's snapshot and validate with
    `--snapshot`. Without the connector: `hfd.py models --id <id>`, citing the snapshot date.
@@ -132,11 +132,12 @@ video stays with the skill that owns it.
 - **Block the scene before generating it.** Before an image or a video of a scene is generated (the sketch
   storyboard included), block it in the repository's `blocking-studio/`, beside this folder in its clone: gray
   mannequins and blocks, the camera and the timing, written as a shot file, played and rendered on the machine with
-  Three.js (no credit). Put the render on the review page for the operator before the quote, and send it with the
-  generation as its reference: the video as a video reference, a frame as an image reference, with the legend of what
-  each block stands for. An edit of the operator's own footage, an upscale or a Soul's training has its own source
-  and needs no blocking. Without the studio (the skill installed without its clone), say so and ask before
-  generating without one. (The maintainer's rule, 2026-11-29.)
+  Three.js (no credit). Block every shot of the film, object inserts included, and show them all in film order on
+  the review page before any quote (the order up to the first credit: `references/preproduction.md`). Send the render
+  with the generation as its reference: the video as a video reference, a frame as an image reference, with the
+  legend of what each block stands for; a video model whose `start_image` takes no references gets it through the
+  keyframe (same file). An edit of the operator's own footage, an upscale or a Soul's training needs no blocking.
+  Without the studio, say so and ask before generating without one. (The maintainer's rule, 2026-11-29 and 2026-12-11.)
 - **Model capabilities only from the catalog** (live, or the `data/models.json` snapshot with its date stated). Never
   from memory; unknown is unknown.
 - **The prompt is the request as asked** (step 5). A long action is given in timed beats up to the clip's end, and

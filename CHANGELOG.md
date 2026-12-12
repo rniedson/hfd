@@ -43,6 +43,18 @@ All notable changes to this project are listed here. The format follows
 
 ### Changed
 
+- **The whole film is planned before the first credit, and every shot is blocked** (`SKILL.md`, "Block the scene
+  before generating it" and Workflow step 2; `references/preproduction.md`, new "Before the first credit";
+  `blocking-studio/README.md`). The maintainer's rule (2026-12-11): locked script → independent reviews and a
+  context-free read of the shot descriptions per script version (stop when two rounds in a row find no story problem)
+  → production pack → blocking of every shot, object inserts included → a review page with all blocked shots in film
+  order before any quote → sketch storyboard with the blocking frame as image 1 → execution plan in batches → cheap
+  proofs of the riskiest shots at their real duration → production. When the chosen video model's `start_image`
+  cannot be combined with references (the `medias` note of its `models_explore get`, never a list kept here), the
+  blocking reaches the video through the keyframe: the blocking frame is image 1 of the keyframe, the keyframe is the
+  start frame, and the blocking's timing becomes the timed beats. Lessons in
+  `lessons-learned/2026-12-plan-before-credits.md`.
+
 - **Agents may merge a pull request when the maintainer asks for that specific PR** (`AGENTS.md`, `CONTRIBUTING.md`,
   `CLAUDE.md`). Before, only the maintainer merged. Now the maintainer still merges, or names a PR and asks the agent
   to merge it; the agent merges only that PR, only after every required check passes and the PR has no conflicts,

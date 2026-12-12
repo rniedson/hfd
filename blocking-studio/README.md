@@ -11,7 +11,9 @@ position references. The skill takes them but never makes them: they are made he
 It belongs to the first step of the pipeline, pre-production and storyboard
 ([`preproduction.md`](../higgsfield-director/references/preproduction.md)). There, the skill's sketch storyboard is drawn
 by an image model, at a fraction of a credit per frame, and shows still poses. The 3D storyboard shows the motion and
-costs no credits.
+costs no credits. In the skill's order, every shot of a film is blocked here, object inserts included, and the operator
+sees them all in film order before any quote
+([before the first credit](../higgsfield-director/references/preproduction.md#before-the-first-credit)).
 
 The studio starts with its first assets: two articulated mannequins, male and female, on the same skeleton, and a
 generator that builds a low-poly mannequin of any age and build on those same bones. The [stage](stage/README.md) plays

@@ -38,6 +38,7 @@ suspect among others; and a blind round later found that timed beats up to the e
 | [2026-12-animated-short-keyframes-run.md](2026-12-animated-short-keyframes-run.md) | one production made with the skill, the keyframes of an animated short from blocking renders and approved model sheets: the generic lesson only, by stage | 2026-12-09 | 32 (11 changed the skill) |
 | [2026-12-wide-masters-run.md](2026-12-wide-masters-run.md) | one production made with the skill, reaction close-ups and follow shots cut out of wide masters in the edit: the generic lesson only | 2026-12-10 | 7 (4 changed the skill) |
 | [2026-12-edit-and-sound-run.md](2026-12-edit-and-sound-run.md) | one production made with the skill, the picture and sound edit of a short after an AI upscale: the generic lesson only, by stage | 2026-12-10 | 17 (3 changed the skill) |
+| [2026-12-plan-before-credits.md](2026-12-plan-before-credits.md) | one production made with the skill and the maintainer's decision after it: the whole film planned before the first credit, every shot blocked, and the keyframe route when a start frame takes no references | 2026-12-11 | 7 (6 changed the skill) |
 | [tests/](tests/README.md) | reproduction cards: the original conditions of each testable lesson, and the tests run here | from 2026-11-25 | 2 cards run; 24 lessons waiting for a test |
 
 ## Lessons that changed the skill most
