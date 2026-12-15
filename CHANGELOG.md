@@ -7,6 +7,14 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Lessons from a two-minute macro short (`lessons-learned/2026-12-macro-short-run.md`): one production made with the
+  skill, from a batch of multi-shot Seedance 2.5 clips to a paid upscale, the project's organization in Higgsfield and a
+  key art. 21 generic lessons by stage, with nothing of the production itself; 14 changed the skill: the real cuts of a
+  multi-shot clip are measured before the edit, a blocking proxy can pass its shape, start and end frames lock a hard
+  shot's framing, `video_edit` changes looks rather than motion, a paid upscale is tested on a few seconds and checked
+  frame by frame, a project is kept complete with `attach_project_asset`, one hand sheet per person, and an outside
+  image's provenance is read before use. The figures stay as records dated 2026-12-13.
+
 - Lessons from the picture and sound edit of a short (`lessons-learned/2026-12-edit-and-sound-run.md`): one production
   made with the skill, cut, scored and mixed after an AI upscale, and the reviewer's notes on the final cut. 17
   generic lessons (picture, sound, upscale, the final cut's review), each marked measured or said, with nothing of the

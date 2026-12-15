@@ -48,6 +48,12 @@ Each character, product, place or brand that repeats gets a bible in `bibles`:
 - A bible for a group (a class, a team, a crowd) holds only what the members share: the uniform, the age range, how
   many. Each member seen in a close or medium shot is described on their own, in the shot's action or in a bible of
   their own. One line for the whole group made three boys with one face in a blind round (`references/prompt.md` §1).
+- When two people's hands share a frame, each person gets a hand sheet of their own (the sleeve, the jewellery, the
+  nails that tell them apart), attached to every shot with those hands: in one production, every such shot kept two
+  distinct pairs.
+- An image someone brings from outside, as a look to copy, can carry another generator's provenance (C2PA). Read it
+  before the image goes near a generation: where the rules allow only the platform's own AI imagery, it is for the
+  eye only, never an upload, a reference or the cover (one production).
 - `fixed` are invariants; `validate` flags a state that contradicts the bible.
 - A bible can also hold the identity the connector keeps as an image: `element_id` (an Element's UUID), `soul_id` (a
   trained Soul character) and `sheet` (the image job of the approved character sheet). On a model that takes Elements

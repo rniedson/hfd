@@ -82,7 +82,9 @@ Never use a remembered number.
 The snapshot lists Higgsfield's own upscalers: `bytedance_video_upscale` (resolution 1080p, 2k or 4k in the snapshot of
 2026-11-24), `video_upscale` and `bytedance_image_upscale`. Check them live (`models_explore get`) and quote each
 approved take before planning with one. They are one of the routes `hfd.py budget --routes` compares with generating
-at the delivery resolution and with upscaling here, which costs no credits (`references/workflow.md` §8).
+at the delivery resolution and with upscaling here, which costs no credits (`references/workflow.md` §8). Test a few
+seconds with faces on each candidate upscaler and size before the whole film, and send the upscaler a high-quality
+encode: it enlarges compression blocks too (one production, 2026-12-13).
 
 ## Validate against the live limits (studio mode, with connector)
 

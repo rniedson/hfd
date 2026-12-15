@@ -146,3 +146,9 @@ Do not claim programmatic spending protection without an integration that actual
 
 Elements (`elements_create`, `elements_search`) keep approved references under a name for reuse
 (`references/workflow.md` §4).
+
+**Keeping a project complete.** A generation made without a `folder_id` (an upscale, a test) and an upload used as a
+reference are not in the project until `attach_project_asset` places them; a challenge that asks for every generation
+and upload used to stay in the project needs that step. `list_project_assets` can return fewer items a page than
+asked: follow the cursor until `has_more` is false. An upload returns the type its PUT must carry; when it differs from
+the file (an audio upload came back as MP3 for an M4A file), convert the file first (one production, 2026-12-13).

@@ -54,6 +54,8 @@
 | Product changes between shots | text only; detail shot without a feature that identifies the product | product reference image in every shot | compare the product shot by shot |
 | Product cropped in the final frame | the movement ends on a tighter framing than the final state needs | make the movement end on a shot that contains the final state | last frame |
 | Cuts inside a shot that nobody asked for | the model edited several shots together on its own (Cinema Studio 4.0: 3 of 11 shots of 4 to 5 s in one test, around the 2 s mark; in two blind rounds, 2 of 12
+| The cuts of a multi-shot clip land away from the prompt's times (`Shot 2 [3–6 s]`) | the model places the cut; offsets of up to about 1.7 s were measured (one production, 16 clips) | cut the edit from the measured cuts, not from the prompt's times | a peak of the mean frame difference, well above its neighbours, in each clip |
+| An object takes a blocking proxy's shape or motion (boxes for an organic object come back as boxes; a mass that grows in the blocking grows by itself) | the blocking video went in as a video reference and passed its shapes with the camera | the blocking for camera, size and timing; an approved image of the object for its shape; proxies close to the object's silhouette (one production) | each object against its approved sheet |
 shots, both the first shot of the video, at about 2.1 and 3.6 s, once on each side); the prompt split the action into beats, timed or as separate paragraphs (Seedance 2.0, one tutorial, despite a "no cuts" line; not reproduced here in 7 attempts, on Seedance 2.5 and on 2.0 with the tutorial's prompt structure) | one continuous shot with a single movement, the action written as one continuous motion; "Single continuous shot" | scene change frame by frame (`ffmpeg -vf "select='gt(scene,0.3)',showinfo"`); the 0.3 threshold missed a cut to a similar shot, and 0.15 missed a hard cut between two similar dark shots in a control, so also divide each frame's difference from the previous one by the median of its neighbours' (an isolated spike is a cut: ×7.8 in that control, at most ×3.4 in seven uncut 15 s and 9 s shots) and look at a sheet of frames every 0.5 s; before trusting a "no cut", check that the measure finds a cut made on purpose |
 | An accessory from the bible disappears (hat, glasses) | hypothesis: in a wide shot the accessory is small and the opening frame weighs more than the bible (one sample) | the accessory visible in the approved storyboard frame; a tighter shot when it matters | compare with the bible, frame by frame |
 | People or objects swap places, or their count changes | positions given only in the text | a top-view layout map as a reference, with the same colors named in the prompt (`references/workflow.md` §4) | count and positions in each frame |
@@ -98,6 +100,8 @@ which the model plans the cuts, serves to explore angles, with a quote; there th
 asked for is a defect.
 
 ## Look at the result
+
+A final cut is checked against the brief's hard requirements (a runtime, a framing limit, a technique a shot must use) on the cut itself: a cleanup of the edit can drop the shot that met one (one production).
 
 Do not score a video you have not seen. To look at a generated video, extract frames from the **start, middle and end
 of each shot** (a single frame from the middle hides defects at the entry and at the exit):
@@ -145,7 +149,7 @@ Without the ability to see images, ask the operator for a description and say th
 
 ### An upscaled take
 
-`hfd.py upscale` checks the numbers: size, frames, rate, duration, audio and its offset. Whether the picture is better
+`hfd.py upscale` checks the numbers: size, frames, rate, duration, audio and its offset. A paid upscale gets the same checks against its source, frame by frame (each frame matched to its own source frame, not a neighbour), and the edit's own audio goes back over the upscaled picture. Whether the picture is better
 is a look, never a score from a file nobody saw.
 
 **1. Make the sheets.** Make a Lanczos version too (`hfd.py upscale take.mp4 --out take-lanczos.mp4 --backend
