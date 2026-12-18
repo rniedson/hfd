@@ -152,3 +152,7 @@ reference are not in the project until `attach_project_asset` places them; a cha
 and upload used to stay in the project needs that step. `list_project_assets` can return fewer items a page than
 asked: follow the cursor until `has_more` is false. An upload returns the type its PUT must carry; when it differs from
 the file (an audio upload came back as MP3 for an M4A file), convert the file first (one production, 2026-12-13).
+
+**A folder the product creates.** A folder a product adds inside a project (a contest's own files, for one) may not
+come back from `list_folders`, `search_folders` or `list_project_assets` (2026-12-17). When a required file lives
+there, say so and ask the operator to download it from the site.
