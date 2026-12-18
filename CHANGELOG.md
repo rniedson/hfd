@@ -7,6 +7,14 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Lessons from a contest delivery (`lessons-learned/2026-12-contest-delivery-run.md`): one production made with the
+  skill, an animated short finished for a contest. 11 generic lessons (watermark, master and mix, texts, vertical
+  version and cover, project and wrap-up), with nothing of the production itself; 8 changed the skill through one
+  paragraph in `references/workflow.md` §7: the delivery file is checked against the rules before submitting (the
+  current organizer's watermark scaled and checked on corner crops, a margin under an inclusive duration limit,
+  loudness measured after the limiter, character limits counted by script, the vertical version chosen from the rule's
+  wording, the project complete before submitting). The figures stay as records dated 2026-12-18.
+
 - Lessons from a two-minute macro short (`lessons-learned/2026-12-macro-short-run.md`): one production made with the
   skill, from a batch of multi-shot Seedance 2.5 clips to a paid upscale, the project's organization in Higgsfield and a
   key art. 21 generic lessons by stage, with nothing of the production itself; 14 changed the skill: the real cuts of a
