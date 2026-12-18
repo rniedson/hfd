@@ -7,6 +7,13 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
+- Lessons from retakes, a local master and a cover on an animated short
+  (`lessons-learned/2026-12-animated-short-retakes-run.md`): one production made with the skill. 18 generic lessons, each
+  marked measured or seen, with nothing of the production itself; 5 changed the skill: three rows in the diagnosis table
+  (a shot added later that does not look like the film, a finalization refused though its draft completed, drawn lines
+  thickened by an AI upscale), a cover made from a frame of the film as an edit with a contract, and a product-created
+  folder the connector does not list.
+
 - Lessons from a two-minute macro short (`lessons-learned/2026-12-macro-short-run.md`): one production made with the
   skill, from a batch of multi-shot Seedance 2.5 clips to a paid upscale, the project's organization in Higgsfield and a
   key art. 21 generic lessons by stage, with nothing of the production itself; 14 changed the skill: the real cuts of a

@@ -180,6 +180,11 @@ each preview step, the total and what was already spent) · **Risks and next tes
 The cost counts the expected attempts per shot (`attempts`): an ad is often cut from the best part of several takes,
 and a quote prices one take.
 
+**A cover made from a frame of the film** is an edit with a contract: say what is preserved, then the one change, then
+the constraints, and pass the frame as the first reference. Give the composition as measures (fractions of the width and
+the height), ask for a clean area for the title, and set the title outside the generator, by a script, so it has no
+letter errors and is redone at any size. Try a new idea as a local mock-up before paying for it (2026-12-17).
+
 ## 8. After generation
 
 **Local upscaling.** An approved take generated at 480p or 720p can be enlarged here, with no credits:
