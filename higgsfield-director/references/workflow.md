@@ -180,6 +180,14 @@ each preview step, the total and what was already spent) · **Risks and next tes
 The cost counts the expected attempts per shot (`attempts`): an ad is often cut from the best part of several takes,
 and a quote prices one take.
 
+**A contest or platform delivery.** Check the delivery file itself against the rules before the operator submits:
+the watermark from the current organizer's files, in the delivery's aspect ratio, scaled (never stretched), applied
+last and checked on a sheet of its corner cropped every few seconds; a margin under an inclusive duration limit
+(trim a black frame rather than sit on the limit); the loudness and true peak measured on the final file, after the
+limiter; every character limit counted by script, line breaks as one and as two; a vertical version chosen from the
+rule's own wording, read in full; and the project made complete (final film, outside sounds, folders) before
+submitting, since submitting can close it to changes.
+
 ## 8. After generation
 
 **Local upscaling.** An approved take generated at 480p or 720p can be enlarged here, with no credits:
